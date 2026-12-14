@@ -303,9 +303,11 @@
     position: absolute; top: 0; left: 0;
     width: 100%; height: 100%;
     background: rgba(5, 8, 16, 0.9);
-    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
     z-index: 200;
     backdrop-filter: blur(6px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   #overlayTitle {
     font-size: 48px; font-weight: 900;
@@ -386,6 +388,9 @@
     display: flex; flex-direction: column; align-items: center;
     gap: 18px; padding: 32px;
     width: 100%; max-width: 480px;
+    /* auto margins centre the hub when it fits and start it at the top (scrollable)
+       when the window is shorter than the content, where justify-content: center clips */
+    margin: auto;
   }
 
   /* Logo / Title */
@@ -964,10 +969,6 @@
   html.is-mobile #overlayTitle { font-size: 30px; letter-spacing: 1px; }
   html.is-mobile #overlaySub { font-size: 12px; }
   html.is-mobile #connectionStatus { font-size: 10px; padding: 3px 8px; top: 10px; right: 8px; }
-
-  /* Desktop keeps the original fixed, centred hub. Mobile hub scrolls. */
-  html.is-mobile #overlay { justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
-  html.is-mobile #overlayContent { margin: auto; }
 </style>
 </head>
 <body>
@@ -1289,6 +1290,15 @@
         </div>
       </div>
 
+      <!-- Chat/Log area -->
+      <div class="home-card" id="lobbyChatCard" style="margin-top: 12px;">
+        <div class="section-title">LOBBY CHAT</div>
+        <div id="lobbyChat" style="min-height: 80px; max-height: 160px; overflow-y: auto; font-size: 12px; color: #94a3b8; display: flex; flex-direction: column; gap: 6px; word-break: break-word;"></div>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <input type="text" id="lobbyChatInput" class="styled-input" placeholder="Type a message..." style="flex: 1; text-align: left; padding: 10px 14px; font-size: 13px;" maxlength="100">
+          <button id="lobbyChatSendBtn" class="btn btn-primary" style="width: auto; padding: 10px 16px;">SEND</button>
+        </div>
+      </div>
       <!-- Players List Card -->
       <div class="home-card" id="playersCard">
         <div class="section-title">PLAYERS</div>
@@ -1316,15 +1326,6 @@
         </div>
       </div>
 
-      <!-- Chat/Log area -->
-      <div class="home-card" style="margin-top: 12px;">
-        <div class="section-title">LOBBY CHAT</div>
-        <div id="lobbyChat" style="min-height: 80px; max-height: 160px; overflow-y: auto; font-size: 12px; color: #94a3b8; display: flex; flex-direction: column; gap: 6px; word-break: break-word;"></div>
-        <div style="display: flex; gap: 8px; margin-top: 12px;">
-          <input type="text" id="lobbyChatInput" class="styled-input" placeholder="Type a message..." style="flex: 1; text-align: left; padding: 10px 14px; font-size: 13px;" maxlength="100">
-          <button id="lobbyChatSendBtn" class="btn btn-primary" style="width: auto; padding: 10px 16px;">SEND</button>
-        </div>
-      </div>
     </div>
 
     <!-- COUNTDOWN VIEW -->

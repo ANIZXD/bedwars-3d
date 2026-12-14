@@ -357,10 +357,19 @@ function handleGameAction(ws, data) {
         return;
     }
 
-    // These action types are handled by dedicated message handlers (bare messages)
-    const handledByBare = ['SHOP_PURCHASE', 'TEAM_UPGRADE', 'INVENTORY_UPDATE', 'PLAYER_DEATH', 'KNOCKBACK'];
-    if (handledByBare.includes(data.actionType)) {
-        return; // Let the bare handler deal with it
+    // These action types have dedicated handlers. The client sends them wrapped in
+    // GAME_ACTION, so route them here instead of dropping them.
+    const bareHandlers = {
+        SHOP_PURCHASE: handleShopPurchase,
+        TEAM_UPGRADE: handleTeamUpgrade,
+        INVENTORY_UPDATE: handleInventoryUpdate,
+        PLAYER_DEATH: handlePlayerDeath,
+        KNOCKBACK: handleKnockback
+    };
+    const bare = bareHandlers[data.actionType];
+    if (bare) {
+        bare(ws, data);
+        return;
     }
 
     // For other GAME_ACTION types (ATTACK, PLACE_BLOCK, BREAK_BLOCK, BED_DESTROYED, etc.),
