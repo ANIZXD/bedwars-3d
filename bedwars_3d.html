@@ -972,7 +972,7 @@
 <div id="cameraModeHUD" style="position:absolute;top:50%;left:16px;transform:translateY(-50%);font-size:12px;font-weight:bold;color:rgba(255,255,255,0.7);background:rgba(0,0,0,0.5);padding:4px 10px;border-radius:6px;z-index:25;pointer-events:none;">📷 1st Person | 🌫️ Med</div>
 
 <!-- CONTROLS HINT -->
-<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [CTRL] Sprint • [L-CLICK] Combo Slash • [R-CLICK] Block/Place • [R] Spin Sword • [V] Camera • [E/B] Shop</div>
+<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Combo Slash • [R-CLICK] Block/Place • [R] Spin Sword • [V] Camera • [E/B] Shop</div>
 
 <!-- BOTTOM HUD -->
 <div id="bottomHUD">
@@ -1108,7 +1108,7 @@
 
       <!-- Controls hint at bottom of hub -->
       <div id="controlsHint" style="position: static; transform: none; margin-top: 20px; background: rgba(5,8,16,0.6); border: 1px solid rgba(71,85,105,0.3);">
-        [WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [CTRL] Sprint • [E/B] Shop • [V/F5] Camera • [1-9] Hotbar
+        [WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [E/B] Shop • [V/F5] Camera • [1-9] Hotbar
       </div>
     </div>
 
@@ -3959,8 +3959,18 @@ let isMining = false;
 let miningProgress = 0;
 let miningTarget = null;
 
+let lastWTap = 0, sprintTap = false; // double-tap W sprint state
+
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
+
+  // Double-tap W sprints. Ctrl is deliberately unused: Ctrl+W is a browser
+  // shortcut that closes the tab and cannot be cancelled from script.
+  if (e.code === 'KeyW' && !e.repeat) {
+    const now = performance.now();
+    if (now - lastWTap < 300) sprintTap = true;
+    lastWTap = now;
+  }
 
   // F6 always works for render distance - even outside active gameplay
   if (e.code === 'F6') {
@@ -4118,10 +4128,12 @@ function applyMobileLook() {
 
 document.addEventListener('keyup', e => {
   keys[e.code] = false;
+  if (e.code === 'KeyW') sprintTap = false;
 });
 
 window.addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
+  sprintTap = false;
   isMining = false;
   player.isBlocking = false;
 });
@@ -4590,7 +4602,7 @@ function updatePlayer(dt) {
     // mobileInput flags already set in the movement block; keep them authoritative
   } else {
     player.isSneaking = keys['ShiftLeft'] || keys['ShiftRight'];
-    player.isSprinting = (keys['ControlLeft'] || keys['ControlRight']) && !player.isSneaking;
+    player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap) && !player.isSneaking;
   }
 
   // Determine target speed based on state (ground vs air)
