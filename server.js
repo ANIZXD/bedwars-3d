@@ -489,17 +489,16 @@ function handleResourcePickup(ws, data) {
     const player = room.players.get(playerId);
     if (!player) return;
 
-    const { dropId, resourceType, amount } = data.data || {};
-    // Find and remove the resource drop
-    const dropIndex = room.gameState.resourceDrops.findIndex(d => d.id === dropId);
-    if (dropIndex === -1) return;
+    const { resourceType } = data.data || {};
+    // Clients own the drop meshes and generate their own drops, so there is no
+    // server-side drop list to match against.
+    if (!['iron', 'gold', 'diamond', 'emerald'].includes(resourceType)) return;
+    // One unit per pickup, rate-limited so a stuck pickup loop cannot mint resources.
+    const now = Date.now();
+    if (now - (player.lastPickupAt || 0) < 80) return;
+    player.lastPickupAt = now;
 
-    const drop = room.gameState.resourceDrops[dropIndex];
-    room.gameState.resourceDrops.splice(dropIndex, 1);
-
-    // Add to player's resources
-    const addAmount = amount || drop.amount || 1;
-    player[resourceType] = (player[resourceType] || 0) + addAmount;
+    player[resourceType] = (player[resourceType] || 0) + 1;
 
     // Broadcast resource update to all players in room
     broadcastToRoom(roomCode, {
