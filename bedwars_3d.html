@@ -303,9 +303,11 @@
     position: absolute; top: 0; left: 0;
     width: 100%; height: 100%;
     background: rgba(5, 8, 16, 0.9);
-    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
     z-index: 200;
     backdrop-filter: blur(6px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   #overlayTitle {
     font-size: 48px; font-weight: 900;
@@ -386,6 +388,8 @@
     display: flex; flex-direction: column; align-items: center;
     gap: 18px; padding: 32px;
     width: 100%; max-width: 480px;
+    /* margin auto instead of justify-content so tall content scrolls instead of clipping */
+    margin: auto;
   }
 
   /* Logo / Title */
@@ -909,7 +913,7 @@
   }
   #touchActions {
     position: absolute; right: 20px; bottom: 24px;
-    display: grid; grid-template-columns: repeat(2, 64px); gap: 10px;
+    display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px;
   }
   .tbtn {
     width: 64px; height: 64px; border-radius: 50%;
@@ -919,9 +923,54 @@
   }
   .tbtn:active { background: rgba(212,175,106,0.5); }
   .tbtn-atk { border-color: rgba(198,93,93,0.5); }
-  /* mobile: give the joystick/lookpad room; lift hotbar */
-  body.is-mobile #hotbar { bottom: 168px; }
-  body.is-mobile .res-badge { padding: 5px 8px; font-size: 11px; }
+  #touchActions #btnAtkL { width: 84px; height: 84px; font-size: 12px; }
+  #touchActions #btnJump { width: 58px; height: 58px; font-size: 10px; }
+  #btnShop {
+    position: absolute; top: 10px; right: 10px;
+    width: auto; height: auto; padding: 9px 16px; border-radius: 10px;
+    font-size: 12px; letter-spacing: 1px;
+  }
+
+  /* ---- mobile game HUD: strip it down so the screen is not one wall of UI ---- */
+  html.is-mobile #scoreboard,
+  html.is-mobile #cameraModeHUD,
+  html.is-mobile #controlsHint,
+  html.is-mobile #gpuDiagnostic { display: none !important; }
+
+  html.is-mobile #resourcesHUD { top: 8px; left: 8px; gap: 4px; font-size: 10px; }
+  html.is-mobile .res-badge { padding: 3px 6px; gap: 4px; border-radius: 4px; }
+  html.is-mobile .res-icon { width: 8px; height: 8px; }
+  html.is-mobile #genTimerHUD { top: 34px; left: 8px; font-size: 9px; }
+
+  html.is-mobile #bottomHUD { bottom: 172px; gap: 4px; }
+  html.is-mobile #healthContainer { padding: 2px 8px; gap: 5px; }
+  html.is-mobile #healthBarBg { width: 120px; height: 8px; }
+  html.is-mobile #healthText { font-size: 10px; min-width: 42px; }
+
+  /* 4 slots visible; the rest stay reachable by swiping the bar sideways */
+  html.is-mobile #hotbar {
+    max-width: 220px; overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  html.is-mobile #hotbar::-webkit-scrollbar { display: none; }
+  html.is-mobile .slot { width: 50px; height: 44px; flex: 0 0 50px; }
+  html.is-mobile .slot.active { transform: none; }
+  html.is-mobile .slot-name { font-size: 8px; }
+
+  html.is-mobile #joystick { left: 14px; bottom: 14px; width: 104px; height: 104px; }
+  html.is-mobile #joystickKnob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+  html.is-mobile #lookPad { width: 55%; height: 55%; }
+  html.is-mobile #touchActions { right: 14px; bottom: 14px; }
+
+  /* hub screens: less padding so the cards fit and scroll cleanly */
+  @media (max-width: 768px) {
+    #overlayContent { padding: 16px; gap: 12px; }
+    #overlayTitle { letter-spacing: 2px; }
+    #lobbyChat { max-height: 120px !important; }
+  }
+  html.is-mobile #overlayTitle { font-size: 30px; letter-spacing: 1px; }
+  html.is-mobile #overlaySub { font-size: 12px; }
+  html.is-mobile #connectionStatus { font-size: 10px; padding: 3px 8px; top: 10px; right: 8px; }
 </style>
 </head>
 <body>
@@ -1006,13 +1055,10 @@
 <div id="touchControls" style="display:none;">
   <div id="joystick"><div id="joystickKnob"></div></div>
   <div id="lookPad"></div>
+  <button id="btnShop" class="tbtn">SHOP</button>
   <div id="touchActions">
     <button id="btnJump" class="tbtn">JUMP</button>
-    <button id="btnSprint" class="tbtn">SPRINT</button>
-    <button id="btnSneak" class="tbtn">SNEAK</button>
-    <button id="btnAtkL" class="tbtn tbtn-atk">L-ATTACK</button>
-    <button id="btnAtkR" class="tbtn tbtn-atk">R-ATTACK</button>
-    <button id="btnShop" class="tbtn">SHOP</button>
+    <button id="btnAtkL" class="tbtn tbtn-atk">ATTACK</button>
   </div>
 </div>
 
@@ -4101,11 +4147,13 @@ function setupMobileControls() {
       knob.style.top = (50 + dy/stickR*48) + '%';
       mobileInput.x = dx/stickR;
       mobileInput.z = dy/stickR;
+      // push the stick to the rim to sprint (replaces the sprint button)
+      mobileInput.sprint = Math.hypot(dx, dy) / stickR > 0.85;
     }
   }, { passive: false });
   const stickEnd = e => {
     for (const t of e.changedTouches) if (t.identifier === stickTouch) {
-      stickTouch = null; mobileInput.x = 0; mobileInput.z = 0;
+      stickTouch = null; mobileInput.x = 0; mobileInput.z = 0; mobileInput.sprint = false;
       knob.style.left = '50%'; knob.style.top = '50%';
     }
   };
@@ -4141,10 +4189,7 @@ function setupMobileControls() {
     el.addEventListener('touchend', e => { e.preventDefault(); end(); }, { passive: false });
   };
   bind('btnJump', 'jump');
-  bind('btnSprint', 'sprint');
-  bind('btnSneak', 'sneak');
   bind('btnAtkL', 'attack');
-  bind('btnAtkR', 'attack');
   bind('btnShop', 'shop', false);
 }
 
