@@ -1091,6 +1091,18 @@
         </div>
       </div>
 
+      <!-- Camera Settings Card -->
+      <div class="home-card">
+        <div class="section-title">CAMERA</div>
+        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #cbd5e1; margin-bottom: 8px;">
+          <span>Look Sensitivity</span>
+          <span id="sensValue" style="color: #60a5fa; font-weight: bold;">1.0×</span>
+        </div>
+        <input id="sensSlider" type="range" min="0.3" max="3" step="0.1" value="1"
+               aria-label="Camera look sensitivity"
+               style="width: 100%; accent-color: #3b82f6; cursor: pointer;">
+      </div>
+
       <!-- Server Status Card -->
       <div class="home-card" style="margin-top: 8px;">
         <div class="section-title">SERVER</div>
@@ -3955,6 +3967,27 @@ updateInHandItem();
 const keys = {};
 let mouseDeltaX = 0;
 let mouseDeltaY = 0;
+
+// Camera look sensitivity for mouse and touch, remembered across sessions
+let lookSensMult = 1;
+try {
+  const saved = parseFloat(localStorage.getItem('bwLookSens'));
+  if (saved >= 0.3 && saved <= 3) lookSensMult = saved;
+} catch (e) {}
+{
+  const slider = document.getElementById('sensSlider');
+  const label = document.getElementById('sensValue');
+  if (slider && label) {
+    slider.value = lookSensMult;
+    label.textContent = lookSensMult.toFixed(1) + '×';
+    slider.addEventListener('input', () => {
+      lookSensMult = parseFloat(slider.value);
+      label.textContent = lookSensMult.toFixed(1) + '×';
+      try { localStorage.setItem('bwLookSens', String(lookSensMult)); } catch (e) {}
+    });
+  }
+}
+
 let isMining = false;
 let miningProgress = 0;
 let miningTarget = null;
@@ -3964,11 +3997,14 @@ let lastWTap = 0, sprintTap = false; // double-tap W sprint state
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
 
-  // Double-tap W sprints. Ctrl is deliberately unused: Ctrl+W is a browser
-  // shortcut that closes the tab and cannot be cancelled from script.
+  // Double-tap W to sprint
   if (e.code === 'KeyW' && !e.repeat) {
     const now = performance.now();
-    if (now - lastWTap < 300) sprintTap = true;
+    if (now - lastWTap < 300) {
+      sprintTap = true;
+    } else {
+      sprintTap = false;
+    }
     lastWTap = now;
   }
 
@@ -4081,8 +4117,8 @@ function setupMobileControls() {
     e.preventDefault();
     for (const t of e.changedTouches) {
       if (t.identifier !== lookTouch) continue;
-      mobileInput.lookX = (t.clientX - lookLastX) * lookSens;
-      mobileInput.lookY = (t.clientY - lookLastY) * lookSens;
+      mobileInput.lookX = (t.clientX - lookLastX) * lookSens * lookSensMult;
+      mobileInput.lookY = (t.clientY - lookLastY) * lookSens * lookSensMult;
       lookLastX = t.clientX; lookLastY = t.clientY;
     }
   }, { passive: false });
@@ -4588,8 +4624,8 @@ function updatePlayer(dt) {
   if (keys['ArrowDown'])  player.pitch -= arrowLookSpeed * 0.8;
   player.swayX = THREE.MathUtils.clamp((player.swayX || 0) - mouseDeltaX * 0.00055, -0.05, 0.05);
   player.swayY = THREE.MathUtils.clamp((player.swayY || 0) + mouseDeltaY * 0.00055, -0.04, 0.04);
-  player.yaw -= mouseDeltaX * 0.0022;
-  player.pitch -= mouseDeltaY * 0.0022;
+  player.yaw -= mouseDeltaX * 0.0022 * lookSensMult;
+  player.pitch -= mouseDeltaY * 0.0022 * lookSensMult;
   player.pitch = Math.max(-Math.PI / 2.05, Math.min(Math.PI / 2.05, player.pitch));
   mouseDeltaX = 0;
   mouseDeltaY = 0;
@@ -4628,6 +4664,10 @@ function updatePlayer(dt) {
   if (keys['KeyS']) inputZ += 1;
   if (keys['KeyA']) inputX -= 1;
   if (keys['KeyD']) inputX += 1;
+
+  // Sprint check (Ctrl+W or double-tap W)
+  player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap) && !player.isSneaking;
+
   // Touch joystick overrides if it's providing input
   if (isMobile) {
     if (Math.abs(mobileInput.x) > 0.15) inputX = mobileInput.x;
