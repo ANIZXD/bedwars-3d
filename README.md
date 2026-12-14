@@ -15,11 +15,13 @@ npm start          # http://localhost:3000
 
 ## Deploy (Render, free tier)
 
-1. Push this folder to a GitHub repo.
-2. Render → **New → Web Service** → pick the repo.
-3. Runtime **Node**, Build `npm install`, Start `npm start`.
-4. Deploy. The public URL serves the game and its WebSocket on the same origin,
-   so rooms work without extra config.
+`render.yaml` describes the service, so it is one click:
+
+1. Render → **New → Blueprint** → pick this repo → **Apply**.
+
+Without the blueprint: **New → Web Service**, Runtime **Node**, Build `npm install`,
+Start `npm start`. Either way the public URL serves the game and its WebSocket on
+the same origin, so rooms work without extra config.
 
 Any Node host with WebSocket support works the same way (Railway, Koyeb, Fly.io,
 a VPS). Static-only hosts (Netlify, Cloudflare Pages, GitHub Pages) will load the
