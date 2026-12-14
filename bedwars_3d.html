@@ -303,11 +303,9 @@
     position: absolute; top: 0; left: 0;
     width: 100%; height: 100%;
     background: rgba(5, 8, 16, 0.9);
-    display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
     z-index: 200;
     backdrop-filter: blur(6px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   #overlayTitle {
     font-size: 48px; font-weight: 900;
@@ -388,8 +386,6 @@
     display: flex; flex-direction: column; align-items: center;
     gap: 18px; padding: 32px;
     width: 100%; max-width: 480px;
-    /* margin auto instead of justify-content so tall content scrolls instead of clipping */
-    margin: auto;
   }
 
   /* Logo / Title */
@@ -963,14 +959,15 @@
   html.is-mobile #touchActions { right: 14px; bottom: 14px; }
 
   /* hub screens: less padding so the cards fit and scroll cleanly */
-  @media (max-width: 768px) {
-    #overlayContent { padding: 16px; gap: 12px; }
-    #overlayTitle { letter-spacing: 2px; }
-    #lobbyChat { max-height: 120px !important; }
-  }
+  html.is-mobile #overlayContent { padding: 16px; gap: 12px; }
+  html.is-mobile #lobbyChat { max-height: 120px !important; }
   html.is-mobile #overlayTitle { font-size: 30px; letter-spacing: 1px; }
   html.is-mobile #overlaySub { font-size: 12px; }
   html.is-mobile #connectionStatus { font-size: 10px; padding: 3px 8px; top: 10px; right: 8px; }
+
+  /* Desktop keeps the original fixed, centred hub. Mobile hub scrolls. */
+  html.is-mobile #overlay { justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
+  html.is-mobile #overlayContent { margin: auto; }
 </style>
 </head>
 <body>
@@ -4041,7 +4038,7 @@ let isMining = false;
 let miningProgress = 0;
 let miningTarget = null;
 
-let lastWTap = 0, sprintTap = false; // double-tap W sprint state
+let lastWTap = 0, sprintTap = false, wHeldTime = 0; // double-tap / hold W sprint state
 
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
@@ -4131,7 +4128,7 @@ function setupMobileControls() {
   // Joystick
   const stick = document.getElementById('joystick');
   const knob = document.getElementById('joystickKnob');
-  const stickR = 59; // half of 118
+  const stickR = () => stick.getBoundingClientRect().width / 2; // follows the CSS size
   let stickTouch = null;
   const stickCenter = () => { const r = stick.getBoundingClientRect(); return { x: r.left + r.width/2, y: r.top + r.height/2 }; };
   stick.addEventListener('touchstart', e => { e.preventDefault(); stickTouch = e.changedTouches[0].identifier; }, { passive: false });
@@ -4140,15 +4137,16 @@ function setupMobileControls() {
     for (const t of e.changedTouches) {
       if (t.identifier !== stickTouch) continue;
       const c = stickCenter();
+      const R = stickR();
       let dx = t.clientX - c.x, dy = t.clientY - c.y;
       const len = Math.hypot(dx, dy);
-      if (len > stickR) { dx = dx/len*stickR; dy = dy/len*stickR; }
-      knob.style.left = (50 + dx/stickR*48) + '%';
-      knob.style.top = (50 + dy/stickR*48) + '%';
-      mobileInput.x = dx/stickR;
-      mobileInput.z = dy/stickR;
       // push the stick to the rim to sprint (replaces the sprint button)
-      mobileInput.sprint = Math.hypot(dx, dy) / stickR > 0.85;
+      mobileInput.sprint = len / R > 0.85;
+      if (len > R) { dx = dx/len*R; dy = dy/len*R; }
+      knob.style.left = (50 + dx/R*48) + '%';
+      knob.style.top = (50 + dy/R*48) + '%';
+      mobileInput.x = dx/R;
+      mobileInput.z = dy/R;
     }
   }, { passive: false });
   const stickEnd = e => {
@@ -4162,14 +4160,16 @@ function setupMobileControls() {
   // Look pad (right side, drags camera)
   const lookPad = document.getElementById('lookPad');
   let lookTouch = null, lookLastX = 0, lookLastY = 0;
-  const lookSens = 0.12;
+  // rad per finger pixel at 1x; a full-width swipe is roughly half a turn
+  const lookSens = 0.008;
   lookPad.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; lookTouch = t.identifier; lookLastX = t.clientX; lookLastY = t.clientY; }, { passive: false });
   lookPad.addEventListener('touchmove', e => {
     e.preventDefault();
     for (const t of e.changedTouches) {
       if (t.identifier !== lookTouch) continue;
-      mobileInput.lookX = (t.clientX - lookLastX) * lookSens * lookSensMult;
-      mobileInput.lookY = (t.clientY - lookLastY) * lookSens * lookSensMult;
+      // accumulate: two events can land in one frame and both must count
+      mobileInput.lookX += (t.clientX - lookLastX) * lookSens * lookSensMult;
+      mobileInput.lookY += (t.clientY - lookLastY) * lookSens * lookSensMult;
       lookLastX = t.clientX; lookLastY = t.clientY;
     }
   }, { passive: false });
@@ -4665,7 +4665,7 @@ function updatePlayer(dt) {
   }
 
   // Mouse Look + Arrow-key fallback look + inertia sway
-  const arrowLookSpeed = 2.2 * dt;
+  const arrowLookSpeed = 2.2 * dt * lookSensMult;
   if (keys['ArrowLeft'])  player.yaw += arrowLookSpeed;
   if (keys['ArrowRight']) player.yaw -= arrowLookSpeed;
   if (keys['ArrowUp'])    player.pitch += arrowLookSpeed * 0.8;
@@ -4681,12 +4681,16 @@ function updatePlayer(dt) {
   // Mobile look (touch pad)
   applyMobileLook();
 
-  // Sneak & Sprint flags (keyboard overrides unless on mobile where touch drives them)
+  // Sneak & Sprint flags — resolved once per frame, before the speed is picked,
+  // so walk and sprint cannot fight over the same frame.
   if (isMobile) {
-    // mobileInput flags already set in the movement block; keep them authoritative
+    player.isSneaking = mobileInput.sneak;
+    player.isSprinting = mobileInput.sprint;
   } else {
+    // A long hold on W also sprints, so a missed double-tap can never leave you stuck at walk speed
+    wHeldTime = keys['KeyW'] ? (wHeldTime + dt) : 0;
     player.isSneaking = keys['ShiftLeft'] || keys['ShiftRight'];
-    player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap) && !player.isSneaking;
+    player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap || wHeldTime > 0.75) && !player.isSneaking;
   }
 
   // Determine target speed based on state (ground vs air)
@@ -4713,9 +4717,6 @@ function updatePlayer(dt) {
   if (keys['KeyA']) inputX -= 1;
   if (keys['KeyD']) inputX += 1;
 
-  // Sprint check (Ctrl+W or double-tap W)
-  player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap) && !player.isSneaking;
-
   // Touch joystick overrides if it's providing input
   if (isMobile) {
     if (Math.abs(mobileInput.x) > 0.15) inputX = mobileInput.x;
@@ -4725,8 +4726,6 @@ function updatePlayer(dt) {
       player.onGround = false;
       mobileInput.jump = false;
     }
-    player.isSprinting = mobileInput.sprint;
-    player.isSneaking = mobileInput.sneak;
   }
 
   let moveVec = new THREE.Vector3(inputX, 0, inputZ);
