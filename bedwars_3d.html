@@ -2465,8 +2465,14 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 
 // Adaptive quality: mobile GPUs get lower pixel ratio + shorter render distance
 // so the game stays smooth on phones instead of chugging.
-const isMobile = /Android|iPhone|iPad|iPod|Mobile|webOS/i.test(navigator.userAgent) ||
-                 (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+// Mobile = touch is the PRIMARY input. A touchscreen laptop with a mouse/trackpad
+// reports maxTouchPoints > 0 but pointer:fine, and must stay on the PC HUD.
+// #mobile or #pc on the URL forces a mode. Hash, not query: the server matches
+// req.url exactly, so any query string would 404.
+const uiParam = ({ '#mobile': 'mobile', '#pc': 'pc' })[location.hash] || null;
+const isMobile = uiParam ? uiParam === 'mobile' :
+                 (/Android|iPhone|iPad|iPod|Mobile|webOS/i.test(navigator.userAgent) ||
+                  (navigator.maxTouchPoints > 1 && window.matchMedia('(pointer: coarse)').matches));
 if (isMobile) {
   renderer.setPixelRatio(1);
   renderDistIndex = 0; // Low fog density = farther clear, but we lower pixel ratio to compensate
