@@ -1045,7 +1045,7 @@
 <div id="cameraModeHUD" style="position:absolute;top:50%;left:16px;transform:translateY(-50%);font-size:12px;font-weight:bold;color:rgba(255,255,255,0.7);background:rgba(0,0,0,0.5);padding:4px 10px;border-radius:6px;z-index:25;pointer-events:none;">📷 1st Person | 🌫️ Med</div>
 
 <!-- CONTROLS HINT -->
-<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Combo Slash • [R-CLICK] Block/Place • [R] Spin Sword • [V] Camera • [E/B] Shop</div>
+<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [R] Spin • [Q] Empty Hand • [V] Camera • [E/B] Shop</div>
 
 <!-- BOTTOM HUD -->
 <div id="bottomHUD">
@@ -1700,6 +1700,7 @@ function handleRemotePlayerUpdate(data) {
       mesh: mesh.group,
       steveMesh: mesh,
       marker: marker,
+      held: makeHeldItemHolder(),
       playerName: data.playerName || 'Player',
       team: playerState.team,
       hp: playerState.hp
@@ -1718,8 +1719,13 @@ function handleRemotePlayerUpdate(data) {
     remotePlayer.mesh.position.set(playerState.pos.x, playerState.pos.y, playerState.pos.z);
   }
   if (playerState.yaw !== undefined) {
-    remotePlayer.mesh.rotation.y = playerState.yaw;
+    remotePlayer.mesh.rotation.y = playerState.yaw + (remotePlayer.steveMesh.facing || 0);
   }
+
+  // What they are holding, so their gear is visible from across the map.
+  updateHeldItemFor(remotePlayer.held, remotePlayer.steveMesh,
+    playerState.inventory ? playerState.inventory[playerState.selectedSlot] : null,
+    playerState.swordTier);
 
   // Update health on marker
   if (playerState.hp !== undefined) {
@@ -3077,7 +3083,7 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
   }
 
   group.castShadow = true;
-  return { group, head, torso, leftArm, rightArm, leftLeg, rightLeg, equipArmor };
+  return { group, head, torso, leftArm, rightArm, leftLeg, rightLeg, equipArmor, facing: 0 };
 }
 
 // ===================== KNIGHT ARMOR MODEL (Blender glb) =====================
@@ -3225,6 +3231,9 @@ function buildKnightMesh(teamColor, fallbackSteve, tier) {
     leftLeg: inst.getObjectByName('LegL'),
     rightLeg: inst.getObjectByName('LegR'),
     isKnight: true,
+    // The glb faces +Z; the game's yaw 0 looks down -Z, so the body needs half a
+    // turn. Adding it here keeps Steve (face at -Z) correct.
+    facing: Math.PI,
   };
   // equipArmor(tier) — lets the shop / remote sync drive the knight's tier look,
   // exactly like the procedural Steve's equipArmor. No-op cached: repeated calls
@@ -3343,6 +3352,8 @@ const botMarkerMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
 bot.marker = new THREE.Mesh(botMarkerGeo, botMarkerMat);
 bot.marker.position.set(0, 2.3, 0); // Above bot head
 bot.mesh.add(bot.marker);
+// What the bot is carrying, so you can read its intent at a glance.
+bot.held = makeHeldItemHolder();
 
 // Helper: Create remote player marker (visible through fog)
 function createRemoteMarker() {
@@ -3820,33 +3831,62 @@ function syncHeldItemRoot() {
   }
 }
 
-// Build the item for the selected slot into `target` (shared by 1P and 3P).
-function buildHeldItem(target) {
-  const slot = player.inventory[player.selectedSlot];
+// Held item for the bot and for remote players, so you can see what they carry.
+// One holder per character; the item is rebuilt only when the visible thing changes.
+function makeHeldItemHolder() {
+  const group = new THREE.Group();
+  group.position.set(0, -0.42, -0.28);
+  group.rotation.set(-0.5, 0, 0.15);
+  group.scale.setScalar(0.55);
+  return { group, root: null, key: null };
+}
+
+function updateHeldItemFor(holder, model, slot, swordTier) {
+  const root = model && model.rightArm;
+  if (!root) { holder.group.visible = false; return; }
+  if (holder.root !== root) { root.add(holder.group); holder.root = root; }
+  const key = slot ? [slot.type, slot.name, slot.toolType || '', slot.blockType || 0, swordTier || 1].join('|') : 'hand';
+  if (key !== holder.key) {
+    holder.key = key;
+    clearGroupObj(holder.group);
+    buildHeldItem(holder.group, slot || null, swordTier);
+  }
+  holder.group.visible = true;
+}
+
+// Build the item for the selected slot into `target` (shared by 1P, 3P and
+// other characters, so the slot and sword tier are arguments).
+function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swordTier = player.swordTier || 1) {
   if (!slot) {
-    // Empty Hand / Bare Fist — Minecraft Steve arm with realistic proportions
+    // Empty hand: a Steve arm coming in from the lower right, like Minecraft.
     const fist = new THREE.Group();
-    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, 0.22), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
-    sleeve.position.y = -0.18;
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xc68642 });
+    const shadeMat = new THREE.MeshLambertMaterial({ color: 0xb07530 });
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.50, 0.20), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
+    sleeve.position.y = -0.30;
     fist.add(sleeve);
-    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.30, 0.20), new THREE.MeshLambertMaterial({ color: 0xc68642 }));
-    forearm.position.y = 0.14;
+    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.24, 0.19), skinMat);
+    forearm.position.y = 0.01;
     fist.add(forearm);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.24), new THREE.MeshLambertMaterial({ color: 0xc68642 }));
-    hand.position.y = 0.34;
-    hand.position.z = -0.02;
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.25), skinMat);
+    hand.position.set(0, 0.24, -0.01);
     fist.add(hand);
-    const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, 0.08), new THREE.MeshLambertMaterial({ color: 0xb07530 }));
-    fingers.position.set(0, 0.38, -0.1);
-    fist.add(fingers);
-    fist.rotation.set(0.3, -0.25, 0.15);
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, 0.15), shadeMat);
+    thumb.position.set(-0.14, 0.24, -0.02);
+    fist.add(thumb);
+    const knuckles = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.11), shadeMat);
+    knuckles.position.set(0, 0.30, -0.12);
+    fist.add(knuckles);
+    fist.position.set(-0.12, -0.06, 0.02);
+    fist.rotation.set(0.30, 0.70, 0.16);
+    fist.scale.setScalar(0.72);
     target.add(fist);
     return;
   }
 
   if (slot.type === 'weapon') {
     // Load the matching sword model from glTF, or fall back to a colored box if unavailable.
-    const tier = player.swordTier || 1;
+    const tier = swordTier || 1;
     let sword = null;
     if (window.__swords && window.__swords[tier]) {
       sword = window.__swords[tier].clone(true);
@@ -3947,99 +3987,6 @@ function triggerSwordSlash(comboIdx, isCrit = false) {
   swordSlashArc.visible = true;
 }
 
-function updateInHandItem() {
-  while (inHandGroup.children.length > 0) {
-    const c = inHandGroup.children[0];
-    inHandGroup.remove(c);
-  }
-
-  const slot = player.inventory[player.selectedSlot];
-  if (!slot) {
-    // Empty Hand / Bare Fist — Minecraft Steve arm with realistic proportions
-    const fist = new THREE.Group();
-    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, 0.22), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
-    sleeve.position.y = -0.18;
-    fist.add(sleeve);
-    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.30, 0.20), new THREE.MeshLambertMaterial({ color: 0xc68642 }));
-    forearm.position.y = 0.14;
-    fist.add(forearm);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.24), new THREE.MeshLambertMaterial({ color: 0xc68642 }));
-    hand.position.y = 0.34;
-    hand.position.z = -0.02;
-    fist.add(hand);
-    const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, 0.08), new THREE.MeshLambertMaterial({ color: 0xb07530 }));
-    fingers.position.set(0, 0.38, -0.1);
-    fist.add(fingers);
-    fist.rotation.set(0.3, -0.25, 0.15);
-    inHandGroup.add(fist);
-    return;
-  }
-
-  if (slot.type === 'weapon') {
-    // Load the matching sword model from glTF, or fall back to a colored box if unavailable.
-    const tier = player.swordTier || 1;
-    let sword = null;
-    if (window.__swords && window.__swords[tier]) {
-      sword = window.__swords[tier].clone(true);
-      // Normalise materials for game lighting
-      sword.traverse(o => {
-        if (!o.isMesh) return;
-        o.material = Array.isArray(o.material) ? o.material.map(m=>m.clone()) : o.material.clone();
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) {
-          if (m) { m.metalness = Math.min(0.4, m.metalness || 0); m.roughness = Math.max(0.4, m.roughness || 0.8); }
-        }
-      });
-    }
-    if (!sword) {
-      // Fallback: plain box sword (original logic)
-      sword = new THREE.Group();
-      const bladeColor = tier >= 4 ? 0x38bdf8 : (tier >= 3 ? 0xe2e8f0 : (tier >= 2 ? 0x78716c : 0xa16207));
-      sword.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 0.18),
-        new THREE.MeshLambertMaterial({ color: bladeColor })).translateY(0.52));
-      sword.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.38),
-        new THREE.MeshLambertMaterial({ color: 0xb45309 })).translateY(0.1));
-      sword.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.08),
-        new THREE.MeshLambertMaterial({ color: 0x78350f })).translateY(-0.05));
-    }
-    sword.scale.multiplyScalar(0.72);
-    inHandGroup.add(sword);
-  } else if (slot.type === 'block') {
-    // Mini 3D Block in hand
-    const bMesh = new THREE.Mesh(blockBoxGeo, MatLibrary[slot.blockType] || MatLibrary[BlockType.BLUE_WOOL]);
-    bMesh.scale.set(0.32, 0.32, 0.32);
-    bMesh.rotation.set(0.35, 0.65, -0.15);
-    inHandGroup.add(bMesh);
-  } else if (slot.type === 'tool' && slot.toolType === 'pickaxe') {
-    const pick = new THREE.Group();
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.85, 0.07), new THREE.MeshLambertMaterial({ color: 0x78350f }));
-    handle.position.y = 0.35;
-    pick.add(handle);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.58), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
-    head.position.set(0, 0.72, 0);
-    pick.add(head);
-    pick.scale.multiplyScalar(0.78);
-    inHandGroup.add(pick);
-  } else if (slot.type === 'tool' && slot.toolType === 'shears') {
-    const shears = new THREE.Group();
-    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.45, 0.14), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
-    b1.rotation.z = 0.3;
-    shears.add(b1);
-    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.45, 0.14), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
-    b2.rotation.z = -0.3;
-    shears.add(b2);
-    inHandGroup.add(shears);
-  } else if (slot.type === 'consume') {
-    const apple = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.3 }));
-    apple.add(body);
-    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 0.04), new THREE.MeshLambertMaterial({ color: 0x78350f }));
-    stem.position.y = 0.16;
-    apple.add(stem);
-    inHandGroup.add(apple);
-  }
-}
-updateInHandItem();
 
 // ---------------- INPUT CONTROLS ----------------
 const keys = {};
@@ -4115,7 +4062,13 @@ document.addEventListener('keydown', e => {
   if (!gameRunning) return;
 
   if (e.key >= '1' && e.key <= '9') {
-    selectHotbarSlot(parseInt(e.key) - 1);
+    // Numbers address the visible hotbar, not raw inventory indices.
+    const carried = player.inventory.reduce((acc, it, i) => { if (it) acc.push(i); return acc; }, []);
+    const idx = carried[parseInt(e.key) - 1];
+    if (idx !== undefined) selectHotbarSlot(idx);
+  }
+  if (e.code === 'KeyQ') {
+    selectHotbarSlot(-1); // put the held item away
   }
   if (e.code === 'KeyR') {
     const slot = player.inventory[player.selectedSlot];
@@ -4930,7 +4883,7 @@ function updatePlayer(dt) {
 
   // Animate Steve / Knight character model in 3rd person
   playerModel.group.position.set(player.pos.x, player.pos.y, player.pos.z);
-  playerModel.group.rotation.y = player.yaw;
+  playerModel.group.rotation.y = player.yaw + (playerModel.facing || 0);
 
   // Crouch animation on character model
   if (player.isSneaking) {
@@ -5313,7 +5266,10 @@ function updateBot(dt) {
   if (bot.pos.y < VOID_Y) handleBotDeath();
 
   bot.mesh.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
-  bot.mesh.rotation.y = bot.yaw;
+  bot.mesh.rotation.y = bot.yaw + (botModel.facing || 0);
+  updateHeldItemFor(bot.held, botModel,
+    bot.state === 'BRIDGE' ? { type: 'block', name: 'Wool', blockType: BlockType.RED_WOOL } : { type: 'weapon', name: 'Sword' },
+    bot.swordTier);
 
   // Bot limb & attack swing animation
   const bWalk = Math.hypot(bot.vel.x, bot.vel.z);
@@ -5643,7 +5599,7 @@ document.querySelectorAll('.shop-tab').forEach(tab => {
 document.getElementById('closeShopBtn').onclick = () => toggleShop(false);
 
 function selectHotbarSlot(idx) {
-  const nextSlot = Math.max(0, Math.min(8, idx));
+  const nextSlot = Math.max(-1, Math.min(8, idx));
   if (nextSlot !== player.selectedSlot) {
     player.equipAnim = 1.0;
     player.isBlocking = false;
@@ -5657,10 +5613,12 @@ function selectHotbarSlot(idx) {
   updateInHandItem();
 }
 
-// The slots look clickable and on touch there are no number keys to press.
+// Tap a slot to hold it; tap the one you already hold to put it away (bare hand).
 document.getElementById('hotbar').addEventListener('click', e => {
   const el = e.target.closest('.slot');
-  if (el) selectHotbarSlot(parseInt(el.dataset.slot, 10));
+  if (!el) return;
+  const idx = parseInt(el.dataset.slot, 10);
+  selectHotbarSlot(idx === player.selectedSlot ? -1 : idx);
 });
 
 function updateHUD() {
@@ -5685,25 +5643,25 @@ function updateHUD() {
   document.getElementById('sbKills').innerText = player.kills;
   document.getElementById('sbFinalKills').innerText = player.finalKills;
 
+  // Numbers follow the visible slots, so "1" is always the first thing you carry.
+  let shown = 0;
   player.inventory.forEach((item, i) => {
     const el = document.querySelector(`.slot[data-slot="${i}"]`);
     if (el) {
       const nameEl = el.querySelector('.slot-name');
       const countEl = el.querySelector('.slot-count');
       if (item) {
+        shown++;
+        el.querySelector('.slot-key').innerText = String(shown);
         nameEl.innerText = item.name;
         countEl.innerText = item.count > 1 ? `x${item.count}` : '';
         el.style.opacity = '1';
+        el.style.display = '';
         nameEl.style.visibility = 'visible';
       } else {
         nameEl.innerText = '';
         countEl.innerText = '';
-        if (i === player.selectedSlot) {
-          el.style.opacity = '1';
-        } else {
-          el.style.opacity = '0.25';
-        }
-        nameEl.style.visibility = 'hidden';
+        el.style.display = 'none'; // only show what you actually carry
       }
     }
   });
