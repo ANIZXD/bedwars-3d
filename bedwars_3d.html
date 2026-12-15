@@ -127,12 +127,23 @@
   /* BOTTOM HUD: HEALTH & HOTBAR */
   #bottomHUD {
     position: absolute;
-    bottom: 16px; left: 50%;
+    /* --hud-lift is set by JS when the window bottom sits behind the taskbar */
+    bottom: calc(16px + var(--hud-lift, 0px)); left: 50%;
     transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; gap: 6px;
     z-index: 30;
     pointer-events: none;
   }
+  /* PC pointer-lock button (Esc drops the lock, this is the way back) */
+  #lockMouseBtn {
+    position: absolute; left: 16px; bottom: calc(16px + var(--hud-lift, 0px));
+    z-index: 40; display: none; cursor: pointer;
+    padding: 10px 14px; border-radius: 10px;
+    background: rgba(10, 15, 30, 0.85); border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #e5e7eb; font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+  }
+  #lockMouseBtn:hover { background: rgba(212, 175, 106, 0.35); border-color: rgba(212, 175, 106, 0.7); }
+  html.is-mobile #lockMouseBtn { display: none !important; }
   #healthContainer {
     display: flex; align-items: center; gap: 8px;
     background: rgba(10, 15, 30, 0.85);
@@ -241,6 +252,8 @@
     font-family: inherit; transition: all 0.15s;
   }
   #closeShopBtn:hover { color: var(--text); border-color: var(--text-dim); background: var(--panel-2); }
+  /* 25px tall is below a comfortable finger target */
+  html.is-mobile #closeShopBtn { padding: 10px 14px; font-size: 12px; }
   #shopTabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
   .shop-tab {
     background: var(--panel-2); border: 1px solid var(--border);
@@ -885,7 +898,7 @@
   #connectionStatus.connecting .dot { animation: spin 1s linear infinite; }
 
   #controlsHint {
-    position: absolute; bottom: 80px; left: 50%;
+    position: absolute; bottom: calc(118px + var(--hud-lift, 0px)); left: 50%;
     transform: translateX(-50%);
     font-size: 11px; color: rgba(255,255,255,0.7);
     background: rgba(0,0,0,0.6); padding: 4px 12px; border-radius: 10px;
@@ -1017,6 +1030,9 @@
 
 <!-- TOAST ALERT BANNER -->
 <div id="toast">ALERT</div>
+
+<!-- PC: explicit pointer-lock button -->
+<button id="lockMouseBtn">🖱 LOCK MOUSE</button>
 
 <!-- CAMERA MODE INDICATOR -->
 <div id="cameraModeHUD" style="position:absolute;top:50%;left:16px;transform:translateY(-50%);font-size:12px;font-weight:bold;color:rgba(255,255,255,0.7);background:rgba(0,0,0,0.5);padding:4px 10px;border-radius:6px;z-index:25;pointer-events:none;">📷 1st Person | 🌫️ Med</div>
@@ -1166,7 +1182,7 @@
       </div>
 
       <!-- Controls hint at bottom of hub -->
-      <div id="controlsHint" style="position: static; transform: none; margin-top: 20px; background: rgba(5,8,16,0.6); border: 1px solid rgba(71,85,105,0.3);">
+      <div id="hubControlsHint" style="position: static; transform: none; margin-top: 20px; background: rgba(5,8,16,0.6); border: 1px solid rgba(71,85,105,0.3);">
         [WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [E/B] Shop • [V/F5] Camera • [1-9] Hotbar
       </div>
     </div>
@@ -4242,6 +4258,37 @@ document.addEventListener('mousemove', e => {
   }
 });
 
+// PC: Esc drops the pointer lock, so show a button that takes it back.
+(function setupPointerLockButton() {
+  const btn = document.getElementById('lockMouseBtn');
+  if (!btn) return;
+  const sync = () => {
+    btn.style.display = (!isMobile && gameRunning && document.pointerLockElement !== canvas) ? 'block' : 'none';
+  };
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    try { canvas.requestPointerLock(); } catch (_) {}
+  });
+  document.addEventListener('pointerlockchange', sync);
+  // shortcut: 500ms poll instead of hooking every path that starts/ends a match
+  setInterval(sync, 500);
+})();
+
+// A window whose bottom is off the usable desktop (fullscreen with an overlaid
+// taskbar, or dragged past the screen edge) hides the hotbar; lift the bottom HUD
+// by the hidden amount so it stays on screen.
+(function fitHudToScreen() {
+  const apply = () => {
+    const hidden = Math.max(
+      (window.screenY + window.outerHeight) - screen.availHeight,
+      window.innerHeight - screen.availHeight
+    );
+    document.documentElement.style.setProperty('--hud-lift', Math.max(0, Math.min(120, Math.round(hidden))) + 'px');
+  };
+  apply();
+  window.addEventListener('resize', apply);
+})();
+
 canvas.addEventListener('mousedown', e => {
   if (document.pointerLockElement !== canvas) {
     try { canvas.requestPointerLock(); } catch (_) {}
@@ -5587,6 +5634,12 @@ function selectHotbarSlot(idx) {
   });
   updateInHandItem();
 }
+
+// The slots look clickable and on touch there are no number keys to press.
+document.getElementById('hotbar').addEventListener('click', e => {
+  const el = e.target.closest('.slot');
+  if (el) selectHotbarSlot(parseInt(el.dataset.slot, 10));
+});
 
 function updateHUD() {
   document.getElementById('ironVal').innerText = player.iron;
