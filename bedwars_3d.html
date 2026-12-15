@@ -939,6 +939,13 @@
   .tbtn-atk { border-color: rgba(198,93,93,0.5); }
   #touchActions #btnAtkL { width: 84px; height: 84px; font-size: 12px; }
   #touchActions #btnJump { width: 58px; height: 58px; font-size: 10px; }
+  /* PLACE / CROUCH: their own column left of ATTACK, so JUMP and ATTACK keep
+     their size and position and nothing lands under the hotbar */
+  #btnPlace, #btnCrouch {
+    position: absolute; right: 110px; width: 64px; height: 64px; font-size: 10px;
+  }
+  #btnPlace { bottom: 14px; }
+  #btnCrouch { bottom: 90px; font-size: 9px; }
   #btnShop {
     position: absolute; top: 10px; right: 10px;
     width: auto; height: auto; padding: 9px 16px; border-radius: 10px;
@@ -1074,6 +1081,8 @@
     <button id="btnJump" class="tbtn">JUMP</button>
     <button id="btnAtkL" class="tbtn tbtn-atk">ATTACK</button>
   </div>
+  <button id="btnPlace" class="tbtn">PLACE</button>
+  <button id="btnCrouch" class="tbtn">CROUCH</button>
 </div>
 
 <!-- ITEM SHOP MODAL -->
@@ -4205,15 +4214,28 @@ function setupMobileControls() {
     el.addEventListener('touchstart', e => { e.preventDefault();
       if (key === 'jump') mobileInput.jump = true;
       else if (key === 'attack') { doMobileAttack(); }
+      else if (key === 'place') { doMobilePlace(); }
       else if (key === 'shop') { toggleShop(true); }
       else mobileInput[key] = true;
     }, { passive: false });
     const end = () => { if (key === 'jump') mobileInput.jump = false; else if (hold !== false) mobileInput[key] = false; };
     el.addEventListener('touchend', e => { e.preventDefault(); end(); }, { passive: false });
+    // a cancelled touch never fires touchend; without this a held button sticks on
+    el.addEventListener('touchcancel', end);
   };
   bind('btnJump', 'jump');
   bind('btnAtkL', 'attack');
+  bind('btnPlace', 'place');
+  bind('btnCrouch', 'sneak');
   bind('btnShop', 'shop', false);
+}
+
+function doMobilePlace() {
+  if (player.dead || !gameRunning) return;
+  player.swingTimer = 0.2;
+  tryPlaceOrInteract();
+  // PC clears this on right-mouse-up; a tap has no up event the game sees.
+  if (player.isBlocking) setTimeout(() => { player.isBlocking = false; }, 250);
 }
 
 function doMobileAttack() {
