@@ -144,6 +144,21 @@
   }
   #lockMouseBtn:hover { background: rgba(212, 175, 106, 0.35); border-color: rgba(212, 175, 106, 0.7); }
   html.is-mobile #lockMouseBtn { display: none !important; }
+  /* fullscreen toggle: PC bottom-right, mobile top bar left of SHOP */
+  #btnFullscreen {
+    position: absolute; right: 16px; bottom: calc(16px + var(--hud-lift, 0px));
+    z-index: 45; display: none; cursor: pointer;
+    padding: 10px 14px; border-radius: 10px;
+    background: rgba(10, 15, 30, 0.85); border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #e5e7eb; font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+  }
+  #btnFullscreen:hover { background: rgba(212, 175, 106, 0.35); border-color: rgba(212, 175, 106, 0.7); }
+  /* phone top bar is full with the resource badges, so: icon-only under SHOP */
+  html.is-mobile #btnFullscreen {
+    top: 48px; right: 10px; bottom: auto; padding: 6px 10px;
+    font-size: 16px; letter-spacing: 0; z-index: 65;
+  }
+  html.is-mobile #btnFullscreen .fs-label { display: none; }
   #healthContainer {
     display: flex; align-items: center; gap: 8px;
     background: rgba(10, 15, 30, 0.85);
@@ -968,9 +983,9 @@
   html.is-mobile #healthBarBg { width: 120px; height: 8px; }
   html.is-mobile #healthText { font-size: 10px; min-width: 42px; }
 
-  /* 4 slots visible; the rest stay reachable by swiping the bar sideways */
+  /* all 5 carried slots visible; anything beyond scrolls sideways */
   html.is-mobile #hotbar {
-    max-width: 220px; overflow-x: auto; overflow-y: hidden;
+    max-width: min(274px, 76vw); overflow-x: auto; overflow-y: hidden;
     -webkit-overflow-scrolling: touch; scrollbar-width: none;
   }
   html.is-mobile #hotbar::-webkit-scrollbar { display: none; }
@@ -980,7 +995,9 @@
 
   html.is-mobile #joystick { left: 14px; bottom: 14px; width: 104px; height: 104px; }
   html.is-mobile #joystickKnob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
-  html.is-mobile #lookPad { width: 55%; height: 55%; }
+  /* stop above the hotbar (bottom 172px + ~52px tall) so the invisible look pad
+     can never swallow taps on the slots in landscape */
+  html.is-mobile #lookPad { width: 55%; height: auto; top: 0; bottom: 228px; }
   html.is-mobile #touchActions { right: 14px; bottom: 14px; }
 
   /* hub screens: less padding so the cards fit and scroll cleanly */
@@ -1040,12 +1057,13 @@
 
 <!-- PC: explicit pointer-lock button -->
 <button id="lockMouseBtn">🖱 LOCK MOUSE</button>
+<button id="btnFullscreen" title="Fullscreen" aria-label="Fullscreen">⛶<span class="fs-label"> FULLSCREEN</span></button>
 
 <!-- CAMERA MODE INDICATOR -->
 <div id="cameraModeHUD" style="position:absolute;top:50%;left:16px;transform:translateY(-50%);font-size:12px;font-weight:bold;color:rgba(255,255,255,0.7);background:rgba(0,0,0,0.5);padding:4px 10px;border-radius:6px;z-index:25;pointer-events:none;">📷 1st Person | 🌫️ Med</div>
 
 <!-- CONTROLS HINT -->
-<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [R] Spin • [Q] Empty Hand • [V] Camera • [E/B] Shop</div>
+<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [SCROLL / 1-5] Hotbar • [R] Spin • [Q] Empty Hand • [V] Camera • [E/B] Shop</div>
 
 <!-- BOTTOM HUD -->
 <div id="bottomHUD">
@@ -4209,8 +4227,14 @@ window.addEventListener('blur', () => {
 
 document.addEventListener('wheel', e => {
   if (!gameRunning || shopOpen) return;
+  // Wrap over carried items only: the old raw-index roll landed on the 4
+  // hidden empty slots (bare hand, no highlight) for half of every cycle.
+  const carried = player.inventory.reduce((acc, it, i) => { if (it) acc.push(i); return acc; }, []);
+  if (!carried.length) return;
   const dir = e.deltaY > 0 ? 1 : -1;
-  selectHotbarSlot((player.selectedSlot + dir + 9) % 9);
+  const cur = carried.indexOf(player.selectedSlot);
+  const next = cur === -1 ? (dir > 0 ? 0 : carried.length - 1) : (cur + dir + carried.length) % carried.length;
+  selectHotbarSlot(carried[next]);
 }, { passive: true });
 
 document.addEventListener('mousemove', e => {
@@ -4234,6 +4258,27 @@ document.addEventListener('mousemove', e => {
   document.addEventListener('pointerlockchange', sync);
   // shortcut: 500ms poll instead of hooking every path that starts/ends a match
   setInterval(sync, 500);
+})();
+
+// Fullscreen toggle: on a phone it hides the address bar so the game gets the
+// whole screen. Hidden where the browser has no element fullscreen (iPhone
+// Safari only allows fullscreen on <video>).
+(function setupFullscreenButton() {
+  const btn = document.getElementById('btnFullscreen');
+  const root = document.documentElement;
+  if (!btn) return;
+  if (typeof root.requestFullscreen !== 'function') return;
+  btn.style.display = 'block';
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else root.requestFullscreen().catch(() => {});
+  });
+  document.addEventListener('fullscreenchange', () => {
+    btn.style.display = document.fullscreenElement ? 'none' : 'block';
+    // some browsers report the new viewport a beat after the event
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+  });
 })();
 
 // A window whose bottom is off the usable desktop (fullscreen with an overlaid
