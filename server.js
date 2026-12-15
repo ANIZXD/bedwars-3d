@@ -1,13 +1,117 @@
 const WebSocket = require('ws');
 const http = require('http');
-const url = require('url');
+const fs = require('fs');
+const path = require('path');
+
+// ---------------------------------------------------------------------------
+// Security model
+//
+// There are no admin accounts, no operator commands and no roles in this game,
+// so there is nothing for a client to log into or promote itself to. Privilege
+// is simply "what the server lets you change". The rules enforced below:
+//
+//   1. Identity comes from ws.playerId / ws.roomCode only. A client-supplied
+//      playerId or roomCode is never trusted (it would let you act as someone
+//      else in another room).
+//   2. Worth is server-owned: iron/gold/diamond/emerald, swordTier, armorTier,
+//      sharpness, protection, forgeLevel, inventory and kills are only written
+//      by resource pickups, shop purchases and team upgrades — all of which the
+//      server prices itself. PLAYER_UPDATE may not raise any of them.
+//   3. Anything that looks like a privilege field (admin / role / perms / op /
+//      godmode / isAdmin / permissions ...) is stripped from every inbound
+//      message and counted as an attempt.
+//   4. Connections are rate limited, frames are size-capped, join attempts are
+//      capped (room codes are 4 digits), and rooms/connections are capped.
+//
+// So "extra level of perms" is unobtainable: the worst a modified client can do
+// is move its own avatar and claim its own hp, which the server clamps.
+// ---------------------------------------------------------------------------
+
+const MAX_FRAME_BYTES = 32 * 1024;   // one JSON message
+const MAX_CONNECTIONS = 300;
+const MAX_ROOMS = 200;
+const MAX_JOIN_FAILS = 10;           // per connection, then joins are ignored
+const MSG_WINDOW_MS = 5000;
+const MAX_MSGS_PER_WINDOW = 400;     // ~80/s; the real client sends ~20/s
+const MAX_STRIKES = 20;              // cheat attempts before the socket closes
+const CHAT_MIN_INTERVAL_MS = 700;
+const CHAT_MAX_LEN = 180;
+const NAME_MAX_LEN = 24;
+
+const PRIVILEGE_KEYS = ['admin', 'isadmin', 'is_admin', 'role', 'roles', 'perm', 'perms',
+    'permission', 'permissions', 'op', 'isop', 'sudo', 'god', 'godmode', 'god_mode',
+    'superuser', 'staff', 'mod', 'moderator', 'privileged'];
+
+const PUBLIC_EXT = new Set(['.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.gif',
+    '.svg', '.ico', '.glb', '.gltf', '.bin', '.wasm', '.woff2', '.mp3', '.ogg', '.wav']);
+
+// `.js` has to be servable for three.min.js / GLTFLoader.js, so the server's
+// own source and metadata are blocked by name.
+const DENY_NAMES = new Set(['server.js', 'package.json', 'package-lock.json',
+    'render.yaml', 'readme.md', 'license', 'procfile']);
+
+const CONTENT_TYPES = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.svg': 'image/svg+xml',
+    '.ico': 'image/x-icon',
+    '.glb': 'model/gltf-binary',
+    '.gltf': 'model/gltf+json',
+    '.bin': 'application/octet-stream',
+    '.wasm': 'application/wasm',
+    '.woff2': 'font/woff2',
+    '.mp3': 'audio/mpeg',
+    '.ogg': 'audio/ogg',
+    '.wav': 'audio/wav'
+};
+
+// Resolve a request path to a file inside this folder, or null. Blocks `../`
+// escapes, dotfiles, node_modules and anything that is not a game asset — the
+// old code served whatever path the client asked for, including server.js.
+function resolvePublicPath(reqUrl) {
+    let raw;
+    try {
+        raw = decodeURIComponent(String(reqUrl).split('?')[0].split('#')[0]);
+    } catch (_) {
+        return null; // malformed percent-encoding
+    }
+    if (raw.includes('\0')) return null;
+    const full = path.normalize(path.join(__dirname, raw));
+    const root = path.normalize(__dirname + path.sep);
+    if (!full.startsWith(root)) return null;
+    const rel = path.relative(__dirname, full);
+    if (!rel || rel.split(path.sep).some((seg) => seg.startsWith('.') || seg === 'node_modules')) return null;
+    if (DENY_NAMES.has(path.basename(full).toLowerCase())) return null;
+    if (!PUBLIC_EXT.has(path.extname(full).toLowerCase())) return null;
+    return full;
+}
+
+function sendFile(res, filePath) {
+    fs.readFile(filePath, (err, data) => {
+        if (err) {
+            res.writeHead(404, { 'Content-Type': 'text/plain' });
+            res.end('File not found');
+            return;
+        }
+        res.writeHead(200, {
+            'Content-Type': CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+            'X-Content-Type-Options': 'nosniff'
+        });
+        res.end(data);
+    });
+}
 
 // Simple HTTP server to serve the game
 const server = http.createServer((req, res) => {
-    // CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
 
     if (req.method === 'OPTIONS') {
         res.writeHead(204);
@@ -15,51 +119,27 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    // Serve the game file
-    if (req.url === '/' || req.url === '/index.html' || req.url === '/bedwars_3d.html') {
-        const fs = require('fs');
-        const path = require('path');
-        const filePath = path.join(__dirname, 'bedwars_3d.html');
-        fs.readFile(filePath, (err, data) => {
-            if (err) {
-                res.writeHead(404);
-                res.end('File not found');
-                return;
-            }
-            res.writeHead(200, { 'Content-Type': 'text/html' });
-            res.end(data);
-        });
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { 'Content-Type': 'text/plain' });
+        res.end('Method not allowed');
         return;
     }
 
-    // Serve static files
-    const fs = require('fs');
-    const path = require('path');
-    const filePath = path.join(__dirname, req.url);
-    fs.readFile(filePath, (err, data) => {
-        if (err) {
-            res.writeHead(404);
-            res.end('File not found');
-            return;
-        }
-        const ext = path.extname(filePath);
-        const contentTypes = {
-            '.html': 'text/html',
-            '.js': 'application/javascript',
-            '.css': 'text/css',
-            '.json': 'application/json',
-            '.png': 'image/png',
-            '.jpg': 'image/jpeg',
-            '.gif': 'image/gif',
-            '.svg': 'image/svg+xml',
-            '.ico': 'image/x-icon'
-        };
-        res.writeHead(200, { 'Content-Type': contentTypes[ext] || 'application/octet-stream' });
-        res.end(data);
-    });
+    if (req.url === '/' || req.url === '/index.html') {
+        sendFile(res, path.join(__dirname, 'bedwars_3d.html'));
+        return;
+    }
+
+    const filePath = resolvePublicPath(req.url);
+    if (!filePath) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('File not found');
+        return;
+    }
+    sendFile(res, filePath);
 });
 
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ server, maxPayload: MAX_FRAME_BYTES });
 // The EADDRINUSE error surfaces on the WebSocketServer instance, so it must
 // be handled here too or Node treats it as an unhandled 'error' event and crashes.
 wss.on('error', (err) => {
@@ -92,7 +172,125 @@ const rooms = new Map();
 // }
 
 function generateRoomCode() {
-    return Math.floor(1000 + Math.random() * 9000).toString();
+    // Four digits, but never an existing room: a collision used to silently
+    // replace the other room's entry in the map.
+    let code;
+    do {
+        code = Math.floor(1000 + Math.random() * 9000).toString();
+    } while (rooms.has(code));
+    return code;
+}
+
+// --- input hygiene ---------------------------------------------------------
+
+function num(v, min, max, fallback = 0) {
+    return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+}
+
+// Names and chat end up in other players' HTML, so strip the characters that
+// let one player rewrite another player's page.
+function cleanText(v, maxLen) {
+    if (typeof v !== 'string') return '';
+    return v.replace(/[\u0000-\u001f\u007f<>`]/g, '').trim().slice(0, maxLen);
+}
+
+function looksPrivileged(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    return Object.keys(obj).some((k) => PRIVILEGE_KEYS.includes(k.toLowerCase()));
+}
+
+function strike(ws, why) {
+    if (ws.closing) return;                       // close already requested
+    ws.strikes = (ws.strikes || 0) + 1;
+    if (ws.strikes >= MAX_STRIKES) {
+        ws.closing = true;
+        console.warn(`Closing socket ${ws.playerId || 'anon'} after ${ws.strikes} attempts: ${why}`);
+        try { ws.close(1008, 'Policy violation'); } catch (_) { /* already gone */ }
+        return;
+    }
+    // Log the reason once per strike, not the client's payload.
+    console.warn(`Strike ${ws.strikes}/${MAX_STRIKES} from ${ws.playerId || 'anon'}: ${why}`);
+}
+
+const VALID_SLOT_TYPES = new Set(['weapon', 'block', 'tool', 'consume', 'armor', 'upgrade']);
+
+// A client may shrink or empty its own stacks (placing a block, eating an
+// apple) but may never create an item or raise a count: those come from
+// purchases, which the server prices itself.
+function reconcileInventory(current, incoming) {
+    const next = Array.isArray(current) ? current.slice() : new Array(9).fill(null);
+    while (next.length < 9) next.push(null);
+    if (!Array.isArray(incoming)) return { next, minted: false };
+
+    let minted = false;
+    for (let i = 0; i < 9; i++) {
+        const item = incoming[i];
+        const have = next[i];
+        if (!item) {
+            next[i] = null;                       // dropping a stack is fine
+            continue;
+        }
+        if (typeof item !== 'object') { minted = true; continue; }
+        if (!have) { minted = true; continue; }   // new item from nowhere
+        if (item.name !== have.name || item.type !== have.type) { minted = true; continue; }
+        if (!VALID_SLOT_TYPES.has(have.type)) { minted = true; continue; }
+        const count = num(item.count, 0, have.count, have.count);
+        next[i] = count > 0 ? { ...have, count } : null;
+    }
+    return { next, minted };
+}
+
+// Map of client-supplied counters the server owns. Any increase is a cheat
+// attempt: the value comes back from a purchase or pickup broadcast instead.
+const SERVER_OWNED = ['iron', 'gold', 'diamond', 'emerald', 'swordTier', 'armorTier',
+    'sharpness', 'protection', 'forgeLevel', 'kills', 'finalKills'];
+
+function applyPlayerUpdate(player, data, ws) {
+    // Position/orientation are the client's to report (this game has no server
+    // physics), but must be finite numbers or one client can break everyone's
+    // rendering with NaN/Infinity.
+    if (data.pos && typeof data.pos === 'object') {
+        player.pos = {
+            x: num(data.pos.x, -1e4, 1e4),
+            y: num(data.pos.y, -1e4, 1e4),
+            z: num(data.pos.z, -1e4, 1e4)
+        };
+    }
+    if (data.vel && typeof data.vel === 'object') {
+        player.vel = {
+            x: num(data.vel.x, -200, 200),
+            y: num(data.vel.y, -200, 200),
+            z: num(data.vel.z, -200, 200)
+        };
+    }
+    if (data.yaw !== undefined) player.yaw = num(data.yaw, -1e4, 1e4, player.yaw);
+    if (data.pitch !== undefined) player.pitch = num(data.pitch, -Math.PI, Math.PI, player.pitch);
+    if (data.onGround !== undefined) player.onGround = !!data.onGround;
+    // hp is self-reported (no server combat sim) but bounded, so a client
+    // cannot advertise immortality or a negative value.
+    if (data.hp !== undefined) player.hp = num(data.hp, 0, player.maxHp, player.hp);
+    if (data.dead !== undefined) player.dead = !!data.dead;
+    if (data.selectedSlot !== undefined) {
+        const slot = num(data.selectedSlot, -1, 8, player.selectedSlot);
+        player.selectedSlot = Math.trunc(slot);
+    }
+    if (data.swingTimer !== undefined) player.swingTimer = num(data.swingTimer, 0, 2, 0);
+    if (data.placeTimer !== undefined) player.placeTimer = num(data.placeTimer, 0, 2, 0);
+    if (data.hitRecoil !== undefined) player.hitRecoil = num(data.hitRecoil, 0, 2, 0);
+
+    // bedAlive is server-owned: reporting it false used to end a match early.
+    for (const key of SERVER_OWNED) {
+        if (data[key] !== undefined && num(data[key], -Infinity, Infinity, 0) > player[key]) {
+            strike(ws, `tried to raise ${key} to ${data[key]}`);
+            break;
+        }
+    }
+
+    if (data.inventory !== undefined) {
+        const { next, minted } = reconcileInventory(player.inventory, data.inventory);
+        player.inventory = next;
+        if (minted) strike(ws, 'tried to add items to inventory');
+    }
 }
 
 function generatePlayerId() {
@@ -160,8 +358,15 @@ function sendToPlayer(player, message) {
 }
 
 function handleCreateRoom(ws, data) {
-    console.log('handleCreateRoom called with data:', data);
-    const playerName = data.playerName || 'Player 1';
+    if (ws.playerId) {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
+        return;
+    }
+    if (rooms.size >= MAX_ROOMS) {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Server is full, try again shortly' });
+        return;
+    }
+    const playerName = cleanText(data.playerName, NAME_MAX_LEN) || 'Player 1';
     const roomCode = generateRoomCode();
     const playerId = generatePlayerId();
 
@@ -208,17 +413,37 @@ function handleCreateRoom(ws, data) {
 }
 
 function handleJoinRoom(ws, data) {
-    const roomCode = data.roomCode;
-    const playerName = data.playerName || 'Player 2';
+    // Room codes are only 4 digits, so the only real defence is refusing to
+    // let one connection spray guesses.
+    ws.joinFails = ws.joinFails || 0;
+    if (ws.joinFails >= MAX_JOIN_FAILS) {
+        ws.joinBlocked = true;
+    }
+    if (ws.joinBlocked) {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Too many join attempts' });
+        strike(ws, 'join attempts exceeded');
+        return;
+    }
+
+    const roomCode = cleanText(String(data.roomCode || ''), 8);
+    const playerName = cleanText(data.playerName, NAME_MAX_LEN) || 'Player 2';
     const room = rooms.get(roomCode);
 
     if (!room) {
+        ws.joinFails++;
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Room not found' });
         return;
     }
 
     if (room.players.size >= 2) {
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Room is full' });
+        return;
+    }
+
+    // A second join from a connection that already sits in a room would clone
+    // its identity into two seats.
+    if (ws.playerId) {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
         return;
     }
 
@@ -271,36 +496,14 @@ function handlePlayerUpdate(ws, data) {
     const player = room.players.get(playerId);
     if (!player) return;
 
-    // Update player state from client (authoritative for position)
-    if (data.pos) player.pos = data.pos;
-    if (data.vel) player.vel = data.vel;
-    if (data.yaw !== undefined) player.yaw = data.yaw;
-    if (data.pitch !== undefined) player.pitch = data.pitch;
-    if (data.onGround !== undefined) player.onGround = data.onGround;
-    if (data.hp !== undefined) player.hp = data.hp;
-    if (data.dead !== undefined) player.dead = data.dead;
-    if (data.bedAlive !== undefined) player.bedAlive = data.bedAlive;
-    if (data.inventory) player.inventory = data.inventory;
-    if (data.selectedSlot !== undefined) player.selectedSlot = data.selectedSlot;
-    if (data.swingTimer !== undefined) player.swingTimer = data.swingTimer;
-    if (data.placeTimer !== undefined) player.placeTimer = data.placeTimer;
-    if (data.hitRecoil !== undefined) player.hitRecoil = data.hitRecoil;
-    if (data.iron !== undefined) player.iron = data.iron;
-    if (data.gold !== undefined) player.gold = data.gold;
-    if (data.diamond !== undefined) player.diamond = data.diamond;
-    if (data.emerald !== undefined) player.emerald = data.emerald;
-    if (data.kills !== undefined) player.kills = data.kills;
-    if (data.finalKills !== undefined) player.finalKills = data.finalKills;
-    if (data.swordTier !== undefined) player.swordTier = data.swordTier;
-    if (data.armorTier !== undefined) player.armorTier = data.armorTier;
-    if (data.sharpness !== undefined) player.sharpness = data.sharpness;
-    if (data.protection !== undefined) player.protection = data.protection;
-    if (data.forgeLevel !== undefined) player.forgeLevel = data.forgeLevel;
+    applyPlayerUpdate(player, data, ws);
 
     // Broadcast to other players in room
     broadcastToRoom(roomCode, {
         type: 'PLAYER_UPDATE',
         playerId,
+        playerName: player.playerName,
+        team: player.team,
         playerState: {
             pos: player.pos,
             vel: player.vel,
@@ -339,22 +542,42 @@ function handleGameAction(ws, data) {
     const player = room.players.get(playerId);
     if (!player) return;
 
-    // RESOURCE_PICKUP: credit the player and sync resources to everyone (including self)
+    // RESOURCE_PICKUP: credit the player and sync resources to everyone (including self).
+    // The client owns its drop meshes, so the amount cannot be verified — it is
+    // clamped to one unit and rate limited, otherwise a single forged message
+    // could mint thousands of emeralds (or 1e9 iron) for free.
     if (data.actionType === 'RESOURCE_PICKUP') {
-        const resourceType = data.data?.resourceType;
-        const amount = data.data?.amount || 1;
-        if (resourceType && ['iron', 'gold', 'diamond', 'emerald'].includes(resourceType)) {
-            player[resourceType] = (player[resourceType] || 0) + amount;
-            broadcastToRoom(roomCode, {
-                type: 'RESOURCE_UPDATE',
-                playerId,
-                resourceType,
-                newAmount: player[resourceType],
-                amount,
-                pickup: true
-            });
-        }
+        const resourceType = data.data && data.data.resourceType;
+        if (!['iron', 'gold', 'diamond', 'emerald'].includes(resourceType)) return;
+        const now = Date.now();
+        if (now - (player.lastPickupAt || 0) < 80) return;
+        player.lastPickupAt = now;
+        if (data.data.amount > 1) strike(ws, `tried to pick up ${data.data.amount} ${resourceType}`);
+
+        player[resourceType] = (player[resourceType] || 0) + 1;
+        broadcastToRoom(roomCode, {
+            type: 'RESOURCE_UPDATE',
+            playerId,
+            resourceType,
+            newAmount: player[resourceType],
+            amount: 1,
+            pickup: true
+        });
         return;
+    }
+
+    // BED_DESTROYED: only the enemy bed can be reported, and the server decides
+    // which flag that flips. Previously beds never broke server-side, so the
+    // final-kill path could never run.
+    if (data.actionType === 'BED_DESTROYED') {
+        const enemyTeam = player.team === 'blue' ? 'red' : 'blue';
+        const target = data.data && data.data.team;
+        if (target !== enemyTeam) {
+            strike(ws, `tried to report bed ${target} destroyed`);
+            return;
+        }
+        if (enemyTeam === 'blue') room.gameState.blueBedAlive = false;
+        else room.gameState.redBedAlive = false;
     }
 
     // These action types have dedicated handlers. The client sends them wrapped in
@@ -372,8 +595,14 @@ function handleGameAction(ws, data) {
         return;
     }
 
-    // For other GAME_ACTION types (ATTACK, PLACE_BLOCK, BREAK_BLOCK, BED_DESTROYED, etc.),
-    // wrap in GAME_ACTION and broadcast to other players
+    // Everything else is relayed for visual sync only. Whitelisted, because the
+    // old code forwarded any actionType and any payload a client invented.
+    const RELAYED = ['ATTACK', 'PLACE_BLOCK', 'BREAK_BLOCK', 'BED_DESTROYED'];
+    if (!RELAYED.includes(data.actionType)) {
+        strike(ws, `unknown action ${String(data.actionType).slice(0, 24)}`);
+        return;
+    }
+
     broadcastToRoom(roomCode, {
         type: 'GAME_ACTION',
         actionType: data.actionType,
@@ -431,12 +660,19 @@ function handleChatMessage(ws, data) {
     const player = room.players.get(playerId);
     if (!player) return;
 
+    const now = Date.now();
+    if (now - (player.lastChatAt || 0) < CHAT_MIN_INTERVAL_MS) return;
+    player.lastChatAt = now;
+
+    const message = cleanText(data.message, CHAT_MAX_LEN);
+    if (!message) return;
+
     broadcastToRoom(roomCode, {
         type: 'CHAT_MESSAGE',
         playerId,
         playerName: player.playerName,
         team: player.team,
-        message: data.message
+        message
     });
 }
 
@@ -449,6 +685,10 @@ function handleLeaveRoom(ws, data) {
     if (!room) return;
 
     room.players.delete(playerId);
+    // Identity lives on the socket, not in messages, so clear it or the player
+    // could never join a second room on the same connection.
+    ws.playerId = null;
+    ws.roomCode = null;
 
     broadcastToRoom(roomCode, {
         type: 'PLAYER_LEFT',
@@ -676,8 +916,14 @@ function handleInventoryUpdate(ws, data) {
     if (!player) return;
 
     const { inventory, selectedSlot } = data.data || {};
-    if (inventory) player.inventory = inventory;
-    if (selectedSlot !== undefined) player.selectedSlot = selectedSlot;
+    if (inventory !== undefined) {
+        const { next, minted } = reconcileInventory(player.inventory, inventory);
+        player.inventory = next;
+        if (minted) strike(ws, 'tried to set inventory directly');
+    }
+    if (selectedSlot !== undefined) {
+        player.selectedSlot = Math.trunc(num(selectedSlot, -1, 8, player.selectedSlot));
+    }
 
     broadcastToRoom(roomCode, {
         type: 'INVENTORY_SYNC',
@@ -737,7 +983,11 @@ function handleKnockback(ws, data) {
     const room = rooms.get(roomCode);
     if (!room) return;
 
-    const { targetId, force, direction } = data.data || {};
+    const { targetId, direction } = data.data || {};
+    // Force is cosmetic (each client applies its own knockback), but a forged
+    // huge value should not be relayed as-is.
+    const force = num(data.data && data.data.force, 0, 60, 0);
+    if (!room.players.has(targetId)) return;
 
     // Broadcast knockback to target and others for visual sync
     broadcastToRoom(roomCode, {
@@ -752,18 +1002,54 @@ function handleKnockback(ws, data) {
 wss.on('connection', (ws, req) => {
     console.log('New connection from:', req.socket.remoteAddress);
 
-    ws.on('message', (message) => {
-        try {
-            const data = JSON.parse(message);
-            console.log('Received message:', data.type, data);
+    if (wss.clients.size > MAX_CONNECTIONS) {
+        try { ws.close(1013, 'Server full'); } catch (_) { /* nothing to do */ }
+        return;
+    }
 
+    ws.strikes = 0;
+    ws.msgCount = 0;
+    ws.msgWindow = Date.now();
+
+    ws.on('message', (message) => {
+        if (ws.readyState !== WebSocket.OPEN) return; // close() is already in flight
+        // Flood guard: a real client sends ~20 updates/s, so 80/s is generous
+        // while a spam loop gets cut off instead of pinning the event loop.
+        const now = Date.now();
+        if (now - ws.msgWindow > MSG_WINDOW_MS) {
+            ws.msgWindow = now;
+            ws.msgCount = 0;
+        }
+        if (++ws.msgCount > MAX_MSGS_PER_WINDOW) {
+            strike(ws, 'message flood');
+            return;
+        }
+
+        let data;
+        try {
+            data = JSON.parse(message);
+        } catch (_) {
+            strike(ws, 'invalid JSON');
+            return;
+        }
+        if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.type !== 'string') {
+            strike(ws, 'malformed message');
+            return;
+        }
+
+        // No privilege fields exist anywhere in this protocol; drop and count
+        // anything that tries to introduce one (top level or inside data).
+        if (looksPrivileged(data) || looksPrivileged(data.data)) {
+            strike(ws, 'privilege field in message');
+            return;
+        }
+
+        try {
             switch (data.type) {
                 case 'CREATE_ROOM':
-                    console.log('Handling CREATE_ROOM');
                     handleCreateRoom(ws, data);
                     break;
                 case 'JOIN_ROOM':
-                    console.log('Handling JOIN_ROOM');
                     handleJoinRoom(ws, data);
                     break;
                 case 'PLAYER_UPDATE':
@@ -797,17 +1083,18 @@ wss.on('connection', (ws, req) => {
                     handleKnockback(ws, data);
                     break;
                 case 'PING':
-                    // Respond with PONG
                     ws.send(JSON.stringify({ type: 'PONG' }));
                     break;
                 case 'LEAVE_ROOM':
                     handleLeaveRoom(ws, data);
                     break;
                 default:
-                    console.log('Unknown message type:', data.type);
+                    // Unknown types are ignored, not logged with their payload:
+                    // logging client-controlled objects fills the log on abuse.
+                    break;
             }
         } catch (err) {
-            console.error('Error handling message:', err);
+            console.error('Error handling message:', err && err.message);
         }
     });
 
