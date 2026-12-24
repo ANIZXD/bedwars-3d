@@ -4,6 +4,8 @@ Multiplayer voxel Bed Wars. The game is entirely client-side three.js; the Node
 server only serves the files and relays WebSocket messages between players, so
 no GPU is needed anywhere.
 
+See [CONTEXT.md](CONTEXT.md) for the full project context, controls and changelog.
+
 ## Run locally
 
 ```bash
