@@ -1,9 +1,9 @@
 /* Bed Wars 3D v1.1.0 — graphics keywords layer, QUALITY-gated.
    Low:      ACES tonemap + sRGB, procedural noise normal/roughness (cheap),
-             caustics water shader (no reflection RT), no shadows/bloom/fog layers.
+             cheap static void disc, no shadows/bloom/fog layers.
    Balanced: + soft shadows 1024, fake-SSS crystals, 3 volumetric fog layers,
-             light bloom (half-res), water fresnel+caustics.  [Low is default v1.4]
-   High:     + shadows 2048, planar-reflection render target on void-sea,
+             light bloom (half-res).  [Low is default]
+   High:     + shadows 2048,
              6 fog layers + light shafts, stronger bloom.
    Honest labels: SSS and volumetrics are approximations (wrap-lighting rim
    shader; layered translucent planes/cones), bloom is a custom threshold+
@@ -21,7 +21,7 @@
 
   /* ---------- ACES filmic tone mapping + sRGB output ---------- */
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 0.92; // v1.4.1: was 1.18 (blinding flash on Low)
   renderer.outputEncoding = THREE.sRGBEncoding;
   // DOM HUD is not tone-mapped, so UI colours stay readable by construction.
 
@@ -86,7 +86,8 @@
         if (dressed.has(m) || !m.isMeshPhongMaterial || m.transparent) return;
         dressed.add(m);
         m.normalMap = MAPS.normal;
-        m.normalScale = new THREE.Vector2(0.32, 0.32);
+        m.normalScale = new THREE.Vector2(0.16, 0.16);
+        if (m.specular) m.specular.multiplyScalar(0.35); // v1.4.1 kill armour specular flash
         m.specularMap = MAPS.roughness;               // roughness variation
         if (o.geometry && o.geometry.attributes && o.geometry.attributes.uv &&
             !o.geometry.attributes.uv2) {
@@ -139,8 +140,11 @@
   }
 
   /* ---------- soft directional shadows ---------- */
+  var shadowsOn = null;
   function applyShadows() {
     var on = Q >= 1;
+    var toggled = shadowsOn !== null && shadowsOn !== on;
+    shadowsOn = on;
     renderer.shadowMap.enabled = on;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     if (typeof sunLight !== 'undefined') {
@@ -168,6 +172,7 @@
       if (transparent || huge) { o.castShadow = false; o.receiveShadow = false; return; }
       o.receiveShadow = on;
       o.castShadow = on && !(o.isInstancedMesh && Q < 2);
+      if (toggled) mats.forEach(function (m) { if (m) m.needsUpdate = true; });
     });
   }
   function followShadow() {
@@ -179,89 +184,26 @@
     sunLight.target.position.set(sx, sy, sz);
   }
 
-  /* ---------- void-sea water: fresnel + caustics + planar reflection (High) ---------- */
-  var WATER_Y = -17;
-  var reflRT = null, reflCam = new THREE.PerspectiveCamera(), frame = 0;
-  var waterUniforms = {
-    uTime: { value: 0 },
-    uDeep: { value: new THREE.Color(0x06203f) },
-    uShallow: { value: new THREE.Color(0x1c5f9e) },
-    uSky: { value: new THREE.Color(0x7fb2e8) },
-    uRefl: { value: null },
-    uReflAmt: { value: 0 },
-    uTexMatrix: { value: new THREE.Matrix4() }
-  };
-  var water = new THREE.Mesh(
-    new THREE.PlaneGeometry(760, 760),
-    new THREE.ShaderMaterial({
-      uniforms: waterUniforms, transparent: true, depthWrite: false, fog: false,
-      vertexShader: 'varying vec3 vW; varying vec4 vProj; uniform mat4 uTexMatrix;' +
-        'void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz;' +
-        ' vProj = uTexMatrix * vec4(position,1.0);' +
-        ' gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader:
-        'uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSky;' +
-        'uniform sampler2D uRefl; uniform float uReflAmt;' +
-        'varying vec3 vW; varying vec4 vProj;' +
-        'float caustic(vec2 p, float t){' +
-        ' vec2 q = p; float c = 0.0; float inten = 0.005;' +
-        ' for (int n = 0; n < 4; n++) { float tt = t * (1.0 - (3.5 / float(n+1)));' +
-        '  q = p + vec2(cos(tt - q.x) + sin(tt + q.y), sin(tt - q.y) + cos(tt + q.x));' +
-        '  c += 1.0 / length(vec2(p.x / (sin(q.x+tt)/inten), p.y / (cos(q.y+tt)/inten))); }' +
-        ' c /= 4.0; c = 1.17 - pow(c, 1.4); return min(pow(abs(c), 7.0), 1.1); }' +
-        'void main(){ vec3 V = normalize(cameraPosition - vW);' +
-        ' float fres = pow(1.0 - max(V.y, 0.0), 3.0);' +                    // fresnel rim
-        ' vec2 p = vW.xz * 0.055;' +
-        ' float ca = caustic(p, uTime * 0.55) + 0.6 * caustic(p * 1.7 + 3.1, uTime * 0.4);' +
-        ' vec3 col = mix(uDeep, uShallow, 0.35 + 0.4 * fres);' +
-        ' col += vec3(0.65, 0.85, 1.0) * ca * 0.16;' +                       // caustics sparkle
-        ' col = mix(col, uSky, fres * 0.55);' +
-        ' if (uReflAmt > 0.01) { vec2 uv = vProj.xy / max(vProj.w, 0.001);' +
-        '  vec3 refl = texture2D(uRefl, uv).rgb;' +
-        '  col = mix(col, refl, uReflAmt * (0.35 + 0.6 * fres)); }' +       // planar reflection
-        ' float dist = length(cameraPosition - vW);' +
-        ' float alpha = mix(0.92, 0.35, smoothstep(60.0, 340.0, dist));' +
-        ' gl_FragColor = vec4(col, alpha); }'
-    }));
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = WATER_Y;
-  water.renderOrder = -1;
-  scene.add(water);
-
-  var _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y);
-  var _clip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y)];
-  function renderReflection() {
-    if (Q < 2) { waterUniforms.uReflAmt.value = 0; return; }
-    if (!reflRT) {
-      reflRT = new THREE.WebGLRenderTarget(512, 512);
-      waterUniforms.uRefl.value = reflRT.texture;
+  /* ---------- cheap static void (v1.4.1: water effect removed for FPS) ----------
+     One vertex-coloured disc, MeshBasicMaterial: no shader loop, no render
+     target, no per-frame cost. Dark blue centre fading to near-black edge. */
+  var voidGeo = new THREE.CircleGeometry(390, 48);
+  (function () {
+    var pos = voidGeo.attributes.position, cols = new Float32Array(pos.count * 3);
+    var inner = new THREE.Color(0x14365e), outer = new THREE.Color(0x050a16), tmp = new THREE.Color();
+    for (var i = 0; i < pos.count; i++) {
+      var r = Math.min(1, Math.hypot(pos.getX(i), pos.getY(i)) / 390);
+      tmp.copy(inner).lerp(outer, Math.pow(r, 0.65));
+      cols[i*3] = tmp.r; cols[i*3+1] = tmp.g; cols[i*3+2] = tmp.b;
     }
-    waterUniforms.uReflAmt.value = 0.85;
-    // mirror camera across water plane (planar reflection)
-    reflCam.fov = camera.fov; reflCam.aspect = camera.aspect;
-    reflCam.near = camera.near; reflCam.far = camera.far;
-    reflCam.position.set(camera.position.x, 2 * WATER_Y - camera.position.y, camera.position.z);
-    var look = new THREE.Vector3();
-    camera.getWorldDirection(look);
-    look.y *= -1;
-    reflCam.up.set(0, -1, 0);
-    reflCam.lookAt(reflCam.position.clone().add(look));
-    reflCam.updateMatrixWorld(); reflCam.updateProjectionMatrix();
-    // projective texture matrix
-    var m = waterUniforms.uTexMatrix.value;
-    m.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-    m.multiply(reflCam.projectionMatrix);
-    m.multiply(reflCam.matrixWorldInverse);
-    m.multiply(water.matrixWorld);
-    water.visible = false;
-    renderer.clippingPlanes = _clip;                  // clip below-plane geometry
-    var prevRT = renderer.getRenderTarget();
-    renderer.setRenderTarget(reflRT);
-    renderer.render(scene, reflCam);
-    renderer.setRenderTarget(prevRT);
-    renderer.clippingPlanes = [];
-    water.visible = true;
-  }
+    voidGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  })();
+  var voidDisc = new THREE.Mesh(voidGeo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  voidDisc.rotation.x = -Math.PI / 2;
+  voidDisc.position.y = -17;
+  voidDisc.renderOrder = -1;
+  voidDisc.matrixAutoUpdate = false; voidDisc.updateMatrix();
+  scene.add(voidDisc);
 
   /* ---------- volumetric fog approximation: layered planes + light shafts ---------- */
   var fogGroup = new THREE.Group(); scene.add(fogGroup);
@@ -317,7 +259,7 @@
     var quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
     quadScene.add(quad);
     var brightMat = new THREE.ShaderMaterial({
-      uniforms: { t: { value: null }, uThresh: { value: 0.85 } },
+      uniforms: { t: { value: null }, uThresh: { value: 0.93 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }',
       fragmentShader: 'uniform sampler2D t; uniform float uThresh; varying vec2 vUv;' +
         'void main(){ vec3 c = texture2D(t, vUv).rgb;' +
@@ -349,8 +291,12 @@
   renderer.render = function (scn, cam) {
     if (scn !== scene || Q < 1 || !bloomOK) return origRender(scn, cam);
     try {
-      if (!bloom || bloom.rtScene.width !== renderer.domElement.width) bloom = makeBloom();
-      bloom.compMat.uniforms.uStrength.value = Q >= 2 ? 0.85 : 0.5;
+      if (!bloom || bloom.rtScene.width !== renderer.domElement.width ||
+          bloom.rtScene.height !== renderer.domElement.height) {
+        if (bloom) { bloom.rtScene.dispose(); bloom.rtA.dispose(); bloom.rtB.dispose(); }
+        bloom = makeBloom();
+      }
+      bloom.compMat.uniforms.uStrength.value = Q >= 2 ? 0.38 : 0.26;
       renderer.setRenderTarget(bloom.rtScene);
       origRender(scn, cam);
       // bright pass -> rtA, blur ping-pong x2
@@ -384,36 +330,35 @@
   /* ---------- apply + react to QUALITY changes ---------- */
   function applyAll() {
     applyShadows(); buildFog(); dressMaterials(); dressCrystals();
-    renderer.toneMappingExposure = Q >= 2 ? 1.22 : 1.15;
+    renderer.toneMappingExposure = Q >= 2 ? 1.02 : (Q === 1 ? 0.97 : 0.92);
   }
   applyAll();
-  var dressTimer = 0;
+  var dressTimer = 0, frame = 0;
   function tick(now) {
     requestAnimationFrame(tick);
     if (document.hidden) return;
     if (typeof gameRunning !== 'undefined' && !gameRunning && !(window.__bwLobby && window.__bwLobby.active) && (now % 200) > 20) return; // menu throttle
     var t = now / 1000;
-    waterUniforms.uTime.value = t;
     sssMats.forEach(function (m) { m.uniforms.uTime.value = t; });
     fogGroup.children.forEach(function (m) {
       if (m.material && m.material.uniforms) m.material.uniforms.uTime.value = t;
     });
     followShadow();
     frame++;
-    if (frame % 2 === 0) { try { renderReflection(); } catch (e) { waterUniforms.uReflAmt.value = 0; } }
-    if (now - dressTimer > 10000) {           // new meshes (map regen, skins)
+    if (now - dressTimer > 250) {             // quality switch: apply fast
       dressTimer = now;
       var nq = quality();
       if (nq !== Q) { Q = nq; applyAll(); }
-      else if (Q >= 1) { dressMaterials(); dressCrystals(); } // Low: no periodic scene traverses
+      else if (Q >= 1 && frame % 40 === 0) { dressMaterials(); dressCrystals(); }
     }
   }
   requestAnimationFrame(tick);
 
   window.__bwGraphics = {
     get quality() { return Q; },
+    setQuality: function (q) { Q = Math.min(2, Math.max(0, q | 0)); applyAll(); },
     features: 'ACES+sRGB, procedural noise normal/roughness/AO, PCFSoft shadows, ' +
-      'fake SSS crystals, fresnel+caustics void-sea, planar reflection (High), ' +
+      'fake SSS crystals, cheap static void disc (no water effect), ' +
       'volumetric fog layers/shafts (approx), emissive bloom composite'
   };
 })();

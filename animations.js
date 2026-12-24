@@ -47,7 +47,7 @@
     var sw = Math.sin(ph), sw2 = Math.sin(ph + Math.PI);
     var T = [
       sw2 * amp, 0.06,                 // left arm (opposite left leg)
-      sw * amp, -0.06,                 // right arm
+      sw * amp * 0.55 - 0.32 * bl, -0.10, // right arm: holding pose, smaller swing so sword reads clearly
       sw * amp,                        // left leg
       sw2 * amp,                       // right leg
       (st.sprint && moving ? 0.22 : moving ? 0.08 : 0) + (st.sneak ? 0.38 : 0),
@@ -62,13 +62,14 @@
       T[0] += br * 0.035; T[2] -= br * 0.035;
       T[1] += 0.02 + br * 0.015; T[3] -= 0.02 + br * 0.015;
       T[6] += br * 0.02;
-      T[9] = Math.sin(t * 0.55 + b.phase) * 0.22;
+      T[9] = Math.sin(t * 0.55 + b.phase) * 0.08; // calm idle head (was hard to read in 3P)
+      T[2] = -0.38; T[3] = -0.10; // idle holding pose: forearm forward, sword up
       T[8] = Math.sin(t * 0.9 + b.phase) * 0.05;
     }
     // jump / fall
     if (st.onGround === false) {
       var up = clamp((st.velY || 0) / 7, -1, 1);
-      T[0] = -0.7 - up * 0.55; T[2] = -0.7 - up * 0.55;   // arms up rising, flare falling
+      T[0] = -1.15 - up * 0.35; T[2] = -1.15 - up * 0.35; // arms FORWARD/up in jump (never back)
       T[1] = 0.55; T[3] = -0.55;
       T[4] = -0.45 + up * 0.25; T[5] = 0.35 - up * 0.2;   // scissor legs
       T[6] = -0.06 - up * 0.1; T[10] = 0;
@@ -76,7 +77,10 @@
     if (st.sneak && st.onGround !== false) { T[4] += 0.25; T[5] -= 0.25; T[10] -= 0.14; }
 
     // block place / break arm (repeated chop while mining)
-    if (st.action) {
+    if (st.action === 'eat') { // golden apple: hand to mouth, munch bob
+      var ep2 = Math.abs(Math.sin(t * 9));
+      T[2] = -2.15 + ep2 * 0.22; T[3] = 0.35; T[8] = 0.22 + ep2 * 0.1; T[6] += 0.08;
+    } else if (st.action) {
       var ap = st.action === 'break'
         ? Math.abs(Math.sin(t * 11))                       // mining chop loop
         : Math.sin(clamp(st.actionP || 0, 0, 1) * Math.PI); // place push

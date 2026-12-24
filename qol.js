@@ -172,7 +172,8 @@
     $('qVol').oninput = function () { S.volume = +this.value; save(); };
     $('qQual').onchange = function () {
       try { localStorage.setItem('bwQuality', this.value); } catch (e) {}
-      if (typeof showToast === 'function') showToast('Quality applies live — give it a second');
+      if (window.__bwGraphics && window.__bwGraphics.setQuality) window.__bwGraphics.setQuality(parseInt(this.value, 10) || 0);
+      if (typeof showToast === 'function') showToast('Quality applied');
     };
     $('qShake').onchange = function () { S.shake = this.checked; save(); };
     $('qBob').onchange = function () { S.bob = this.checked; save(); };

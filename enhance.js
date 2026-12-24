@@ -100,6 +100,7 @@
     var q = QUALITIES[qIdx];
     document.getElementById('bwQualityBtn').textContent = 'QUALITY: ' + q.name;
     try { localStorage.setItem('bwQuality', String(qIdx)); } catch (e) {}
+    if (window.__bwGraphics && window.__bwGraphics.setQuality) window.__bwGraphics.setQuality(qIdx); // apply now, not next poll
     if (typeof renderer !== 'undefined' && renderer.setPixelRatio) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.ratio));
       renderer.setSize(window.innerWidth, window.innerHeight);

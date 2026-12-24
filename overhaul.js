@@ -375,6 +375,39 @@
       if (idx % 2) lanternPost(p[0], 0.9, p[1], matGold); else tree(p[0], 0.9, p[1], 0.9);
     });
 
+
+    /* v1.4.1 light map polish: instanced grass tufts + flowers (3 draw calls
+       total, static matrices, no per-frame cost) around bases/mid/diamond. */
+    (function () {
+      var spots = [], sd = 31;
+      function rr() { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }
+      [[0.5,60.5,15,1],[0.5,-59.5,15,1],[0.5,0.5,16,2],[-74.5,0.5,8,1],[75.5,0.5,8,1]].forEach(function (c) {
+        for (var i = 0; i < 46; i++) {
+          var a = rr() * 6.283, r = 4.5 + rr() * (c[2] - 4.5);
+          spots.push([c[0] + Math.cos(a) * r, c[3], c[1] + Math.sin(a) * r, rr()]);
+        }
+      });
+      var dummy = new THREE.Object3D();
+      var tufts = new THREE.InstancedMesh(G('tuft', function () { return new THREE.ConeGeometry(0.16, 0.42, 5); }),
+        phong(T.leaf2, { flat: true, shininess: 4 }), spots.length);
+      var heads = new THREE.InstancedMesh(G('flowerHead', function () { return new THREE.OctahedronGeometry(0.11); }),
+        phong(0xffffff, { shininess: 20 }), spots.length);
+      var cols = [0xfacc15, 0xffffff, 0xf472b6, 0x60a5fa], col = new THREE.Color();
+      spots.forEach(function (sp, i) {
+        dummy.position.set(sp[0], sp[1] + 0.2, sp[2]);
+        dummy.rotation.set(0, sp[3] * 6.28, 0);
+        var sc = 0.8 + sp[3] * 0.7; dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix(); tufts.setMatrixAt(i, dummy.matrix);
+        dummy.position.y = sp[1] + 0.48 * sc; dummy.scale.setScalar(1);
+        dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix);
+        heads.setColorAt(i, col.setHex(cols[i % 4]));
+      });
+      tufts.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
+      if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
+      tufts.frustumCulled = false; heads.frustumCulled = false;
+      group.add(tufts); group.add(heads);
+    })();
+
     window.__bwOverhaul = { group: group, theme: themeName, animated: animated.length };
   }
 

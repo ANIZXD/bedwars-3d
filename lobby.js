@@ -19,7 +19,7 @@
     { id: 'emerald', name: 'Emerald Guard', price: 300, shirt: 0x159947, pants: 0x14532d, hair: 0x2a1a0c, accent: 0xf5c542, shoe: 0xf1f3f5, acc: 'scarf' },
     { id: 'frost', name: 'Frost Walker', price: 450, shirt: 0x7dd3fc, pants: 0xe8f4fc, hair: 0xe8eef4, accent: 0x2563eb, shoe: 0xffffff, acc: 'halo' },
     { id: 'shadow', name: 'Shadow Ops', price: 650, shirt: 0x1c2230, pants: 0x11151d, hair: 0x0c0e12, accent: 0xdc2626, shoe: 0x1c2230, acc: 'phones' },
-    { id: 'royal', name: 'Royal Knight', price: 1000, shirt: 0xf5c542, pants: 0x7c2d12, hair: 0x3a2412, accent: 0xdc2626, shoe: 0xffffff, acc: 'crown' }
+    { id: 'royal', name: 'Royal Knight', price: 1000, shirt: 0xd7dee8, pants: 0x3a4252, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: 'crown', knight: true } // Crimson Knight full armour look (skin only, no protection)
   ];
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -89,7 +89,12 @@
   }
   window.__bwSkins = { SKINS: SKINS, applySkin: applySkin };
   function applyEquippedSkin() {
-    if (typeof playerModel !== 'undefined') applySkin(playerModel, skinById(equipped));
+    var skin = skinById(equipped);
+    window.__bwSkinKnight = !!skin.knight;
+    if (typeof playerModel !== 'undefined') {
+      applySkin(playerModel, skin);
+      if (playerModel.equipArmor) playerModel.equipArmor(typeof player !== 'undefined' ? (player.armorTier || 0) : 0);
+    }
   }
 
   /* ---------------- lobby island build ---------------- */
@@ -258,6 +263,7 @@
       if (typeof buildSteveMesh === 'function') {
         model = buildSteveMesh(skin.shirt);
         applySkin(model, skin);
+        if (skin.knight && typeof buildKnightMesh === 'function') { model = buildKnightMesh(0xf5c542, model, 'crimson'); } // Crimson Knight full set
         model.group.position.y = 0.5;
         g.add(model.group);
         displays.push({ skin: skin, model: model, group: g, x: px, z: pz });
@@ -394,7 +400,7 @@
         '<div class="pr">' + (isOwned ? '' : '🪙 ' + s.price) + '</div>' + btn + '</div>';
     }).join('');
     shopEl.innerHTML = '<div class="card"><h2>👕 SKIN SHOP</h2>' +
-      '<div class="sub">Coins: <b style="color:#f5c542">🪙 ' + coins + '</b> · win matches to earn +100 · skins apply in every match</div>' +
+      '<div class="sub">Coins: <b style="color:#f5c542">🪙 ' + coins + '</b> · win matches to earn +100 · skins are look only · armour tiers give protection</div>' +
       rows + '<button id="bwSkinClose" style="width:100%;min-height:48px;border-radius:12px;border:1px solid #475569;' +
       'background:#111c30;color:#fff;font-weight:800;cursor:pointer;margin-top:6px">CLOSE (E)</button></div>';
     shopEl.querySelectorAll('[data-buy]').forEach(function (b) {
