@@ -1182,7 +1182,7 @@
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">v1.4.1 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">v1.4.2 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -4634,11 +4634,20 @@ function entityHit(root, hit) {
 
 function tryAttackOrStartMine() {
   { const _sl = player.inventory[player.selectedSlot];
-  if (_sl && _sl.type === 'utility' && (_sl.util === 'spear' || _sl.util === 'kb_stick') && bot && !bot.dead && !isMultiplayer) {
+  if (_sl && _sl.type === 'utility' && (_sl.util === 'spear' || _sl.util === 'kb_stick')) {
     const reach = _sl.util === 'spear' ? 5.2 : 3.6;
     if (performance.now() < (player.__spearCd || 0)) return; player.__spearCd = performance.now() + 650; // spear: long reach, slow, lower DPS than sword
     player.swingTimer = 0.34; player.swingDuration = 0.34; // thrust animation
-    if (player.pos.distanceTo(bot.pos) < reach) { bot.hp -= _sl.util === 'spear' ? 14 : 4;
+    const aimed = (pos) => { const to = pos.clone().sub(player.pos); const d = to.length();
+      return d < reach && (d < 1.2 || to.normalize().dot(lookDir()) > 0.45); };
+    if (isMultiplayer && wsConnected) {
+      let best = null, bestD = 1e9;
+      remotePlayers.forEach((rp, id) => { if (rp.pos && aimed(rp.pos)) { const d = player.pos.distanceTo(rp.pos); if (d < bestD) { bestD = d; best = id; } } });
+      if (best) { sendGameAction('ATTACK', { targetId: best, damage: _sl.util === 'spear' ? 14 : 4, knockback: _sl.util === 'spear' ? 10 : 17 });
+        sfx.playHit(); showToast(_sl.util === 'spear' ? 'Spear thrust!' : 'LAUNCHED!'); return; }
+    } else if (bot && !bot.dead && aimed(bot.pos)) {
+      const pRed = [0,0.2,0.4,0.6][bot.armorTier] || 0;
+      bot.hp -= Math.round((_sl.util === 'spear' ? 14 : 4) * (1 - pRed)); bot.hitFlash = 0.2;
       bot.vel.add(bot.pos.clone().sub(player.pos).setY(0.45).normalize().multiplyScalar(_sl.util === 'spear' ? 10 : 17));
       sfx.playHit(); showToast(_sl.util === 'spear' ? 'Spear thrust!' : 'LAUNCHED!');
       if (bot.hp <= 0) handleBotDeath(); return; } } }
@@ -4759,8 +4768,13 @@ function explodeAt(pos, radius, dmg, kb) {
 }
 
 function launchProjectile(kind, speed, color, size) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(size, 10, 10),
-    new THREE.MeshBasicMaterial({ color }));
+  const m = (kind === 'spear' || kind === 'arrow' || kind === 'bolt')
+    ? new THREE.Group() : new THREE.Mesh(new THREE.SphereGeometry(size, 10, 10), new THREE.MeshBasicMaterial({ color }));
+  if (m.isGroup) { const shaft = new THREE.Mesh(new THREE.CylinderGeometry(size*0.35, size*0.35, kind==='spear'?1.15:0.7, 6),
+      new THREE.MeshBasicMaterial({ color: kind==='spear' ? 0x92400e : color }));
+    shaft.rotation.x = Math.PI/2; m.add(shaft);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(size*0.9, 0.3, 6), new THREE.MeshBasicMaterial({ color }));
+    tip.rotation.x = Math.PI/2; tip.position.z = kind==='spear' ? 0.72 : 0.5; m.add(tip); }
   m.position.copy(player.pos).add(new THREE.Vector3(0, 1.55, 0)).add(lookDir().multiplyScalar(0.6));
   scene.add(m);
   projectiles.push({ kind, mesh: m, vel: lookDir().multiplyScalar(speed), life: 6, trail: [] });
@@ -4819,7 +4833,7 @@ function updateUtility(dt) {
   const now = performance.now();
   for (let i = projectiles.length - 1; i >= 0; i--) { const pr = projectiles[i];
     pr.life -= dt; pr.vel.y -= (pr.kind === 'arrow' || pr.kind === 'bolt' ? 9 : 13) * dt;
-    pr.mesh.position.addScaledVector(pr.vel, dt);
+    pr.mesh.position.addScaledVector(pr.vel, dt); if (pr.mesh.isGroup && pr.vel.lengthSq()>0.01) pr.mesh.lookAt(pr.mesh.position.clone().add(pr.vel));
     const p = pr.mesh.position;
     if (pr.kind === 'bridge_egg') { const gx = Math.floor(p.x), gy = Math.floor(p.y) - 1, gz = Math.floor(p.z);
       if (getBlock(gx, gy, gz) === BlockType.AIR) setBlock(gx, gy, gz, BlockType.BLUE_WOOL, false); }
