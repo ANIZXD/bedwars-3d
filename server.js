@@ -1,4 +1,5 @@
-const WebSocket = require('ws');
+let WebSocket;
+try { WebSocket = require('ws'); } catch (_) { WebSocket = require('../vendor/ws'); } // vendored so the app zip runs with zero install
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -784,7 +785,9 @@ function handleShopPurchase(ws, data) {
         'dia_armor': { cost: 6, resource: 'emerald', type: 'armor', tier: 3 },
         'shears': { cost: 20, resource: 'iron', type: 'tool', toolType: 'shears' },
         'wood_pick': { cost: 10, resource: 'iron', type: 'tool', toolType: 'pickaxe', tier: 1 },
-        'iron_pick': { cost: 20, resource: 'iron', type: 'tool', toolType: 'pickaxe', tier: 2 },
+        'iron_pick': { cost: 20, resource: 'iron', type: 'tool', toolType: 'pickaxe', tier: 2, name: 'Iron Pickaxe' },
+        'wood_axe': { cost: 10, resource: 'iron', type: 'tool', toolType: 'axe', tier: 1, name: 'Wood Axe' },
+        'iron_axe': { cost: 20, resource: 'iron', type: 'tool', toolType: 'axe', tier: 2, name: 'Iron Axe' },
         'gapple': { cost: 3, resource: 'gold', type: 'consume', count: 1 }
     };
 
@@ -828,14 +831,20 @@ function handleShopPurchase(ws, data) {
                 }
             }
             break;
-        case 'tool':
+        case 'tool': {
+            const toolSlot = { name: item.name || itemId, type: 'tool', toolType: item.toolType, tier: item.tier || 1, count: 1 };
+            let placedTool = false;
             for (let i = 0; i < player.inventory.length; i++) {
-                if (!player.inventory[i]) {
-                    player.inventory[i] = { name: itemId, type: 'tool', toolType: item.toolType, tier: item.tier || 1, count: 1 };
-                    break;
+                const sl = player.inventory[i];
+                if (sl && sl.type === 'tool' && sl.toolType === item.toolType) {
+                    player.inventory[i] = toolSlot; placedTool = true; break;
                 }
             }
+            if (!placedTool) for (let i = 0; i < player.inventory.length; i++) {
+                if (!player.inventory[i]) { player.inventory[i] = toolSlot; break; }
+            }
             break;
+        }
         case 'consume':
             for (let i = 0; i < player.inventory.length; i++) {
                 if (!player.inventory[i]) {

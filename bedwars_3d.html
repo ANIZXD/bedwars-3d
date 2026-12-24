@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%230b1220%27/%3E%3Crect x=%278%27 y=%2734%27 width=%2748%27 height=%2712%27 fill=%27%23dc2626%27/%3E%3Crect x=%278%27 y=%2726%27 width=%2716%27 height=%2710%27 fill=%27%23ffffff%27/%3E%3Crect x=%278%27 y=%2746%27 width=%276%27 height=%2710%27 fill=%27%232563eb%27/%3E%3Crect x=%2750%27 y=%2746%27 width=%276%27 height=%2710%27 fill=%27%232563eb%27/%3E%3C/svg%3E">
 <title>Bed Wars 3D — Minecraft Movement & Voxel Edition</title>
 <style>
   :root {
@@ -1063,7 +1064,7 @@
 <div id="cameraModeHUD" style="position:absolute;top:50%;left:16px;transform:translateY(-50%);font-size:12px;font-weight:bold;color:rgba(255,255,255,0.7);background:rgba(0,0,0,0.5);padding:4px 10px;border-radius:6px;z-index:25;pointer-events:none;">📷 1st Person | 🌫️ Med</div>
 
 <!-- CONTROLS HINT -->
-<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [SCROLL / 1-5] Hotbar • [R] Spin • [Q] Empty Hand • [V] Camera • [E/B] Shop</div>
+<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [SCROLL / 1-5] Hotbar • [R] Spin • [Q] Empty Hand • [V] Camera • [E/B] Shop • [Z/X/C/G] Emotes</div>
 
 <!-- BOTTOM HUD -->
 <div id="bottomHUD">
@@ -1477,9 +1478,11 @@ const WS_SEND_INTERVAL = 50; // ms - send updates 20 times per second
 
 function connectWebSocket() {
   // Same origin as the page (wss:// behind https). file:// has no host, so use local dev.
-  const wsUrl = window.location.hostname
-    ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`
-    : 'ws://localhost:3000';
+  const wsUrl = ((function(){try{return localStorage.getItem('bwServerMode')==='online';}catch(e){return false;}})())
+    ? 'wss://bedwars-3d-bc3l.onrender.com'
+    : window.location.hostname
+      ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`
+      : 'ws://localhost:8793';
 
   console.log('Connecting to WebSocket:', wsUrl);
 
@@ -1758,23 +1761,24 @@ function handleRemotePlayerUpdate(data) {
     }
   }
 
-  // Update animation state
-  if (playerState.vel) {
-    const walkSpeed = Math.hypot(playerState.vel.x, playerState.vel.z);
-    if (walkSpeed > 0.5 && playerState.onGround) {
-      const sw = Math.sin(performance.now() / 1000 * 12) * 0.6;
-      remotePlayer.steveMesh.leftLeg.rotation.x = sw;
-      remotePlayer.steveMesh.rightLeg.rotation.x = -sw;
-      remotePlayer.steveMesh.leftArm.rotation.x = -sw;
-      remotePlayer.steveMesh.rightArm.rotation.x = sw;
-    }
-  }
-
-  // Update swing animation
-  if (playerState.swingTimer && playerState.swingTimer > 0) {
-    // Trigger swing animation on remote player
-    remotePlayer.steveMesh.rightArm.rotation.x = 1.2;
-    remotePlayer.steveMesh.rightArm.rotation.y = 0.55;
+  // Animation state for animations.js tick (walk/slash/emote/hurt/death)
+  {
+    const prev = remotePlayer.__anim || {};
+    const wasDead = !!prev.dead;
+    remotePlayer.__anim = {
+      speed: playerState.vel ? Math.hypot(playerState.vel.x, playerState.vel.z) : 0,
+      velY: playerState.vel ? playerState.vel.y : 0,
+      onGround: playerState.onGround !== false,
+      sneak: !!playerState.isSneaking, blocking: !!playerState.isBlocking,
+      combo: playerState.swingCombo || 0,
+      swingTimer: playerState.swingTimer > 0 ? Math.max(prev.swingTimer || 0, playerState.swingTimer) : (prev.swingTimer || 0),
+      action: playerState.placeTimer > 0 ? 'place' : null,
+      actionP: playerState.placeTimer > 0 ? 1 - playerState.placeTimer / 0.14 : 0,
+      hurt: prev.hurt || 0,
+      dead: !!playerState.dead,
+      deadP: playerState.dead ? (wasDead ? (prev.deadP || 0) : 0) : -1,
+      emote: playerState.emote || null, emoteP: playerState.emoteP
+    };
   }
 }
 
@@ -1936,6 +1940,11 @@ function sendPlayerUpdate() {
     selectedSlot: player.selectedSlot,
     inventory: player.inventory,
     swingTimer: player.swingTimer,
+    swingCombo: player.swingCombo,
+    isBlocking: player.isBlocking,
+    isSneaking: player.isSneaking,
+    emote: (window.__anim && window.__anim.currentEmote(performance.now() / 1000) || {}).kind || null,
+    emoteP: (window.__anim && window.__anim.currentEmote(performance.now() / 1000) || {}).p,
     placeTimer: player.placeTimer,
     hitRecoil: player.hitRecoil
   });
@@ -1979,6 +1988,7 @@ function makeTexture(drawFn) {
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestMipmapNearestFilter;
   tex.generateMipmaps = true;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -2075,13 +2085,18 @@ const texPlanks = makeTexture(ctx => {
 // 7. Wool Texture (Blue & Red)
 function makeWool(baseHex, lightHex, darkHex) {
   return makeTexture(ctx => {
-    for (let x = 0; x < 16; x++) {
-      for (let y = 0; y < 16; y++) {
-        const n = (x + y) % 2 === 0 ? noise(x, y) : noise(y, x);
-        ctx.fillStyle = n > 0.6 ? lightHex : (n > 0.3 ? baseHex : darkHex);
-        ctx.fillRect(x, y, 1, 1);
+    ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y += 2) {           // woven rows
+      for (let x = 0; x < 16; x++) {
+        const over = ((x >> 1) + (y >> 1)) % 2 === 0;
+        ctx.fillStyle = over ? lightHex : darkHex;
+        ctx.globalAlpha = 0.55; ctx.fillRect(x, y, 1, 1);
+        ctx.globalAlpha = 0.35; ctx.fillRect(x, y + 1, 1, 1);
       }
     }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.strokeRect(0.5, 0.5, 15, 15); // stitched edge
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.strokeRect(1.5, 1.5, 13, 13);
   });
 }
 const texWoolBlue = makeWool('#2563eb', '#3b82f6', '#1d4ed8');
@@ -2121,16 +2136,20 @@ const texSandstone = makeTexture(ctx => {
 });
 
 // 11. Diamond & Emerald Blocks
-const texDiamondBlock = makeTexture(ctx => {
-  ctx.fillStyle = '#45cbbf'; ctx.fillRect(0,0,16,16);
-  ctx.strokeStyle = '#8efff6'; ctx.strokeRect(1,1,14,14);
-  ctx.fillStyle = '#2aa99d'; ctx.fillRect(4,4,8,8);
-});
-const texEmeraldBlock = makeTexture(ctx => {
-  ctx.fillStyle = '#1dbd50'; ctx.fillRect(0,0,16,16);
-  ctx.strokeStyle = '#55f488'; ctx.strokeRect(1,1,14,14);
-  ctx.fillStyle = '#11983c'; ctx.fillRect(4,4,8,8);
-});
+function gemBlockTex(base, light, dark, spark) {
+  return makeTexture(ctx => {
+    ctx.fillStyle = base; ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = light; ctx.beginPath();           // top facet
+    ctx.moveTo(0,0); ctx.lineTo(16,0); ctx.lineTo(11,5); ctx.lineTo(5,5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = dark; ctx.beginPath();            // bottom facet
+    ctx.moveTo(0,16); ctx.lineTo(16,16); ctx.lineTo(11,11); ctx.lineTo(5,11); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = base; ctx.fillRect(5,5,6,6);      // table
+    ctx.strokeStyle = spark; ctx.strokeRect(0.5,0.5,15,15); ctx.strokeRect(4.5,4.5,7,7);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(3,2,2,1); ctx.fillRect(11,12,2,1); // sparkles
+  });
+}
+const texDiamondBlock = gemBlockTex('#45cbbf', '#8efff6', '#2aa99d', '#c8fffa');
+const texEmeraldBlock = gemBlockTex('#1dbd50', '#55f488', '#11983c', '#baffd2');
 
 // ---------------- PROCEDURAL AUDIO ENGINE ----------------
 class SoundEngine {
@@ -2262,6 +2281,30 @@ const itemIcons = {
     ctx.fillStyle = '#e5e7eb'; ctx.fillRect(7,1,2,6);
     ctx.fillStyle = '#78350f'; ctx.fillRect(7,7,2,7);
     ctx.fillStyle = '#e5e7eb'; ctx.fillRect(4,1,8,2); ctx.fillRect(5,0,6,1);
+  }),
+  wood_pick: makeItemIcon(ctx => {
+    ctx.clearRect(0,0,16,16);
+    ctx.fillStyle = '#a16207'; ctx.fillRect(3,2,10,3); ctx.fillRect(2,4,3,2); ctx.fillRect(11,4,3,2);
+    ctx.fillStyle = '#78350f'; ctx.fillRect(7,4,2,10);
+  }),
+  iron_pick: makeItemIcon(ctx => {
+    ctx.clearRect(0,0,16,16);
+    ctx.fillStyle = '#e5e7eb'; ctx.fillRect(3,2,10,3); ctx.fillRect(2,4,3,2); ctx.fillRect(11,4,3,2);
+    ctx.fillStyle = '#78350f'; ctx.fillRect(7,4,2,10);
+    ctx.fillStyle = '#f5c542'; ctx.fillRect(7,4,2,2);
+  }),
+  wood_axe: makeItemIcon(ctx => {
+    ctx.clearRect(0,0,16,16);
+    ctx.fillStyle = '#78350f'; ctx.fillRect(6,3,2,12);
+    ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.moveTo(7,1); ctx.lineTo(14,3); ctx.lineTo(13,8); ctx.lineTo(7,7); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(12,3,2,4);
+  }),
+  iron_axe: makeItemIcon(ctx => {
+    ctx.clearRect(0,0,16,16);
+    ctx.fillStyle = '#78350f'; ctx.fillRect(6,3,2,12);
+    ctx.fillStyle = '#dbe4ee'; ctx.beginPath(); ctx.moveTo(7,1); ctx.lineTo(14,3); ctx.lineTo(13,8); ctx.lineTo(7,7); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#67e8f9'; ctx.fillRect(12,3,2,4);
+    ctx.fillStyle = '#f5c542'; ctx.fillRect(6,6,2,2);
   }),
   shears: makeItemIcon(ctx => {
     ctx.clearRect(0,0,16,16);
@@ -2574,7 +2617,7 @@ function gridKey(gx, gy, gz) {
 }
 
 let blockMeshCount = 0; // Track total live blocks for performance limiting
-const MAX_BLOCK_MESHES = 8000; // Cap live blocks for performance on 2x map
+const MAX_BLOCK_MESHES = 20000; // instanced; covers match map + lobby island strata
 let _isGeneratingMap = true; // Flag to skip cap during initial map gen
 
 // ---- Instanced block rendering -------------------------------------------
@@ -2891,226 +2934,196 @@ window.__bw = {
   }
 };
 
+
+/* ===== v1.1.0 smoother models: rounded/bevelled code-built geometry ===== */
+function phongMat(color, shininess, emissive, emissiveIntensity) {
+  return new THREE.MeshPhongMaterial({ color, shininess: shininess ?? 20,
+    specular: 0x2a2f3a, emissive: emissive || 0x000000,
+    emissiveIntensity: emissiveIntensity ?? 1 });
+}
+function rboxGeo(w, h, d, r = 0.06) {
+  r = Math.min(r, w / 2 - 0.01, h / 2 - 0.01);
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  const bev = Math.min(0.045, d / 3);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.01, d - bev * 2),
+    bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.9, bevelSegments: 2, curveSegments: 5 });
+  g.translate(0, 0, -d / 2 + bev);
+  return g;
+}
+function sm(geo, mat, x = 0, y = 0, z = 0, parent = null) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+  if (parent) parent.add(m);
+  return m;
+}
+
 function buildBedMesh(isBlue) {
+  // Blender hero model if loaded (bed.glb, materials BedBlanket/BedFrame/
+  // BedPillow/BedTrim recoloured per team); smooth procedural bed otherwise.
+  if (window.__bedTemplate) {
+    const g = window.__bedTemplate.clone(true);
+    g.traverse(o => {
+      if (!o.isMesh) return;
+      o.material = (Array.isArray(o.material) ? o.material : [o.material]).map(m => {
+        const c = m.clone();
+        if (c.name === 'BedBlanket') c.color.setHex(isBlue ? 0x2563eb : 0xdc2626);
+        if (c.name === 'BedTrim') c.color.setHex(isBlue ? 0x93c5fd : 0xfca5a5);
+        return c;
+      });
+      if (o.material.length === 1) o.material = o.material[0];
+    });
+    return g;
+  }
   const group = new THREE.Group();
-  const woolColor = isBlue ? 0x2563eb : 0xdc2626;
-  const woolMat = new THREE.MeshLambertMaterial({ color: woolColor });
-  const woodMat = new THREE.MeshLambertMaterial({ color: 0x8B5E3C });
-  const pillowMat = new THREE.MeshLambertMaterial({ color: 0xf0f0f0 });
+  const woolMat = phongMat(isBlue ? 0x2563eb : 0xdc2626, 14);
+  const woolDark = phongMat(isBlue ? 0x1d4ed8 : 0xb91c1c, 14);
+  const woodMat = phongMat(0x8a5a33, 16);
+  const woodDark = phongMat(0x5f3d22, 14);
+  const pillowMat = phongMat(0xf6f7f9, 10);
+  const goldMat = phongMat(0xf5c542, 70);
 
-  // Wooden bed frame (bottom)
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.18, 2.0), woodMat);
-  frame.position.y = 0.09;
-  group.add(frame);
-
-  // 4 wooden legs
-  const legGeo = new THREE.BoxGeometry(0.1, 0.18, 0.1);
-  [[-0.42, 0, -0.9], [0.42, 0, -0.9], [-0.42, 0, 0.9], [0.42, 0, 0.9]].forEach(p => {
-    const leg = new THREE.Mesh(legGeo, woodMat);
-    leg.position.set(p[0], p[1], p[2]);
-    group.add(leg);
+  sm(rboxGeo(1.06, 0.2, 2.06, 0.07), woodMat, 0, 0.2, 0, group);                 // frame
+  sm(rboxGeo(0.96, 0.14, 1.94, 0.06), pillowMat, 0, 0.36, 0, group);             // mattress
+  const blanket = sm(rboxGeo(0.98, 0.17, 1.34, 0.08), woolMat, 0, 0.42, -0.28, group);
+  const fold = sm(new THREE.CylinderGeometry(0.09, 0.09, 0.94, 12), woolDark, 0, 0.5, 0.38, group);
+  fold.rotation.z = Math.PI / 2;                                                  // blanket fold roll
+  const pillow = sm(rboxGeo(0.72, 0.18, 0.44, 0.09), pillowMat, 0, 0.48, 0.72, group);
+  pillow.rotation.x = -0.16;
+  sm(rboxGeo(1.04, 0.78, 0.12, 0.06), woodMat, 0, 0.55, 1.0, group);             // headboard
+  sm(rboxGeo(0.8, 0.5, 0.06, 0.05), woolDark, 0, 0.58, 0.93, group);             // headboard inlay
+  sm(rboxGeo(1.04, 0.42, 0.12, 0.06), woodMat, 0, 0.38, -1.0, group);            // footboard
+  [[-0.46, 0.95], [0.46, 0.95], [-0.46, -0.95], [0.46, -0.95]].forEach(([x, z]) => {
+    sm(new THREE.CylinderGeometry(0.055, 0.07, 0.62, 10), woodDark, x, 0.31, z, group); // posts
+    sm(new THREE.SphereGeometry(0.095, 12, 10), goldMat, x, 0.68, z, group);           // finials
   });
-
-  // Wool blanket (top surface)
-  const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 1.4), woolMat);
-  blanket.position.set(0, 0.24, -0.2);
-  group.add(blanket);
-
-  // Pillow (thick, slightly raised)
-  const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.4), pillowMat);
-  pillow.position.set(0, 0.28, 0.72);
-  group.add(pillow);
-
-  // Headboard
-  const headboard = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.4, 0.08), woodMat);
-  headboard.position.set(0, 0.35, 0.96);
-  group.add(headboard);
-
-  // Footboard (smaller)
-  const footboard = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.25, 0.08), woodMat);
-  footboard.position.set(0, 0.28, -0.96);
-  group.add(footboard);
-
+  const crest = sm(new THREE.OctahedronGeometry(0.17), phongMat(isBlue ? 0x3b82f6 : 0xef4444, 80,
+    isBlue ? 0x1d4ed8 : 0xb91c1c, 0.7), 0, 1.08, 1.0, group);                     // team crest gem
+  crest.scale.set(0.8, 1.45, 0.8);
+  group.userData.crest = crest;
   return group;
+}
+// Load Blender bed hero model (optional; procedural fallback above).
+if (typeof THREE !== 'undefined' && THREE.GLTFLoader) {
+  new THREE.GLTFLoader().load('bed.glb', gltf => { window.__bedTemplate = gltf.scene; },
+    undefined, () => {});
 }
 
 function buildSteveMesh(shirtColor, headbandColor = null) {
   const group = new THREE.Group();
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xc68642 });
-  const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
-  const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e3a8a });
-  const shoeMat = new THREE.MeshLambertMaterial({ color: 0x444444 });
-  const hairMat = new THREE.MeshLambertMaterial({ color: 0x3b1f0b });
+  const skinMat = phongMat(0xd99a5b, 12);
+  const shirtMat = phongMat(shirtColor, 16);
+  const pantsMat = phongMat(0x27355e, 14);
+  const shoeMat = phongMat(0xf1f3f5, 22);
+  const hairMat = phongMat(0x3a2412, 18);
+  const accentMat = phongMat(0xffffff, 20);
 
-  // Armor materials (shared, created on demand)
-  const armorMats = {
-    1: new THREE.MeshLambertMaterial({ color: 0x888888 }),  // Chain - light gray
-    2: new THREE.MeshLambertMaterial({ color: 0x555555 }),  // Iron - dark gray
-    3: new THREE.MeshLambertMaterial({ color: 0x00bcd4, emissive: 0x006064, emissiveIntensity: 0.3 }) // Diamond - cyan glow
-  };
-
-  // Head
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), skinMat);
-  head.position.y = 1.45;
-  group.add(head);
-
-  // Hair (top of head)
-  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.52), hairMat);
-  hair.position.y = 1.76;
-  group.add(hair);
-
-  // Hair sides (sideburns)
-  const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.52), hairMat);
-  sideL.position.set(-0.28, 1.58, 0);
-  group.add(sideL);
-  const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.52), hairMat);
-  sideR.position.set(0.28, 1.58, 0);
-  group.add(sideR);
-
-  // Hair back
-  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.35, 0.06), hairMat);
-  hairBack.position.set(0, 1.56, 0.28);
-  group.add(hairBack);
-
-  // FACE — eyes, pupils, nose, mouth (on front face = -Z)
-  const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const pupilMat = new THREE.MeshLambertMaterial({ color: 0x1a1a2e });
-  const mouthMat = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
-  const noseMat = new THREE.MeshLambertMaterial({ color: 0xb5733a });
-
-  // Left eye white
-  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.02), whiteMat);
-  eyeL.position.set(-0.1, 1.5, -0.26);
-  group.add(eyeL);
-  // Left pupil
-  const pupilL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.02), pupilMat);
-  pupilL.position.set(-0.1, 1.5, -0.272);
-  group.add(pupilL);
-
-  // Right eye white
-  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.02), whiteMat);
-  eyeR.position.set(0.1, 1.5, -0.26);
-  group.add(eyeR);
-  // Right pupil
-  const pupilR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.02), pupilMat);
-  pupilR.position.set(0.1, 1.5, -0.272);
-  group.add(pupilR);
-
-  // Nose
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), noseMat);
-  nose.position.set(0, 1.44, -0.27);
-  group.add(nose);
-
-  // Mouth
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.02), mouthMat);
-  mouth.position.set(0, 1.36, -0.26);
-  group.add(mouth);
-
+  // Head: rounded, hair cap + fringe, simple readable face (front = -Z)
+  const head = sm(rboxGeo(0.52, 0.54, 0.5, 0.13), skinMat, 0, 1.47, 0, group);
+  const hairCap = sm(new THREE.SphereGeometry(0.31, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 1.56, 0.01, group);
+  hairCap.scale.set(0.92, 0.78, 0.9);
+  sm(rboxGeo(0.54, 0.16, 0.1, 0.05), hairMat, 0, 1.68, -0.22, group);            // fringe
+  sm(rboxGeo(0.54, 0.34, 0.09, 0.04), hairMat, 0, 1.52, 0.24, group);            // back hair
+  const whiteMat = phongMat(0xffffff, 30), pupilMat = phongMat(0x141824, 40);
+  [-0.11, 0.11].forEach(x => {
+    const eye = sm(new THREE.SphereGeometry(0.055, 12, 10), whiteMat, x, 1.5, -0.245, group);
+    eye.scale.set(1, 1.25, 0.45);
+    const pupil = sm(new THREE.SphereGeometry(0.03, 10, 8), pupilMat, x, 1.5, -0.272, group);
+    pupil.scale.set(1, 1.3, 0.5);
+    const brow = sm(rboxGeo(0.11, 0.028, 0.03, 0.012), hairMat, x, 1.6, -0.255, group);
+    brow.rotation.z = x < 0 ? -0.12 : 0.12;
+  });
+  sm(new THREE.SphereGeometry(0.038, 10, 8), phongMat(0xc07f45, 12), 0, 1.42, -0.265, group); // nose
+  const mouth = sm(new THREE.TorusGeometry(0.07, 0.016, 8, 16, Math.PI), phongMat(0x8a4b2a, 14), 0, 1.36, -0.255, group);
+  mouth.rotation.z = Math.PI;                                                    // smile arc
+  [-0.17, 0.17].forEach(x => {                                                   // cheeks
+    const c = sm(new THREE.SphereGeometry(0.045, 10, 8), phongMat(0xe8907a, 8), x, 1.4, -0.235, group);
+    c.scale.set(1.2, 0.8, 0.4);
+  });
   if (headbandColor) {
-    const bandana = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 0.54), new THREE.MeshLambertMaterial({ color: headbandColor }));
-    bandana.position.y = 1.59;
-    group.add(bandana);
+    const band = sm(new THREE.TorusGeometry(0.29, 0.055, 10, 24), phongMat(headbandColor, 18), 0, 1.63, 0, group);
+    band.rotation.x = Math.PI / 2 - 0.18; band.scale.set(1, 1, 1.15);
+    sm(rboxGeo(0.09, 0.3, 0.04, 0.02), phongMat(headbandColor, 18), 0.24, 1.42, 0.2, group).rotation.z = 0.25; // tail
   }
 
-  // Torso
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.25), shirtMat);
-  torso.position.y = 0.85;
-  group.add(torso);
+  // Torso: rounded jacket with collar, zip stripe, belt
+  const torso = sm(rboxGeo(0.54, 0.72, 0.3, 0.1), shirtMat, 0, 0.86, 0, group);
+  sm(rboxGeo(0.56, 0.13, 0.32, 0.05), accentMat, 0, 1.18, 0, group);             // collar band
+  sm(rboxGeo(0.09, 0.6, 0.04, 0.02), accentMat, 0, 0.86, -0.155, group);         // zip
+  sm(rboxGeo(0.56, 0.12, 0.32, 0.05), phongMat(0x1c2230, 24), 0, 0.54, 0, group); // belt
+  sm(rboxGeo(0.16, 0.1, 0.04, 0.02), phongMat(0xf5c542, 70), 0, 0.54, -0.17, group); // buckle
 
-  // Left Arm & Right Arm (with skin hands at bottom)
-  const armGeo = new THREE.BoxGeometry(0.22, 0.5, 0.22);
-  const handGeo = new THREE.BoxGeometry(0.20, 0.18, 0.20);
-  const leftArm = new THREE.Mesh(armGeo, shirtMat);
-  leftArm.position.set(-0.38, 0.88, 0);
-  group.add(leftArm);
-  const leftHand = new THREE.Mesh(handGeo, skinMat);
-  leftHand.position.set(-0.38, 0.55, 0);
-  group.add(leftHand);
+  // Arms: shoulder-pivot groups so swing/attack rotate naturally
+  function makeArm(side) {
+    const arm = new THREE.Group(); arm.position.set(0.36 * side, 1.14, 0); group.add(arm);
+    sm(new THREE.SphereGeometry(0.15, 14, 12), shirtMat, 0, -0.02, 0, arm);      // shoulder ball
+    sm(new THREE.CylinderGeometry(0.105, 0.095, 0.42, 12), shirtMat, 0, -0.28, 0, arm); // sleeve
+    sm(new THREE.CylinderGeometry(0.1, 0.1, 0.09, 12), accentMat, 0, -0.47, 0, arm);    // cuff
+    const hand = sm(new THREE.SphereGeometry(0.115, 14, 12), skinMat, 0, -0.6, 0, arm);
+    hand.scale.set(0.92, 1.08, 0.98);
+    return arm;
+  }
+  const leftArm = makeArm(-1), rightArm = makeArm(1);
 
-  const rightArm = new THREE.Mesh(armGeo, shirtMat);
-  rightArm.position.set(0.38, 0.88, 0);
-  group.add(rightArm);
-  const rightHand = new THREE.Mesh(handGeo, skinMat);
-  rightHand.position.set(0.38, 0.55, 0);
-  group.add(rightHand);
+  // Legs: hip-pivot groups, rounded trousers + chunky sneakers
+  function makeLeg(side) {
+    const leg = new THREE.Group(); leg.position.set(0.14 * side, 0.52, 0); group.add(leg);
+    sm(new THREE.CylinderGeometry(0.125, 0.11, 0.44, 12), pantsMat, 0, -0.2, 0, leg);
+    sm(rboxGeo(0.24, 0.15, 0.36, 0.06), shoeMat, 0, -0.45, -0.05, leg);          // sneaker
+    sm(rboxGeo(0.25, 0.06, 0.38, 0.03), shirtMat, 0, -0.5, -0.05, leg);          // sole stripe
+    return leg;
+  }
+  const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
 
-  // Left Leg & Right Leg (with shoes)
-  const legGeo = new THREE.BoxGeometry(0.24, 0.5, 0.24);
-  const shoeGeo = new THREE.BoxGeometry(0.24, 0.2, 0.28);
-  const leftLeg = new THREE.Mesh(legGeo, pantsMat);
-  leftLeg.position.set(-0.13, 0.42, 0);
-  group.add(leftLeg);
-  const leftShoe = new THREE.Mesh(shoeGeo, shoeMat);
-  leftShoe.position.set(-0.13, 0.1, -0.02);
-  group.add(leftShoe);
-
-  const rightLeg = new THREE.Mesh(legGeo, pantsMat);
-  rightLeg.position.set(0.13, 0.42, 0);
-  group.add(rightLeg);
-  const rightShoe = new THREE.Mesh(shoeGeo, shoeMat);
-  rightShoe.position.set(0.13, 0.1, -0.02);
-  group.add(rightShoe);
-
-  // Armor pieces (hidden by default)
-  const armor = {
-    helmet: null,
-    chestplate: null,
-    leggings: null,
-    boots: null
+  // Armour tiers 1-2: smooth procedural sets (tier 3 = knight glb overlay)
+  const armorMats = {
+    1: phongMat(0x9aa5b1, 42),                                        // chain: bright rings grey
+    2: phongMat(0xd7dee8, 85)                                         // iron: polished steel
   };
-
+  armorMats[1].specular = new THREE.Color(0x555f6b);
+  armorMats[2].specular = new THREE.Color(0xaab6c4);
+  let armorPieces = [];
   function equipArmor(tier) {
-    // Remove existing armor
-    Object.values(armor).forEach(piece => {
-      if (piece) {
-        group.remove(piece);
-        piece.geometry.dispose();
-        piece.material.dispose();
-      }
-    });
-    armor.helmet = armor.chestplate = armor.leggings = armor.boots = null;
-
+    armorPieces.forEach(pc => { pc.parent && pc.parent.remove(pc); });
+    armorPieces = [];
     if (tier <= 0) return;
-
-    const mat = armorMats[tier] || armorMats[1];
-
-    // Helmet (covers head + hair)
-    armor.helmet = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.54, 0.54), mat);
-    armor.helmet.position.y = 1.45;
-    group.add(armor.helmet);
-
-    // Chestplate (covers torso + arms)
-    armor.chestplate = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.74, 0.29), mat);
-    armor.chestplate.position.y = 0.85;
-    group.add(armor.chestplate);
-
-    // Leggings (covers legs)
-    armor.leggings = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.54, 0.28), mat);
-    armor.leggings.position.set(-0.13, 0.42, 0);
-    group.add(armor.leggings);
-    const leggingsR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.54, 0.28), mat);
-    leggingsR.position.set(0.13, 0.42, 0);
-    group.add(leggingsR);
-    armor.leggingsR = leggingsR;
-
-    // Boots (covers shoes)
-    armor.boots = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.32), mat);
-    armor.boots.position.set(-0.13, 0.1, -0.02);
-    group.add(armor.boots);
-    const bootsR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.32), mat);
-    bootsR.position.set(0.13, 0.1, -0.02);
-    group.add(bootsR);
-    armor.bootsR = bootsR;
+    const mat = armorMats[Math.min(2, tier)] || armorMats[1];
+    const trim = phongMat(tier >= 2 ? 0xf5c542 : 0x6e7780, 60);
+    const add = (m) => { armorPieces.push(m); return m; };
+    // helmet dome + brim + nose guard (face stays visible)
+    const dome = add(sm(new THREE.SphereGeometry(0.33, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), mat, 0, 1.55, 0, group));
+    dome.scale.set(0.95, 0.85, 0.92);
+    const brim = add(sm(new THREE.TorusGeometry(0.3, 0.045, 10, 24), trim, 0, 1.62, 0, group));
+    brim.rotation.x = Math.PI / 2;
+    add(sm(rboxGeo(0.09, 0.3, 0.05, 0.02), mat, 0, 1.44, -0.27, group));
+    if (tier >= 2) add(sm(new THREE.ConeGeometry(0.07, 0.3, 10), trim, 0, 1.92, 0, group)); // iron crest spike
+    // chestplate shell + pauldrons + fauld skirt
+    add(sm(rboxGeo(0.62, 0.76, 0.38, 0.14), mat, 0, 0.87, 0, group));
+    add(sm(new THREE.OctahedronGeometry(0.09), trim, 0, 0.95, -0.21, group)).scale.set(0.8, 1.3, 0.5);
+    [-1, 1].forEach(side => {
+      const p = add(sm(new THREE.SphereGeometry(0.19, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), mat, 0.36 * side, 1.16, 0, group));
+      p.scale.set(1, 0.85, 1);
+      const gauntlet = add(sm(new THREE.CylinderGeometry(0.13, 0.115, 0.3, 12), mat, 0, -0.42, 0, side < 0 ? leftArm : rightArm));
+      const greave = add(sm(new THREE.CylinderGeometry(0.15, 0.135, 0.4, 12), mat, 0, -0.2, 0, side < 0 ? leftLeg : rightLeg));
+      add(sm(rboxGeo(0.27, 0.17, 0.4, 0.06), mat, 0, -0.44, -0.05, side < 0 ? leftLeg : rightLeg)); // sabaton
+    });
+    const skirt = add(sm(new THREE.CylinderGeometry(0.34, 0.42, 0.24, 14, 1, true), mat, 0, 0.5, 0, group));
+    skirt.material = mat;
   }
 
   group.castShadow = true;
+  group.userData.mats = { skinMat, shirtMat, pantsMat, shoeMat, hairMat, accentMat };
+  group.userData.headY = 1.47;
   return { group, head, torso, leftArm, rightArm, leftLeg, rightLeg, equipArmor, facing: 0 };
 }
 
 // ===================== KNIGHT ARMOR MODEL (Blender glb) =====================
-// Loads knight_armor.glb once and exposes the same node refs buildSteveMesh returns,
-// so the existing walk/duck/swing animation code drives the armor unchanged.
-// Falls back to the procedural Steve if the model can't be loaded.
+// Aniz's original textured knight armour (game-models/knight-armour). It is
+// EQUIPMENT, not the base character: it overlays the base character only
+// when top-tier (diamond, tier 3) armour is bought. Tiers 1-2 use the
+// procedural armour pieces; tier 0 is the plain base character.
 let knightTemplate = null;      // loaded gltf scene (hidden template we clone)
 let knightReady = false;
 let knightLoadPromise = null;
@@ -3123,7 +3136,7 @@ function loadKnightTemplate() {
     return knightLoadPromise;
   }
   knightLoadPromise = new Promise((resolve) => {
-    new THREE.GLTFLoader().load('knight_armor.glb', (gltf) => {
+    new THREE.GLTFLoader().load('knight_armour_textured.glb', (gltf) => {
       knightTemplate = gltf.scene;
       // Solid colors are baked into the glb materials; ensure they react to the
       // game's lights the same way the procedural MeshLambert world does.
@@ -3157,7 +3170,7 @@ function loadSwordsTemplate() {
     swordsLoadPromise = Promise.resolve(null);
     return swordsLoadPromise;
   }
-  const urls = ['wood_sword.glb', 'sabre_sword.glb', 'knight_sword.glb'];
+  const urls = ['wood_sword.glb', 'sabre_sword.glb', 'knight_sword.glb', 'knight_sword_t3.glb']; // tiers 1-4; t3 = Aniz original, top tier
   window.__swords = {};
   let done = 0;
   swordsLoadPromise = new Promise((resolve) => {
@@ -3173,7 +3186,7 @@ function loadSwordsTemplate() {
           // Blender built the blade along its +Y (forward), which exports to glTF as -Z.
           const wrap = new THREE.Group();
           wrap.add(model);
-          wrap.rotation.x = Math.PI / 2;   // -Z (blade) -> +Y (up)
+          if (i < 3) wrap.rotation.x = Math.PI / 2;   // older exports: -Z (blade) -> +Y (up); t3 already +Y
           window.__swords[i + 1] = wrap;
         } else {
           console.warn(`Could not find mesh in ${url}`);
@@ -3221,104 +3234,69 @@ const KNIGHT_PLATE_MATS = { armor_white: 1, armor_light: 1, armor_mid: 1 };
 // to the team colour so red vs blue teams read at a glance. Falls back to Steve
 // synchronously if the model isn't loaded yet.
 function buildKnightMesh(teamColor, fallbackSteve, tier) {
-  if (!knightReady || !knightTemplate) {
-    // Kick off the load once; when it finishes we swap live models via syncClone().
-    loadKnightTemplate();
-    return fallbackSteve;   // = buildSteveMesh(...) result
-  }
-  const inst = knightTemplate.clone(true);
-  // Clone materials so tinting one player doesn't affect all others.
-  inst.traverse((o) => {
-    if (!o.isMesh) return;
-    o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) {
-      if (!m) continue;
-      // accent red material is the only saturated one; tint team colour into it
-      if (m.name === 'accent_red') {
-        m.color.setHex(teamColor);
-      }
-      m.metalness = 0.0; m.roughness = 0.75;
-    }
-  });
-  // The glb pivots are named Head / ArmL / ArmR / LegL / LegR.
-  const knight = {
-    group: inst,
-    head:    inst.getObjectByName('Head'),
-    torso:   inst.getObjectByName('torso'),
-    leftArm: inst.getObjectByName('ArmL'),
-    rightArm: inst.getObjectByName('ArmR'),
-    leftLeg: inst.getObjectByName('LegL'),
-    rightLeg: inst.getObjectByName('LegR'),
-    isKnight: true,
-    // The glb faces +Z; the game's yaw 0 looks down -Z, so the body needs half a
-    // turn. Adding it here keeps Steve (face at -Z) correct.
-    facing: Math.PI,
-  };
-  // equipArmor(tier) — lets the shop / remote sync drive the knight's tier look,
-  // exactly like the procedural Steve's equipArmor. No-op cached: repeated calls
-  // with the same tier (every remote player update) don't re-traverse.
-  let lastTier = -1;
-  knight.equipArmor = function (t) {
-    t = t | 0;
-    if (t === lastTier) return;
-    lastTier = t;
-    const L = KNIGHT_TIER_LOOKS[t] || KNIGHT_TIER_LOOKS[0];
-    inst.traverse((o) => {
+  // Base character stays the base character. The knight armour is equipment:
+  // tier 0 = none, 1-2 = procedural pieces, 3 = Aniz's textured knight
+  // armour overlay (static shell; base limbs animate inside it).
+  const base = fallbackSteve || buildSteveMesh(teamColor);
+  if (base.__armourWrapped) { base.equipArmor(tier || 0); return base; }
+  base.__armourWrapped = true;
+  base.isKnight = false;
+  const proceduralEquip = base.equipArmor;
+  let armourMesh = null;
+  let currentTier = -1;
+  function attachArmour() {
+    if (armourMesh || !knightReady || !knightTemplate) return;
+    armourMesh = knightTemplate.clone(true); // shared geometry/texture, cloned materials
+    armourMesh.traverse((o) => {
       if (!o.isMesh) return;
+      o.frustumCulled = false;
+      o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (!m) continue;
-        if (m.name === 'accent_red') continue;           // team accent stays
-        if (KNIGHT_PLATE_MATS[m.name] || m.name === 'armor_dark') {
-          m.color.setHex(L.tint !== null ? L.tint : 0xb9bcc4);
-          if (L.tint === null && m.name === 'armor_dark') m.color.setHex(0x20202a); // restore under-layer
-        }
-        if ('metalness' in m) m.metalness = L.metalness;
-        if ('roughness' in m) m.roughness = L.roughness;
-        if (m.emissive) {
-          m.emissive.setHex(L.emissive);
-          m.emissiveIntensity = L.emissive ? 0.4 : 0;
-        }
+        if (m.name === 'Cloth' || m.name === 'Gem') m.color.setHex(teamColor); // team accent
+        if ('metalness' in m) m.metalness = Math.min(0.55, m.metalness || 0.3);
+        if ('roughness' in m) m.roughness = Math.max(0.35, m.roughness || 0.6);
       }
     });
+    // Model is 3.72 units tall facing +Z; scale to ~1.9 and face -Z like Steve.
+    armourMesh.scale.setScalar(0.51);
+    armourMesh.rotation.y = Math.PI;
+    armourMesh.position.y = 0.02;
+    armourMesh.visible = currentTier >= 3;
+    base.group.add(armourMesh);
+    base.armourMesh = armourMesh;
+  }
+  base.equipArmor = function (t) {
+    t = t | 0;
+    currentTier = t;
+    if (t >= 3) {
+      proceduralEquip(0);
+      if (knightReady) attachArmour();
+      else loadKnightTemplate().then(attachArmour);
+      if (armourMesh) armourMesh.visible = true;
+      if (!armourMesh) proceduralEquip(3); // fallback until/if glb loads
+    } else {
+      if (armourMesh) armourMesh.visible = false;
+      proceduralEquip(t);
+    }
+    base.armourTier = t;
   };
-  knight.equipArmor(tier || 0);
-  return knight;
+  base.equipArmor(tier || 0);
+  return base;
 }
 
 // Swap an already-created Steve model to the knight in place once the glb has
 // loaded, keeping position/rotation/visibility and marker children. kind =
 // 'player' | 'bot' | 'remote' (remote: caller repoints its own refs).
 function upgradeModelToKnight(modelRef, teamColor, kind, tier) {
-  if (modelRef && modelRef.isKnight) return modelRef;
-  if (!knightReady) return modelRef;
-  const knight = buildKnightMesh(teamColor, null, tier || 0);
-  const group = knight.group;
-  if (modelRef && modelRef.group) {
-    group.position.copy(modelRef.group.position);
-    group.rotation.copy(modelRef.group.rotation);
-    group.visible = modelRef.group.visible;
-    // Carry over only marker spheres (the bot's red head marker / remote
-    // player markers) — the old model's own mesh parts stay behind with the
-    // removed old group, so the new knight doesn't get overlapped by the
-    // Steve boxes.
-    for (const child of modelRef.group.children.slice()) {
-      const isMarker = child.isMesh && child.geometry && child.geometry.type &&
-                       String(child.geometry.type).indexOf('Sphere') !== -1;
-      if (isMarker) group.add(child);
-    }
-    scene.remove(modelRef.group);
-  }
-  scene.add(group);
-  if (kind === 'player') {
-    playerModel = knight;
-  } else if (kind === 'bot') {
-    botModel = knight;
-    bot.mesh = group;
-  }
-  // kind === 'remote': the caller repoints its remotePlayer refs to this knight
-  return knight;
+  // Armour is equipment over the base character: wrap in place, never swap
+  // the character out. Visibility follows the bought armour tier.
+  if (!modelRef) return modelRef;
+  const wrapped = buildKnightMesh(teamColor, modelRef, tier || 0);
+  if (kind === 'player') playerModel = wrapped;
+  else if (kind === 'bot') { botModel = wrapped; bot.mesh = wrapped.group; }
+  return wrapped;
 }
 
 let playerModel = null;
@@ -3340,7 +3318,7 @@ bot.mesh = botModel.group;
     upgradeModelToKnight(playerModel, 0x0284c7, 'player', player.armorTier);
     upgradeModelToKnight(botModel, 0xdc2626, 'bot', bot.armorTier);
     remotePlayers.forEach((rp) => {
-      if (rp.steveMesh && !rp.steveMesh.isKnight) {
+      if (rp.steveMesh) {
         const k = upgradeModelToKnight(rp.steveMesh, teamColors[rp.team] || 0xc68642, 'remote', rp.armorTier || 0);
         // repoint this remote player's refs to the swapped-in knight group
         if (k && k.group) { rp.mesh = k.group; rp.steveMesh = k; }
@@ -3352,11 +3330,11 @@ bot.mesh = botModel.group;
 // Test / inspection handle (used by the console, by /browse verification, by
 // the gstack harness): exposes the live knight refs + a tier setter.
 window.__armor = {
-  get playerIsKnight() { return playerModel && !!playerModel.isKnight; },
-  get botIsKnight() { return botModel && !!botModel.isKnight; },
+  get playerIsKnight() { return !!(playerModel && playerModel.armourMesh && playerModel.armourMesh.visible); },
+  get botIsKnight() { return !!(botModel && botModel.armourMesh && botModel.armourMesh.visible); },
   get ready() { return knightReady; },
   setPlayerTier(t) {
-    if (playerModel && playerModel.isKnight) playerModel.equipArmor(t);
+    if (playerModel && playerModel.equipArmor) playerModel.equipArmor(t);
     player.armorTier = t;
     return t;
   },
@@ -3374,71 +3352,48 @@ bot.held = makeHeldItemHolder();
 
 function createShopkeeperNPC(x, y, z) {
   const group = new THREE.Group();
-  const robeMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xc68642 });
-  const noseMat = new THREE.MeshLambertMaterial({ color: 0xb5733a });
-  const eyeMat = new THREE.MeshLambertMaterial({ color: 0x1a1a2e });
-  const hoodMat = new THREE.MeshLambertMaterial({ color: 0x556B2F });
+  const robeMat = phongMat(0x2f6f5e, 16);
+  const robeDark = phongMat(0x24584a, 16);
+  const skinMat = phongMat(0xd99a5b, 12);
+  const goldMat = phongMat(0xf5c542, 70);
 
-  // Robe body (long flowing robe)
-  const robe = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.45), robeMat);
-  robe.position.y = 0.55;
-  group.add(robe);
+  const robe = sm(new THREE.CylinderGeometry(0.3, 0.52, 1.15, 16), robeMat, 0, 0.58, 0, group);
+  const hem = sm(new THREE.TorusGeometry(0.5, 0.055, 10, 24), goldMat, 0, 0.08, 0, group);
+  hem.rotation.x = Math.PI / 2;
+  sm(new THREE.TorusGeometry(0.34, 0.06, 10, 22), phongMat(0x5f3d22, 20), 0, 0.82, 0, group).rotation.x = Math.PI / 2; // belt
+  sm(rboxGeo(0.5, 0.55, 0.34, 0.12), robeMat, 0, 1.22, 0, group);               // chest
+  sm(rboxGeo(0.54, 0.14, 0.38, 0.06), robeDark, 0, 1.46, 0, group);              // collar
+  [-1, 1].forEach(side => {                                                      // sleeves + hands
+    const sleeve = sm(new THREE.CylinderGeometry(0.13, 0.17, 0.55, 12), robeMat, 0.36 * side, 1.12, -0.05, group);
+    sleeve.rotation.z = 0.35 * side; sleeve.rotation.x = -0.5;
+    sm(new THREE.SphereGeometry(0.105, 12, 10), skinMat, 0.3 * side, 0.92, -0.3, group);
+  });
+  const head = sm(rboxGeo(0.5, 0.52, 0.48, 0.13), skinMat, 0, 1.82, 0, group);
+  const nose = sm(new THREE.SphereGeometry(0.09, 12, 10), phongMat(0xc07f45, 12), 0, 1.76, -0.27, group);
+  nose.scale.set(0.85, 1.5, 0.9);                                                // villager nose, rounded
+  [-0.11, 0.11].forEach(ex => {
+    const eye = sm(new THREE.SphereGeometry(0.045, 10, 8), phongMat(0x141824, 40), ex, 1.88, -0.245, group);
+    eye.scale.set(1, 1.35, 0.5);
+  });
+  const mouth = sm(new THREE.TorusGeometry(0.06, 0.015, 8, 14, Math.PI), phongMat(0x8a4b2a, 14), 0, 1.64, -0.245, group);
+  mouth.rotation.z = Math.PI;
+  const hood = sm(new THREE.ConeGeometry(0.42, 0.72, 16), robeDark, 0, 2.32, 0.04, group);
+  hood.rotation.x = 0.22;                                                        // pointed hood
+  sm(new THREE.SphereGeometry(0.09, 12, 10), goldMat, 0, 2.68, 0.18, group);     // hood bell
+  const emblem = sm(new THREE.OctahedronGeometry(0.13), phongMat(0x2ee06e, 80, 0x0d7a34, 0.7), 0, 1.24, -0.21, group);
+  emblem.scale.set(0.8, 1.4, 0.55);                                              // emerald emblem
+  group.userData.emblem = emblem;
 
-  // Robe bottom trim
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.08, 0.48), new THREE.MeshLambertMaterial({ color: 0xDAA520 }));
-  trim.position.y = 0.04;
-  group.add(trim);
-
-  // Robe sleeves
-  const sleeveGeo = new THREE.BoxGeometry(0.18, 0.5, 0.2);
-  const slL = new THREE.Mesh(sleeveGeo, robeMat);
-  slL.position.set(-0.38, 0.72, 0);
-  group.add(slL);
-  const slR = new THREE.Mesh(sleeveGeo, robeMat);
-  slR.position.set(0.38, 0.72, 0);
-  group.add(slR);
-
-  // Head
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), skinMat);
-  head.position.y = 1.35;
-  group.add(head);
-
-  // Large villager nose
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.12), noseMat);
-  nose.position.set(0, 1.3, -0.3);
-  group.add(nose);
-
-  // Eyes
-  const eL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), eyeMat);
-  eL.position.set(-0.1, 1.4, -0.25);
-  group.add(eL);
-  const eR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), eyeMat);
-  eR.position.set(0.1, 1.4, -0.25);
-  group.add(eR);
-
-  // Hood / hat
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.2, 0.52), hoodMat);
-  hood.position.y = 1.68;
-  group.add(hood);
-
-  // Emerald emblem on chest
-  const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.02), new THREE.MeshLambertMaterial({ color: 0x22c55e, emissive: 0x115522, emissiveIntensity: 0.5 }));
-  emblem.position.set(0, 0.85, -0.24);
-  group.add(emblem);
-
-  // Name Tag with glow
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 56;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(0, 0, 256, 48);
-  ctx.fillStyle = '#4ade80'; ctx.font = 'bold 28px monospace';
-  ctx.textAlign = 'center'; ctx.fillText('ITEM SHOP', 128, 34);
-  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv) }));
-  tag.scale.set(2.0, 0.5, 1);
-  tag.position.y = 2.1;
+  ctx.fillStyle = 'rgba(6,20,16,0.82)';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(8, 6, 240, 44, 14) : ctx.rect(8, 6, 240, 44); ctx.fill();
+  ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#bbf7d0'; ctx.font = 'bold 27px system-ui,sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ITEM SHOP', 128, 29);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+  tag.scale.set(2.1, 0.46, 1); tag.position.y = 3.05;
   group.add(tag);
-
   group.position.set(x + 0.5, y, z + 0.5);
   return group;
 }
@@ -3478,10 +3433,15 @@ function generateMap(mapName) {
 
   // Helper: flat island - ONLY TOP GRASS LAYER (dramatically reduces block count)
   function makeIsland(cx, cy, cz, rad) {
-    for (let x = -rad; x <= rad; x++) {
-      for (let z = -rad; z <= rad; z++) {
-        if (Math.abs(x) + Math.abs(z) > rad * 1.3) continue;
-        setBlock(cx + x, cy, cz + z, topBlock, true);
+    // Round island with a slightly organic edge, trim ring, and two tapered
+    // voxel strata below (smooth lathe underside is added by overhaul.js).
+    for (let x = -rad - 1; x <= rad + 1; x++) {
+      for (let z = -rad - 1; z <= rad + 1; z++) {
+        const d = Math.sqrt(x * x + z * z) + (noise(x * 0.7 + cx, z * 0.7 + cz) - 0.5) * 1.6;
+        if (d > rad) continue;
+        setBlock(cx + x, cy, cz + z, d > rad - 1.35 ? trimBlock : topBlock, true);
+        if (d < rad - 2.2) setBlock(cx + x, cy - 1, cz + z, midBlock, true);
+        if (d < rad - 5.5) setBlock(cx + x, cy - 2, cz + z, midBlock, true);
       }
     }
   }
@@ -3515,23 +3475,26 @@ function generateMap(mapName) {
     const wallHeight = 4;
     const wallWidth = 14;
 
-    // Back wall
+    // Keep: stone-brick walls, team-wool banner columns, crenellations.
+    const teamWool = isBlue ? BlockType.BLUE_WOOL : BlockType.RED_WOOL;
     for (let x = -wallWidth / 2; x <= wallWidth / 2; x++) {
       for (let y = 1; y <= wallHeight; y++) {
-        setBlock(cx + x, cy + y, wallZ, BlockType.ENDSTONE, true);
+        const col = (x === -wallWidth / 2 || x === wallWidth / 2 || x === 0);
+        setBlock(cx + x, cy + y, wallZ, col ? teamWool : BlockType.STONE_BRICKS, true);
       }
+      if (x % 2 === 0) setBlock(cx + x, cy + wallHeight + 1, wallZ, BlockType.STONE_BRICKS, true);
     }
-    // Side walls
     for (let z = 0; z <= 6; z++) {
       for (let y = 1; y <= wallHeight; y++) {
-        setBlock(cx - wallWidth / 2, cy + y, isBlue ? cz + z : cz - z, BlockType.ENDSTONE, true);
-        setBlock(cx + wallWidth / 2, cy + y, isBlue ? cz + z : cz - z, BlockType.ENDSTONE, true);
+        setBlock(cx - wallWidth / 2, cy + y, isBlue ? cz + z : cz - z, BlockType.STONE_BRICKS, true);
+        setBlock(cx + wallWidth / 2, cy + y, isBlue ? cz + z : cz - z, BlockType.STONE_BRICKS, true);
       }
     }
-    // Roof over bed area
+    // Plank roof with team-wool ridge over the bed chamber
     for (let x = -wallWidth / 2 + 2; x <= wallWidth / 2 - 2; x++) {
       for (let z = 0; z <= 4; z++) {
-        setBlock(cx + x, cy + wallHeight, isBlue ? cz + z : cz - z, BlockType.ENDSTONE, true);
+        setBlock(cx + x, cy + wallHeight + 1, isBlue ? cz + z : cz - z,
+          z === 2 ? teamWool : BlockType.PLANKS, true);
       }
     }
 
@@ -3589,57 +3552,34 @@ function generateMap(mapName) {
 
   // 1. Blue Island at (0, 0, 60) - LARGER ISLAND, MORE DISTANCE
   const blueBase = buildBaseStructures(0, 0, 60, 0x3b82f6, true);
-  shopkeeperMesh = createShopkeeperNPC(9, 2.0, 58); // Blue shop
-  scene.add(shopkeeperMesh);
-
   // 2. Red Island at (0, 0, -60)
   const redBase = buildBaseStructures(0, 0, -60, 0xef4444, false);
-  const redShop = createShopkeeperNPC(9, 2.0, -58);
-  scene.add(redShop);
 
-  // 3. Middle Emerald Island at (0, 1, 0) - LARGER
+  // 3. Middle Emerald Temple island (smooth pillars/dais in overhaul.js)
   makeIsland(0, 1, 0, 20);
-  // Center Emerald Structure - taller
-  for (let y = 2; y <= 6; y++) {
-    setBlock(0, y, 0, trimBlock, true);
+  for (let x = -9; x <= 9; x++) for (let z = -9; z <= 9; z++) {
+    const d = Math.sqrt(x * x + z * z);
+    if (d <= 9) setBlock(x, 2, z, d > 7.6 ? BlockType.EMERALD_BLOCK : BlockType.STONE_BRICKS, true);
+    if (d <= 6.5) setBlock(x, 3, z, BlockType.STONE_BRICKS, true);
   }
-  setBlock(0, 7, 0, BlockType.EMERALD_BLOCK, true);
-  // Emerald generator platforms around center
-  for (let i = -3; i <= 3; i += 3) {
-    for (let j = -3; j <= 3; j += 3) {
-      if (i === 0 && j === 0) continue;
-      setBlock(i, 2, j, BlockType.EMERALD_BLOCK, true);
-    }
-  }
+  // emerald inlay cross on the temple floor
+  for (let i = -6; i <= 6; i++) { setBlock(i, 3, 0, BlockType.EMERALD_BLOCK, true); setBlock(0, 3, i, BlockType.EMERALD_BLOCK, true); }
   buildBeacon(0x22c55e, 0.5, 0.5, 20); // green beacon above the middle/emerald island
 
   // 4. Diamond Islands at (-75, 0, 0) and (75, 0, 0) - INCREASED DISTANCE
   makeIsland(-75, 0, 0, 10);
-  setBlock(-75, 1, 0, BlockType.DIAMOND_BLOCK, true);
-  // Small diamond gen platform
-  for (let x = -8; x <= 8; x++) {
-    for (let z = -8; z <= 8; z++) {
-      if (Math.abs(x) + Math.abs(z) <= 10) {
-        setBlock(-75 + x, 1, z, BlockType.DIAMOND_BLOCK, false);
-      }
-    }
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) {
+    const d = Math.sqrt(x * x + z * z);
+    if (d <= 6) setBlock(-75 + x, 1, z, d > 4.7 ? BlockType.DIAMOND_BLOCK : BlockType.STONE_BRICKS, true);
   }
 
   makeIsland(75, 0, 0, 10);
-  setBlock(75, 1, 0, BlockType.DIAMOND_BLOCK, true);
-  for (let x = -8; x <= 8; x++) {
-    for (let z = -8; z <= 8; z++) {
-      if (Math.abs(x) + Math.abs(z) <= 10) {
-        setBlock(75 + x, 1, z, BlockType.DIAMOND_BLOCK, false);
-      }
-    }
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) {
+    const d = Math.sqrt(x * x + z * z);
+    if (d <= 6) setBlock(75 + x, 1, z, d > 4.7 ? BlockType.DIAMOND_BLOCK : BlockType.STONE_BRICKS, true);
   }
 
-  // 5. LOBBY PLATFORM - floating above center (for waiting players)
-  makeLobbyPlatform(0, 30, 0, 12);
-  // Add "LOBBY" sign blocks
-  setBlock(0, 31, 0, BlockType.EMERALD_BLOCK, true);
-  setBlock(0, 32, 0, BlockType.EMERALD_BLOCK, true);
+  // Lobby island lives at (0,60,220) — built by lobby.js.
 
   // Bridges connecting islands
   buildBridges();
@@ -3692,13 +3632,14 @@ const generators = [
 let resourceDropIdCounter = 0;
 
 function spawnResourceDrop(pos, type) {
-  let mat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-  let geo = new THREE.BoxGeometry(0.3, 0.15, 0.5);
-  if (type === 'gold') { mat = new THREE.MeshLambertMaterial({ color: 0xfacc15 }); }
-  else if (type === 'diamond') { mat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 }); geo = new THREE.OctahedronGeometry(0.25); }
-  else if (type === 'emerald') { mat = new THREE.MeshLambertMaterial({ color: 0x22c55e }); geo = new THREE.DodecahedronGeometry(0.25); }
+  let mat = phongMat(0xe8edf2, 65);
+  let geo = rboxGeo(0.34, 0.16, 0.52, 0.06);                       // rounded ingot
+  if (type === 'gold') { mat = phongMat(0xf5c542, 75); }
+  else if (type === 'diamond') { mat = phongMat(0x5fd8e8, 90, 0x1a7a8a, 0.5); geo = new THREE.OctahedronGeometry(0.27); }
+  else if (type === 'emerald') { mat = phongMat(0x2ee06e, 90, 0x0d7a34, 0.55); geo = new THREE.OctahedronGeometry(0.27); }
 
   const mesh = new THREE.Mesh(geo, mat);
+  if (type === 'diamond' || type === 'emerald') mesh.scale.set(0.85, 1.5, 0.85);
   mesh.position.copy(pos);
   mesh.position.x += (Math.random() - 0.5) * 0.8;
   mesh.position.z += (Math.random() - 0.5) * 0.8;
@@ -3843,13 +3784,49 @@ function updateHeldItemFor(holder, model, slot, swordTier) {
   const root = model && model.rightArm;
   if (!root) { holder.group.visible = false; return; }
   if (holder.root !== root) { root.add(holder.group); holder.root = root; }
-  const key = slot ? [slot.type, slot.name, slot.toolType || '', slot.blockType || 0, swordTier || 1].join('|') : 'hand';
+  const key = slot ? [slot.type, slot.name, slot.toolType || '', slot.blockType || 0, slot.tier || 1, swordTier || 1].join('|') : 'hand';
   if (key !== holder.key) {
     holder.key = key;
     clearGroupObj(holder.group);
     buildHeldItem(holder.group, slot || null, swordTier);
   }
   holder.group.visible = true;
+}
+
+// Smooth axe model (wood tier 1 / iron tier 2): tapered handle, leather
+// grip rings, bevelled extruded crescent head with a bright cutting edge.
+function buildAxeMesh(tier = 1) {
+  const axe = new THREE.Group();
+  const iron = tier >= 2;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.047, 0.92, 12), phongMat(0x8a5a33, 16));
+  handle.position.y = 0.34; axe.add(handle);
+  [-0.02, 0.09, 0.2].forEach(y => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.014, 8, 16), phongMat(0x5f3d22, 14));
+    ring.position.y = y; ring.rotation.x = Math.PI / 2; axe.add(ring);
+  });
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), phongMat(iron ? 0xf5c542 : 0x6e451f, 60));
+  pommel.position.y = -0.13; axe.add(pommel);
+  const hs = new THREE.Shape();
+  hs.moveTo(-0.1, 0.52);
+  hs.quadraticCurveTo(0.12, 0.58, 0.34, 0.72);
+  hs.quadraticCurveTo(0.52, 0.84, 0.5, 0.58);
+  hs.quadraticCurveTo(0.48, 0.3, 0.3, 0.2);
+  hs.quadraticCurveTo(0.12, 0.12, -0.1, 0.18);
+  hs.quadraticCurveTo(-0.16, 0.35, -0.1, 0.52);
+  const headGeo = new THREE.ExtrudeGeometry(hs, { depth: 0.075, bevelEnabled: true,
+    bevelThickness: 0.028, bevelSize: 0.026, bevelSegments: 3, curveSegments: 14 });
+  headGeo.translate(0, 0, -0.0375);
+  const head = new THREE.Mesh(headGeo, phongMat(iron ? 0xd7dee8 : 0xb45309, iron ? 88 : 34));
+  axe.add(head);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.026, 8, 24, Math.PI * 0.72),
+    phongMat(iron ? 0x9be7f5 : 0xf59e0b, 90, iron ? 0x155e6b : 0x7a3c00, 0.45));
+  edge.position.set(0.2, 0.46, 0); edge.rotation.z = -Math.PI * 0.36; edge.scale.set(1, 1.08, 0.55);
+  axe.add(edge);
+  const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 14),
+    phongMat(iron ? 0xf5c542 : 0x6e451f, 65));
+  eye.position.y = 0.36; eye.rotation.x = Math.PI / 2; axe.add(eye);
+  axe.scale.multiplyScalar(0.82);
+  return axe;
 }
 
 // Build the item for the selected slot into `target` (shared by 1P, 3P and
@@ -3909,7 +3886,7 @@ function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swo
       sword.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.08),
         new THREE.MeshLambertMaterial({ color: 0x78350f })).translateY(-0.05));
     }
-    sword.scale.multiplyScalar(0.72);
+    sword.scale.multiplyScalar(tier >= 4 ? 0.42 : 0.72); // t3 model is larger; normalise held size
     target.add(sword);
   } else if (slot.type === 'block') {
     // Mini 3D Block in hand
@@ -3919,30 +3896,35 @@ function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swo
     target.add(bMesh);
   } else if (slot.type === 'tool' && slot.toolType === 'pickaxe') {
     const pick = new THREE.Group();
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.85, 0.07), new THREE.MeshLambertMaterial({ color: 0x78350f }));
-    handle.position.y = 0.35;
-    pick.add(handle);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.58), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
-    head.position.set(0, 0.72, 0);
-    pick.add(head);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.85, 10), phongMat(0x8a5a33, 16));
+    handle.position.y = 0.35; pick.add(handle);
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 10, 20, Math.PI * 0.95),
+      phongMat((slot.tier || 1) >= 2 ? 0xd7dee8 : 0xa16207, (slot.tier || 1) >= 2 ? 85 : 30));
+    arc.position.y = 0.62; arc.rotation.z = Math.PI * 0.02; arc.rotation.y = Math.PI / 2;
+    arc.scale.set(1, 1, 0.55); pick.add(arc);
     pick.scale.multiplyScalar(0.78);
     target.add(pick);
+  } else if (slot.type === 'tool' && slot.toolType === 'axe') {
+    target.add(buildAxeMesh(slot.tier || 1));
   } else if (slot.type === 'tool' && slot.toolType === 'shears') {
     const shears = new THREE.Group();
-    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.45, 0.14), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
-    b1.rotation.z = 0.3;
-    shears.add(b1);
-    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.45, 0.14), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
-    b2.rotation.z = -0.3;
-    shears.add(b2);
+    [-0.28, 0.28].forEach(a => {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.5, 4), phongMat(0xdbe4ee, 85));
+      blade.scale.z = 0.35; blade.position.y = 0.22; blade.rotation.z = a; shears.add(blade);
+      const grip = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.028, 8, 16), phongMat(0xdc2626, 24));
+      grip.position.set(-Math.sin(a) * 0.32, -0.18, 0); shears.add(grip);
+    });
+    const pivot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), phongMat(0xf5c542, 70));
+    shears.add(pivot);
     target.add(shears);
   } else if (slot.type === 'consume') {
     const apple = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.3 }));
-    apple.add(body);
-    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 0.04), new THREE.MeshLambertMaterial({ color: 0x78350f }));
-    stem.position.y = 0.16;
-    apple.add(stem);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), phongMat(0xf5c542, 85, 0x9a6a00, 0.35));
+    body.scale.set(1, 0.92, 1); apple.add(body);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.028, 0.14, 8), phongMat(0x5f3d22, 14));
+    stem.position.y = 0.19; stem.rotation.z = 0.25; apple.add(stem);
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), phongMat(0x3e9e4a, 20));
+    leaf.scale.set(1.5, 0.35, 0.8); leaf.position.set(0.09, 0.22, 0); leaf.rotation.z = -0.5; apple.add(leaf);
     target.add(apple);
   }
 }
@@ -4636,6 +4618,24 @@ function updateBreakParticles(dt) {
   }
 }
 
+// Tool-vs-block breaking speed: axe chops wood, pickaxe mines stone-like
+// blocks, shears shred wool; higher tool tiers and Haste stack on top.
+function getBreakSpeed(blockType, item) {
+  let speed = 1.6;
+  if (item && item.type === 'tool') {
+    const tier = item.tier || 1;
+    const woodLike = blockType === BlockType.PLANKS;
+    const stoneLike = [BlockType.COBBLE, BlockType.STONE_BRICKS, BlockType.ENDSTONE,
+      BlockType.OBSIDIAN, BlockType.SANDSTONE, BlockType.DIAMOND_BLOCK, BlockType.EMERALD_BLOCK].includes(blockType);
+    const woolLike = blockType === BlockType.BLUE_WOOL || blockType === BlockType.RED_WOOL;
+    if (item.toolType === 'axe' && woodLike) speed = tier >= 2 ? 6.4 : 4.6;
+    else if (item.toolType === 'pickaxe' && stoneLike) speed = tier >= 2 ? 5.6 : 4.0;
+    else if (item.toolType === 'shears' && woolLike) speed = 9.0;
+    else speed = 2.4;
+  }
+  return speed * (1 + 0.25 * (player.hasteLevel || 0));
+}
+
 function processMining(dt) {
   if (!isMining || !miningTarget) return;
 
@@ -4683,9 +4683,8 @@ function processMining(dt) {
       document.getElementById('breakProgress').style.display = 'none';
       return;
     }
-    let speed = 1.6;
     const currentItem = player.inventory[player.selectedSlot];
-    if (currentItem && currentItem.type === 'tool') speed = 3.8;
+    let speed = getBreakSpeed(miningTarget.type, currentItem);
 
     miningProgress += dt * speed;
     if (miningProgress >= 1.0) {
@@ -4926,53 +4925,24 @@ function updatePlayer(dt) {
   playerModel.group.position.set(player.pos.x, player.pos.y, player.pos.z);
   playerModel.group.rotation.y = player.yaw + (playerModel.facing || 0);
 
-  // Crouch animation on character model
-  if (player.isSneaking) {
-    if (playerModel.torso) playerModel.torso.rotation.x = 0.35;
-    if (playerModel.head) playerModel.head.position.y = 1.35;
-  } else {
-    if (playerModel.torso) playerModel.torso.rotation.x = 0;
-    if (playerModel.head) playerModel.head.position.y = 1.45;
+  // Character animation engine (animations.js): idle/walk/run/jump/slash/
+  // place/break/hurt/death/rise/emotes, all eased.
+  if (window.__anim) {
+    const em = window.__anim.currentEmote(performance.now() / 1000);
+    window.__anim.pose(playerModel, {
+      t: gameTime, speed: Math.hypot(player.vel.x, player.vel.z),
+      sprint: player.isSprinting, onGround: player.onGround, velY: player.vel.y,
+      sneak: player.isSneaking,
+      swingP: player.swingTimer > 0 ? 1 - player.swingTimer / (player.swingDuration || 0.22) : -1,
+      combo: player.swingCombo, blocking: player.isBlocking,
+      action: player.placeTimer > 0 ? 'place' : (isMining ? 'break' : null),
+      actionP: player.placeTimer > 0 ? 1 - player.placeTimer / 0.14 : 0,
+      hurt: Math.min(1, (player.hitRecoil || 0) / 0.15),
+      deadP: player.dead ? Math.min(1, (player.__deadT = (player.__deadT || 0) + dt * 2.2)) : (player.__deadT = -1),
+      riseP: player.__riseT != null && player.__riseT < 1 ? (player.__riseT += dt * 1.8) : -1,
+      emote: em && em.kind, emoteP: em && em.p
+    }, dt);
   }
-
-  const walkSpeed = Math.hypot(player.vel.x, player.vel.z);
-  if (walkSpeed > 0.4 && player.onGround) {
-    const swFreq = player.isSprinting ? 15 : 10;
-    const swing = Math.sin(gameTime * swFreq) * 0.65;
-    if (playerModel.leftLeg) playerModel.leftLeg.rotation.x = swing;
-    if (playerModel.rightLeg) playerModel.rightLeg.rotation.x = -swing;
-    if (playerModel.leftArm) playerModel.leftArm.rotation.x = -swing;
-    if (playerModel.rightArm) playerModel.rightArm.rotation.x = swing;
-  } else if (!player.onGround) {
-    if (playerModel.leftLeg) playerModel.leftLeg.rotation.x = -0.3;
-    if (playerModel.rightLeg) playerModel.rightLeg.rotation.x = 0.3;
-    if (playerModel.leftArm) playerModel.leftArm.rotation.x = -0.5;
-    if (playerModel.rightArm) playerModel.rightArm.rotation.x = -0.5;
-  } else {
-    if (playerModel.leftLeg) playerModel.leftLeg.rotation.x = 0;
-    if (playerModel.rightLeg) playerModel.rightLeg.rotation.x = 0;
-    if (playerModel.leftArm) playerModel.leftArm.rotation.x = 0;
-    if (playerModel.rightArm) playerModel.rightArm.rotation.x = 0;
-  }
-
-  // 3rd-person combat arm + torso animations (sword slash & block)
-  if (playerModel.rightArm) {
-    if (player.swingTimer > 0) {
-      const sp = 1.0 - (player.swingTimer / (player.swingDuration || 0.22));
-      const arc = Math.sin(sp * Math.PI);
-      playerModel.rightArm.rotation.x = -1.95 * arc;
-      playerModel.rightArm.rotation.z = (player.swingCombo === 1 ? 0.65 : -0.55) * arc;
-      if (playerModel.torso) playerModel.torso.rotation.y = (player.swingCombo === 1 ? -0.4 : 0.4) * arc;
-    } else if (player.isBlocking) {
-      playerModel.rightArm.rotation.x = -1.1;
-      playerModel.rightArm.rotation.z = 0.65;
-      if (playerModel.torso) playerModel.torso.rotation.y = -0.2;
-    } else {
-      playerModel.rightArm.rotation.z = 0;
-      if (playerModel.torso) playerModel.torso.rotation.y = Math.sin(gameTime * 3.0) * 0.04;
-    }
-  }
-
   // In-Hand Item Animations (3-Hit Sword Combo, 1.8 Block/Block-Hit, Flourish Spin, Equip, Eat, Sway, Bob, Land)
   const heldSlot = player.inventory[player.selectedSlot];
   const holdingSword = !!(heldSlot && heldSlot.type === 'weapon');
@@ -5188,7 +5158,7 @@ function handlePlayerDeath() {
 
 function respawnPlayer() {
   const spawnZ = (myTeam === 'red') ? -60.5 : 60.5;
-  player.dead = false;
+  player.dead = false; player.__riseT = 0; player.__deadT = -1;
   player.hp = player.maxHp;
   player.pos.set(0.5, 1.0, spawnZ);
   player.vel.set(0, 0, 0);
@@ -5205,7 +5175,7 @@ function updateBot(dt) {
     bot.respawnTimer -= dt;
     if (bot.respawnTimer <= 0 && bot.bedAlive) {
       bot.dead = false;
-      bot.hp = bot.maxHp;
+      bot.hp = bot.maxHp; bot.__riseT = 0;
       bot.pos.set(0.5, 1.0, -45.5);
       bot.vel.set(0, 0, 0);
       bot.onGround = true;
@@ -5239,6 +5209,12 @@ function updateBot(dt) {
       bot.iron -= 16;
       bot.blocksInBag += 32;
     }
+    // Gear progression: bot shops like a player, so late-game fights escalate
+    // and its armour/sword visuals match its strength.
+    if (bot.armorTier < 1 && bot.iron >= 40) { bot.iron -= 40; bot.armorTier = 1; if (botModel.equipArmor) botModel.equipArmor(1); }
+    else if (bot.swordTier < 2 && bot.iron >= 10) { bot.iron -= 10; bot.swordTier = 2; }
+    else if (bot.armorTier < 2 && bot.gold >= 12) { bot.gold -= 12; bot.armorTier = 2; if (botModel.equipArmor) botModel.equipArmor(2); }
+    else if (bot.swordTier < 3 && bot.gold >= 7) { bot.gold -= 7; bot.swordTier = 3; }
   } else if (bot.state === 'BRIDGE') {
     target.set(0.5, 1, 45.5);
 
@@ -5269,8 +5245,8 @@ function updateBot(dt) {
     target.copy(player.pos);
     if (distToPlayer < 2.2 && bot.attackCooldown <= 0) {
       bot.attackCooldown = 0.85;
-      bot.swingTimer = 0.28;
-      let dmg = 18;
+      bot.swingTimer = 0.28; bot.__swingCombo = ((bot.__swingCombo || 0) + 1) % 3;
+      let dmg = [0, 18, 24, 30, 38][bot.swordTier] || 18; // scales with bought sword tier
       let pArmor = player.armorTier === 1 ? 0.2 : (player.armorTier === 2 ? 0.4 : (player.armorTier === 3 ? 0.6 : 0));
       let finalDmg = Math.round(dmg * (1 - pArmor));
       if (player.isBlocking) finalDmg = Math.max(1, Math.round(finalDmg * 0.75));
@@ -5312,29 +5288,20 @@ function updateBot(dt) {
     bot.state === 'BRIDGE' ? { type: 'block', name: 'Wool', blockType: BlockType.RED_WOOL } : { type: 'weapon', name: 'Sword' },
     bot.swordTier);
 
-  // Bot limb & attack swing animation
-  const bWalk = Math.hypot(bot.vel.x, bot.vel.z);
-  if (bWalk > 0.5 && bot.onGround) {
-    const sw = Math.sin(gameTime * 12) * 0.6;
-    if (botModel.leftLeg) botModel.leftLeg.rotation.x = sw;
-    if (botModel.rightLeg) botModel.rightLeg.rotation.x = -sw;
-    if (botModel.leftArm) botModel.leftArm.rotation.x = -sw;
-    if (botModel.rightArm) botModel.rightArm.rotation.x = sw;
-  } else {
-    if (botModel.leftLeg) botModel.leftLeg.rotation.x = 0;
-    if (botModel.rightLeg) botModel.rightLeg.rotation.x = 0;
-    if (botModel.leftArm) botModel.leftArm.rotation.x = 0;
-    if (botModel.rightArm) botModel.rightArm.rotation.x = 0;
+  // Bot animation: same engine as player (walk/idle/slash/hurt/death/rise)
+  if (bot.swingTimer > 0) bot.swingTimer = Math.max(0, bot.swingTimer - dt);
+  if (window.__anim) {
+    window.__anim.pose(botModel, {
+      t: gameTime, speed: Math.hypot(bot.vel.x, bot.vel.z), sprint: false,
+      onGround: bot.onGround, velY: bot.vel.y, sneak: false,
+      swingP: bot.swingTimer > 0 ? 1 - bot.swingTimer / 0.28 : -1,
+      combo: bot.__swingCombo || 0, blocking: false,
+      action: bot.state === 'BRIDGE' ? 'place' : null,
+      actionP: (gameTime * 2.2) % 1,
+      hurt: Math.min(1, (bot.hitFlash || 0) / 0.2),
+      deadP: -1, riseP: bot.__riseT != null && bot.__riseT < 1 ? (bot.__riseT += dt * 1.8) : -1
+    }, dt);
   }
-  if (bot.swingTimer > 0 && botModel.rightArm) {
-    bot.swingTimer = Math.max(0, bot.swingTimer - dt);
-    const bSwing = Math.sin((1.0 - bot.swingTimer / 0.28) * Math.PI);
-    botModel.rightArm.rotation.x = -1.6 * bSwing;
-    botModel.rightArm.rotation.z = -0.35 * bSwing;
-  } else if (botModel.rightArm) {
-    botModel.rightArm.rotation.z = 0;
-  }
-
   // Bot damage flash effect (only the procedural Steve has these mats)
   if (bot.hitFlash > 0) {
     bot.hitFlash -= dt;
@@ -5380,17 +5347,19 @@ const shopCatalog = {
   weapons: [
     { id: 'stone_sword', name: 'Stone Sword', desc: '+30 Attack Damage', cost: 10, res: 'iron', tier: 2, type: 'weapon' },
     { id: 'iron_sword', name: 'Iron Sword', desc: '+45 Attack Damage', cost: 7, res: 'gold', tier: 3, type: 'weapon' },
-    { id: 'dia_sword', name: 'Diamond Sword', desc: '+65 Attack Damage', cost: 4, res: 'emerald', tier: 4, type: 'weapon' }
+    { id: 'dia_sword', name: 'Knight Sword T3', desc: '+65 Attack Damage — Aniz original blade', cost: 4, res: 'emerald', tier: 4, type: 'weapon' }
   ],
   armor: [
     { id: 'chain_armor', name: 'Chainmail Armor', desc: '20% Damage Reduction', cost: 40, res: 'iron', tier: 1, type: 'armor' },
     { id: 'iron_armor', name: 'Iron Armor', desc: '40% Damage Reduction', cost: 12, res: 'gold', tier: 2, type: 'armor' },
-    { id: 'dia_armor', name: 'Diamond Armor', desc: '60% Damage Reduction', cost: 6, res: 'emerald', tier: 3, type: 'armor' }
+    { id: 'dia_armor', name: 'Diamond Knight Armour', desc: '60% Damage Reduction — full knight set', cost: 6, res: 'emerald', tier: 3, type: 'armor' }
   ],
   tools: [
     { id: 'shears', name: 'Shears', desc: 'Break wool instantly', cost: 20, res: 'iron', toolType: 'shears', type: 'tool' },
     { id: 'wood_pick', name: 'Wood Pickaxe', desc: 'Break stone & wood', cost: 10, res: 'iron', toolType: 'pickaxe', tier: 1, type: 'tool' },
-    { id: 'iron_pick', name: 'Iron Pickaxe', desc: 'Fast mining speed', cost: 20, res: 'iron', toolType: 'pickaxe', tier: 2, type: 'tool' }
+    { id: 'iron_pick', name: 'Iron Pickaxe', desc: 'Fast mining speed', cost: 20, res: 'iron', toolType: 'pickaxe', tier: 2, type: 'tool' },
+    { id: 'wood_axe', name: 'Wood Axe', desc: 'Chop wood blocks fast', cost: 10, res: 'iron', toolType: 'axe', tier: 1, type: 'tool' },
+    { id: 'iron_axe', name: 'Iron Axe', desc: 'Very fast wood chopping', cost: 20, res: 'iron', toolType: 'axe', tier: 2, type: 'tool' }
   ],
   utility: [
     { id: 'gapple', name: 'Golden Apple', desc: '+45 HP & Absorption', cost: 3, res: 'gold', type: 'consume', nameInInv: 'G-Apple', count: 1 }
@@ -5421,6 +5390,8 @@ function renderShop() {
     if (it.type === 'upgrade') owned = player[it.prop] > 0;
     else if (it.type === 'armor') owned = it.tier <= player.armorTier;
     else if (it.type === 'weapon') owned = it.tier <= player.swordTier;
+    else if (it.type === 'tool') owned = player.inventory.some(sl => sl && sl.type === 'tool' &&
+      sl.toolType === it.toolType && (sl.tier || 1) >= (it.tier || 1));
 
     if (owned) card.classList.add('owned');
 
@@ -5511,7 +5482,15 @@ function buyShopItem(it) {
     }
     showToast(`Purchased ${it.name}!`);
   } else if (it.type === 'tool') {
+    let placed = false;
     for (let i = 0; i < player.inventory.length; i++) {
+      const sl = player.inventory[i];
+      if (sl && sl.type === 'tool' && sl.toolType === it.toolType) {
+        player.inventory[i] = { name: it.name, type: 'tool', toolType: it.toolType, tier: it.tier || 1, count: 1 };
+        placed = true; break;
+      }
+    }
+    if (!placed) for (let i = 0; i < player.inventory.length; i++) {
       if (!player.inventory[i]) {
         player.inventory[i] = { name: it.name, type: 'tool', toolType: it.toolType, tier: it.tier || 1, count: 1 };
         break;
@@ -5615,7 +5594,7 @@ function updateShopPreview() {
   } else if (currentTab === 'weapons') {
     if (window.__swords && window.__swords[3]) {
       setShopPreviewModel(window.__swords[3].clone(true), false);
-      show = true; title = 'Sword Tiers'; desc = 'Wood → Sabre → Knight. Higher tier = more damage. Shown: top-tier blade.';
+      show = true; title = 'Sword Tiers'; desc = 'Wood → Sabre → Knight → Knight T3. Higher tier = more damage. Shown: top-tier blade.';
     }
   }
 
@@ -5738,7 +5717,7 @@ function endGame(isVictory) {
 
   overlay.style.display = 'flex';
   if (isVictory) {
-    sfx.playVictory();
+    sfx.playVictory(); if (window.__anim) window.__anim.startEmote('victory');
     title.innerText = 'VICTORY!';
     title.style.color = '#4ade80';
     sub.innerText = `You broke Red Bed and eliminated the enemy in ${Math.round(gameTime)}s!`;
@@ -6631,5 +6610,10 @@ _isGeneratingMap = false; // Enable block cap after initial generation
 updateHUD();
 requestAnimationFrame(animate);
 </script>
+<script src="enhance.js"></script>
+<script src="overhaul.js"></script>
+<script src="lobby.js"></script>
+<script src="graphics.js"></script>
+<script src="animations.js"></script>
 </body>
 </html>
