@@ -547,6 +547,16 @@ function handleGameAction(ws, data) {
     // The client owns its drop meshes, so the amount cannot be verified — it is
     // clamped to one unit and rate limited, otherwise a single forged message
     // could mint thousands of emeralds (or 1e9 iron) for free.
+    if (data.actionType === 'UTILITY_USE') {
+        const allowed = ['tnt','fireball','pearl','jump_potion','speed_potion','bridge_egg','water_bucket','sponge','popup_tower','bow','crossbow','explode'];
+        const util = data.data && data.data.util;
+        if (!allowed.includes(util)) return;
+        const nowU = Date.now();
+        if (player.lastUtil && nowU - player.lastUtil < 350) return;
+        player.lastUtil = nowU;
+        broadcastToRoom(roomCode, { type: 'UTILITY_USE', playerId, util }, playerId);
+        return;
+    }
     if (data.actionType === 'RESOURCE_PICKUP') {
         const resourceType = data.data && data.data.resourceType;
         if (!['iron', 'gold', 'diamond', 'emerald'].includes(resourceType)) return;
@@ -627,7 +637,9 @@ function handleStartGame(ws, data) {
 
     broadcastToRoom(roomCode, {
         type: 'GAME_STARTING',
+        roomCode,
         mapTheme: room.mapTheme,
+        players: Array.from(room.players.values()).map(p => ({ playerId: p.id, playerName: p.name, team: p.team })),
         timeRemaining: 5
     });
 
@@ -641,7 +653,9 @@ function handleStartGame(ws, data) {
 
             broadcastToRoom(roomCode, {
                 type: 'GAME_STARTED',
-                mapTheme: room.mapTheme
+                roomCode,
+                mapTheme: room.mapTheme,
+                players: Array.from(room.players.values()).map(p => ({ playerId: p.id, playerName: p.name, team: p.team }))
             });
         } else {
             broadcastToRoom(roomCode, {
@@ -788,7 +802,25 @@ function handleShopPurchase(ws, data) {
         'iron_pick': { cost: 20, resource: 'iron', type: 'tool', toolType: 'pickaxe', tier: 2, name: 'Iron Pickaxe' },
         'wood_axe': { cost: 10, resource: 'iron', type: 'tool', toolType: 'axe', tier: 1, name: 'Wood Axe' },
         'iron_axe': { cost: 20, resource: 'iron', type: 'tool', toolType: 'axe', tier: 2, name: 'Iron Axe' },
-        'gapple': { cost: 3, resource: 'gold', type: 'consume', count: 1 }
+        'gapple': { cost: 3, resource: 'gold', type: 'consume', count: 1 },
+        'glass': { cost: 12, resource: 'iron', type: 'block', blockType: 13, count: 8 },
+        'ladder': { cost: 8, resource: 'iron', type: 'block', blockType: 14, count: 8 },
+        'dia_pick': { cost: 3, resource: 'gold', type: 'tool', toolType: 'pickaxe', tier: 3, name: 'Diamond Pickaxe' },
+        'dia_axe': { cost: 3, resource: 'gold', type: 'tool', toolType: 'axe', tier: 3, name: 'Diamond Axe' },
+        'bow': { cost: 12, resource: 'gold', type: 'utility', util: 'bow', name: 'Bow' },
+        'arrows': { cost: 2, resource: 'gold', type: 'utility', util: 'arrows', name: 'Arrows', count: 8 },
+        'crossbow': { cost: 6, resource: 'emerald', type: 'utility', util: 'crossbow', name: 'Crossbow' },
+        'spear': { cost: 6, resource: 'gold', type: 'utility', util: 'spear', name: 'Spear' },
+        'kb_stick': { cost: 5, resource: 'gold', type: 'utility', util: 'kb_stick', name: 'KB Stick' },
+        'tnt': { cost: 4, resource: 'gold', type: 'utility', util: 'tnt', name: 'TNT' },
+        'fireball': { cost: 40, resource: 'iron', type: 'utility', util: 'fireball', name: 'Fireball' },
+        'pearl': { cost: 4, resource: 'emerald', type: 'utility', util: 'pearl', name: 'Pearl' },
+        'jump_potion': { cost: 1, resource: 'emerald', type: 'utility', util: 'jump_potion', name: 'Jump Pot' },
+        'speed_potion': { cost: 1, resource: 'emerald', type: 'utility', util: 'speed_potion', name: 'Speed Pot' },
+        'bridge_egg': { cost: 2, resource: 'emerald', type: 'utility', util: 'bridge_egg', name: 'Bridge Egg' },
+        'water_bucket': { cost: 6, resource: 'gold', type: 'utility', util: 'water_bucket', name: 'Water' },
+        'sponge': { cost: 6, resource: 'gold', type: 'utility', util: 'sponge', name: 'Sponge' },
+        'popup_tower': { cost: 24, resource: 'iron', type: 'utility', util: 'popup_tower', name: 'Tower' }
     };
 
     const item = shopPrices[itemId];

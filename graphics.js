@@ -2,7 +2,7 @@
    Low:      ACES tonemap + sRGB, procedural noise normal/roughness (cheap),
              caustics water shader (no reflection RT), no shadows/bloom/fog layers.
    Balanced: + soft shadows 1024, fake-SSS crystals, 3 volumetric fog layers,
-             light bloom (half-res), water fresnel+caustics.  [default]
+             light bloom (half-res), water fresnel+caustics.  [Low is default v1.4]
    High:     + shadows 2048, planar-reflection render target on void-sea,
              6 fog layers + light shafts, stronger bloom.
    Honest labels: SSS and volumetrics are approximations (wrap-lighting rim
@@ -14,8 +14,8 @@
   if (typeof THREE === 'undefined' || typeof scene === 'undefined' || typeof renderer === 'undefined') return;
 
   function quality() {
-    try { return Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '1', 10) || 0)); }
-    catch (e) { return 1; }
+    try { return Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0)); }
+    catch (e) { return 0; }
   }
   var Q = quality();
 
@@ -390,6 +390,8 @@
   var dressTimer = 0;
   function tick(now) {
     requestAnimationFrame(tick);
+    if (document.hidden) return;
+    if (typeof gameRunning !== 'undefined' && !gameRunning && !(window.__bwLobby && window.__bwLobby.active) && (now % 200) > 20) return; // menu throttle
     var t = now / 1000;
     waterUniforms.uTime.value = t;
     sssMats.forEach(function (m) { m.uniforms.uTime.value = t; });
@@ -399,11 +401,11 @@
     followShadow();
     frame++;
     if (frame % 2 === 0) { try { renderReflection(); } catch (e) { waterUniforms.uReflAmt.value = 0; } }
-    if (now - dressTimer > 2500) {           // new meshes (map regen, skins)
+    if (now - dressTimer > 10000) {           // new meshes (map regen, skins)
       dressTimer = now;
       var nq = quality();
       if (nq !== Q) { Q = nq; applyAll(); }
-      else { dressMaterials(); dressCrystals(); applyShadows(); }
+      else if (Q >= 1) { dressMaterials(); dressCrystals(); } // Low: no periodic scene traverses
     }
   }
   requestAnimationFrame(tick);

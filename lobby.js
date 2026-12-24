@@ -83,10 +83,11 @@
     if (skin.acc) {
       var acc = accessoryMesh(skin.acc);
       acc.name = 'bwAccessory';
-      acc.position.y = model.group.userData.headY + 0.24;
+      acc.position.y = model.group.userData.headY; acc.scale.setScalar(0.85); // v1.4 head
       model.group.add(acc);
     }
   }
+  window.__bwSkins = { SKINS: SKINS, applySkin: applySkin };
   function applyEquippedSkin() {
     if (typeof playerModel !== 'undefined') applySkin(playerModel, skinById(equipped));
   }
@@ -366,7 +367,9 @@
     '#bwCountdown{position:fixed;inset:0;z-index:99997;display:none;align-items:center;justify-content:center;pointer-events:none;' +
     'font-family:system-ui,sans-serif;text-align:center}' +
     '#bwCountdown .num{font-size:min(34vw,220px);font-weight:900;color:#fff;text-shadow:0 0 44px #2563eb,0 8px 0 #1e3a8a;line-height:1}' +
-    '#bwCountdown .lbl{font-size:24px;font-weight:800;color:#bfdbfe;letter-spacing:3px}';
+    '#bwCountdown .lbl{font-size:24px;font-weight:800;color:#bfdbfe;letter-spacing:3px}' +
+    '@keyframes bwCdPulse{0%{transform:scale(1.65);opacity:.2}35%{transform:scale(1);opacity:1}80%{transform:scale(.94)}100%{transform:scale(.9);opacity:.85}}' +
+    '#bwCountdown .num.pulse{animation:bwCdPulse .92s cubic-bezier(.2,1.4,.4,1) both}';
   document.head.appendChild(css);
 
   var coinsEl = document.createElement('div'); coinsEl.id = 'bwCoins'; document.body.appendChild(coinsEl);
@@ -455,6 +458,7 @@
     }
   }
 
+  function pulseNum(el){ el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
   // 5s frozen countdown after any match start (practice + multiplayer + legacy)
   function withCountdown(orig) {
     return function () {
@@ -466,16 +470,16 @@
       countdownActive = true;
       cdEl.style.display = 'flex';
       var n = 5, numEl = cdEl.querySelector('.num'), lblEl = cdEl.querySelector('.lbl');
-      lblEl.textContent = 'MATCH STARTS IN'; numEl.textContent = n;
+      lblEl.textContent = 'MATCH STARTS IN'; numEl.textContent = n; pulseNum(numEl);
       if (typeof sfx !== 'undefined' && sfx.playTone) sfx.playTone(660, 'sine', 0.15, 0.2);
       var iv = setInterval(function () {
         n--;
         if (n > 0) {
-          numEl.textContent = n;
+          numEl.textContent = n; pulseNum(numEl);
           if (typeof sfx !== 'undefined' && sfx.playTone) sfx.playTone(660, 'sine', 0.15, 0.2);
         } else {
           clearInterval(iv);
-          lblEl.textContent = ''; numEl.textContent = 'GO!';
+          lblEl.textContent = ''; numEl.textContent = 'GO!'; pulseNum(numEl);
           numEl.style.color = '#4ade80';
           if (typeof sfx !== 'undefined' && sfx.playTone) sfx.playTone(1180, 'sine', 0.3, 0.25);
           if (typeof gameRunning !== 'undefined') gameRunning = true;
@@ -540,15 +544,15 @@
     var t = now / 1000;
     animated.forEach(function (a) {
       if (a.kind === 'bobSpin') { a.obj.rotation.y += a.speed || 0.012; a.obj.position.y = a.baseY + Math.sin(t * 1.7 + a.phase) * 0.14; }
-      else if (a.kind === 'veil') { a.obj.material.opacity = 0.26 + 0.13 * (0.5 + 0.5 * Math.sin(t * 2.6 + a.phase)); }
+      else if (a.kind === 'veil') { a.obj.material.opacity = 0.24 + 0.16 * (0.5 + 0.5 * Math.sin(t * 2.6 + a.phase)); var vs = 1 + Math.sin(t * 3.4 + a.phase) * 0.035; a.obj.scale.set(vs, 1 + Math.sin(t * 2.2 + a.phase) * 0.02, 1); }
       else if (a.kind === 'pulse') { var s = 1 + Math.sin(t * 2.6 + a.phase) * 0.12; a.obj.scale.set(s, s, s); }
       else if (a.kind === 'sway') { a.obj.rotation.x = Math.sin(t * 1.6 + a.phase) * 0.07; }
       else if (a.kind === 'display') {
-        a.obj.rotation.y = Math.sin(t * 0.9 + a.phase) * 0.55;
+        a.obj.rotation.y += dt * 0.85;   // turntable
         a.obj.position.y = a.baseY + Math.abs(Math.sin(t * 2.2 + a.phase)) * 0.07;
-        var sw = Math.sin(t * 2.2 + a.phase) * 0.35;
-        if (a.model.leftArm) a.model.leftArm.rotation.x = sw;
-        if (a.model.rightArm) a.model.rightArm.rotation.x = -sw;
+        if (window.__anim) window.__anim.pose(a.model,
+          { t: t + a.phase, speed: 0, onGround: true,
+            emote: 'wave', emoteP: ((t + a.phase) % 4) / 1.6 }, dt);
       }
     });
 

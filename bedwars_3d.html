@@ -243,7 +243,7 @@
 
   /* SHOP MODAL */
   #shopModal {
-    position: absolute; top: 50%; left: 50%;
+    position: absolute; top: 50%; left: 50%; background: linear-gradient(160deg,#0b1220,#111c30 60%,#1a1030); border:2px solid #3b82f6; border-radius:18px;
     transform: translate(-50%, -50%);
     width: 720px; max-width: 94vw; max-height: 88vh;
     background: var(--panel);
@@ -306,7 +306,7 @@
   .shop-item:hover { border-color: var(--accent-2); transform: translateY(-2px); box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
   .shop-item:hover::before { opacity: 1; }
   .shop-item.owned { border-color: var(--success); }
-  .shop-item.too-expensive { opacity: 0.5; }
+  .shop-item.too-expensive { opacity: 0.55; filter: grayscale(0.85); } .shop-item.too-expensive .shop-item-cost{color:#f87171}
   .shop-item.owned::after { content: '✓ OWNED'; position: absolute; top: 6px; right: 6px; font-size: 8px; color: var(--success); font-weight: 700; letter-spacing: 0.5px; }
   .shop-icon {
     width: 48px; height: 48px; margin-bottom: 6px;
@@ -921,6 +921,35 @@
     pointer-events: none; z-index: 25;
   }
 
+
+  /* v1.4 HUD layout: compact, no overlaps at laptop resolutions */
+  :root { --slot: clamp(38px, 4.6vw, 52px); }
+  #resourcesHUD { top: 52px; left: 12px; gap: 5px; font-size: 12px; }
+  .res-badge { padding: 4px 8px; gap: 5px; }
+  #genTimerHUD { top: 88px !important; left: 12px !important; }
+  #scoreboard { top: 12px; right: 12px; width: 150px; opacity:.92; padding: 8px 10px; font-size: 12px; }
+  #scoreboard h2 { font-size: 13px; margin-bottom: 3px; }
+  #bottomHUD { bottom: calc(10px + var(--hud-lift, 0px)); gap: 4px; max-width: 96vw; }
+  #hotbar { gap: 2px; padding: 2px; max-width: 96vw; }
+  .slot { width: var(--slot); height: var(--slot); flex: 0 0 var(--slot); box-sizing: border-box; overflow: hidden; }
+  .slot-name { font-size: clamp(7px, 0.75vw, 9px); overflow: hidden; }
+  #healthBarBg { width: min(200px, 38vw); }
+  #bwChip{left:54px !important;bottom:16px !important} #cameraModeHUD { position: absolute; left: 12px; bottom: calc(12px + var(--hud-lift, 0px)); width:34px; height:34px; display:flex; align-items:center; justify-content:center; font-size:17px; border-radius:10px;
+    font-size: 11px; font-weight: 800; color: rgba(255,255,255,.85);
+    background: rgba(8,14,26,.72); border: 1px solid rgba(96,165,250,.35);
+    padding: 4px 9px; border-radius: 999px; z-index: 26; pointer-events: none; }
+  #controlsHint { max-width: 94vw; white-space: normal; text-align: center; line-height: 1.35; }
+  #btnFullscreen { right: 12px; bottom: calc(10px + var(--hud-lift, 0px)); padding: 7px 10px; }
+  #lockMouseBtn { left: 12px; bottom: calc(82px + var(--hud-lift, 0px)); padding: 7px 10px; }
+  @media (max-width: 1400px) {
+    #scoreboard { width: 158px; font-size: 11px; }
+    #controlsHint { display: none; }
+  }
+  @media (max-width: 1100px), (max-height: 700px) {
+    #scoreboard { transform: scale(.88); transform-origin: top right; }
+    #resourcesHUD { font-size: 11px; }
+    .res-badge { padding: 3px 6px; }
+  }
   /* MOBILE TOUCH CONTROLS */
   #touchControls { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
   #touchControls .tbtn, #touchControls #joystick, #touchControls #lookPad { pointer-events: auto; }
@@ -1007,13 +1036,21 @@
   html.is-mobile #overlayTitle { font-size: 30px; letter-spacing: 1px; }
   html.is-mobile #overlaySub { font-size: 12px; }
   html.is-mobile #connectionStatus { font-size: 10px; padding: 3px 8px; top: 10px; right: 8px; }
+/* hubRevamp14: landing screen */
+#overlayTitle{white-space:nowrap;font-size:clamp(40px,7.5vw,80px);letter-spacing:.04em;background:linear-gradient(180deg,#fff,#93c5fd 55%,#2563eb);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 24px rgba(37,99,235,.55));margin:0}
+#overlaySub{font-size:clamp(14px,2.2vw,19px);color:#cbd5e1;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#versionBadge{display:inline-block;margin-top:10px;padding:5px 14px;border-radius:999px;background:rgba(220,38,38,.16);border:1px solid rgba(248,113,113,.5);color:#fca5a5;font-weight:800;font-size:12px;letter-spacing:.08em}
+.home-card{background:linear-gradient(160deg,rgba(13,20,38,.92),rgba(10,14,28,.88));border:1px solid rgba(96,165,250,.28);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.45);backdrop-filter:blur(8px)}
+.btn-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);box-shadow:0 10px 26px rgba(37,99,235,.45)}
+.btn-secondary{background:linear-gradient(135deg,#dc2626,#991b1b);box-shadow:0 10px 26px rgba(220,38,38,.4)}
+.section-title{letter-spacing:.22em;color:#7dd3fc}
 </style>
 </head>
 <body>
 
 <canvas id="gameCanvas"></canvas>
 <!-- LIVE DIAGNOSTIC BANNER -->
-<div id="gpuDiagnostic" style="position:fixed;top:0;left:0;right:0;background:rgba(0,0,0,0.9);color:#4ade80;font-family:monospace;font-size:11px;padding:4px 10px;z-index:99999;display:flex;gap:15px;align-items:center;pointer-events:none;border-bottom:1px solid #333;"></div>
+<div id="gpuDiagnostic" style="display:none;position:fixed;top:0;left:0;right:0;background:rgba(0,0,0,0.9);color:#4ade80;font-family:monospace;font-size:11px;padding:4px 10px;z-index:99999;gap:15px;align-items:center;pointer-events:none;border-bottom:1px solid #333;"></div>
 <!-- GPU CRASH OVERLAY - hidden by default -->
 <div id="gpuOverlay" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(5,8,16,0.97);z-index:99999;align-items:center;justify-content:center;cursor:pointer;" onclick="location.reload()">
   <div style="text-align:center;padding:30px;background:rgba(0,0,0,0.6);border-radius:12px;border:2px solid #ef4444;">
@@ -1030,10 +1067,10 @@
 
 <!-- RESOURCES HUD -->
 <div id="resourcesHUD">
-  <div class="res-badge res-iron"><span class="res-icon"></span> Iron: <span id="ironVal">0</span></div>
-  <div class="res-badge res-gold"><span class="res-icon"></span> Gold: <span id="goldVal">0</span></div>
-  <div class="res-badge res-diamond"><span class="res-icon"></span> Diamond: <span id="diaVal">0</span></div>
-  <div class="res-badge res-emerald"><span class="res-icon"></span> Emerald: <span id="emeVal">0</span></div>
+  <div class="res-badge res-iron" title="Iron"><span class="res-icon">⬜</span><span id="ironVal">0</span></div>
+  <div class="res-badge res-gold" title="Gold"><span class="res-icon">🟨</span><span id="goldVal">0</span></div>
+  <div class="res-badge res-diamond" title="Diamond"><span class="res-icon">💎</span><span id="diaVal">0</span></div>
+  <div class="res-badge res-emerald" title="Emerald"><span class="res-icon">🟢</span><span id="emeVal">0</span></div>
 </div>
 <!-- GENERATOR COUNTDOWN -->
 <div id="genTimerHUD" style="position:absolute;top:48px;left:16px;display:flex;gap:6px;z-index:30;font-size:10px;font-weight:700;"></div>
@@ -1061,10 +1098,10 @@
 <button id="btnFullscreen" title="Fullscreen" aria-label="Fullscreen">⛶<span class="fs-label"> FULLSCREEN</span></button>
 
 <!-- CAMERA MODE INDICATOR -->
-<div id="cameraModeHUD" style="position:absolute;top:50%;left:16px;transform:translateY(-50%);font-size:12px;font-weight:bold;color:rgba(255,255,255,0.7);background:rgba(0,0,0,0.5);padding:4px 10px;border-radius:6px;z-index:25;pointer-events:none;">📷 1st Person | 🌫️ Med</div>
+<div id="cameraModeHUD" title="Camera — press V">📷</div>
 
 <!-- CONTROLS HINT -->
-<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [SCROLL / 1-5] Hotbar • [R] Spin • [Q] Empty Hand • [V] Camera • [E/B] Shop • [Z/X/C/G] Emotes</div>
+<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [SCROLL / 1-5] Hotbar • [R] Spin • [Q] Empty Hand • [V] Camera • [E] Shopkeeper • [Z/X/C/G] Emotes</div>
 
 <!-- BOTTOM HUD -->
 <div id="bottomHUD">
@@ -1116,7 +1153,7 @@
     <button class="shop-tab" data-tab="armor">Armor</button>
     <button class="shop-tab" data-tab="tools">Tools</button>
     <button class="shop-tab" data-tab="utility">Utility</button>
-    <button class="shop-tab" data-tab="upgrades">Upgrades (Diamonds)</button>
+    <button class="shop-tab" data-tab="upgrades" style="border-color:#38bdf8;color:#7dd3fc">💎 Team Upgrades</button>
   </div>
   <!-- Live 3D reference preview (armor / weapons) -->
   <div id="shopPreview">
@@ -1142,8 +1179,8 @@
     <div id="hubView" class="hub-view active">
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
-        <div id="overlaySub">Minecraft Physics • Bridging • Voxel Combat</div>
-        <div id="versionBadge">v2.0 Multiplayer</div>
+        <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
+        <div id="versionBadge">v1.4.0 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1211,7 +1248,7 @@
 
       <!-- Controls hint at bottom of hub -->
       <div id="hubControlsHint" style="position: static; transform: none; margin-top: 20px; background: rgba(5,8,16,0.6); border: 1px solid rgba(71,85,105,0.3);">
-        [WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [E/B] Shop • [V/F5] Camera • [1-9] Hotbar
+        [WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [E] Shopkeeper • [V] Camera • [1-9] Hotbar
       </div>
     </div>
 
@@ -1590,7 +1627,7 @@ function handleCoreWebSocketMessage(data) {
       break;
 
     case 'GAME_STARTED':
-      startMultiplayerGame(data.mapTheme);
+      if (!data.roomCode || !myRoomCode || data.roomCode === myRoomCode) startMultiplayerGame(data.mapTheme);
       break;
 
     case 'CHAT_MESSAGE':
@@ -1717,7 +1754,7 @@ function handleRemotePlayerUpdate(data) {
     const markerGeo = new THREE.SphereGeometry(0.18, 8, 8);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
     const marker = new THREE.Mesh(markerGeo, markerMat);
-    marker.position.set(0, 2.5, 0);
+    marker.position.set(0, 2.12, 0);
     mesh.group.add(marker);
 
     remotePlayer = {
@@ -1796,6 +1833,7 @@ function handleRemoteGameAction(data) {
         player.hp -= data.data.damage || 10;
         player.hitRecoil = 0.12;
         sfx.playHurt();
+        if (window.__qol && remotePlayer.mesh) window.__qol.hurtFrom(remotePlayer.mesh.position);
         updateHUD();
         showToast(`You were hit! -${data.data.damage || 10} HP`);
       }
@@ -2162,6 +2200,7 @@ class SoundEngine {
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
   }
   playTone(freq, type, duration, gainVal = 0.2, destFreq = null) {
+    gainVal *= (window.__qol ? window.__qol.settings.volume : 1);
     if (!this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
@@ -2180,7 +2219,7 @@ class SoundEngine {
   playStep() {
     this.playTone(80 + Math.random() * 40, 'triangle', 0.04, 0.08);
   }
-  playSwing() { this.playTone(350, 'sine', 0.1, 0.12, 110); }
+  playSwing() { const p = 0.92 + Math.random() * 0.18; this.playTone(350 * p, 'sine', 0.1, 0.12, 110 * p); }
   playHit() {
     this.playTone(220, 'square', 0.12, 0.2, 80);
     this.playTone(550, 'sawtooth', 0.08, 0.15, 160);
@@ -2359,7 +2398,9 @@ const BlockType = {
   OBSIDIAN: 9,
   SANDSTONE: 10,
   DIAMOND_BLOCK: 11,
-  EMERALD_BLOCK: 12
+  EMERALD_BLOCK: 12,
+  GLASS: 13,
+  LADDER: 14
 };
 
 const blockBoxGeo = new THREE.BoxGeometry(1.0, 1.0, 1.0);
@@ -2573,7 +2614,7 @@ if (isMobile) {
   renderDistIndex = 0; // Low fog density = farther clear, but we lower pixel ratio to compensate
   document.documentElement.classList.add('is-mobile');
 } else {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1)); // v1.4 low-spec default; quality/adaptive raises/lowers
 }
 renderer.shadowMap.enabled = false; // DISABLED shadows - causes lag
 
@@ -2838,6 +2879,12 @@ function moveEntityMinecraft(entity, desiredDx, desiredDy, desiredDz, isSneak) {
   // 2. Resolve X axis
   entity.pos.x += desiredDx;
   let boxX = getAABB(entity.pos, isSneak);
+  if (checkAABBCollision(boxX) && entity.onGround && desiredDx !== 0) {
+    // Step assist: walk up 1-block ledges without jumping
+    entity.pos.y += 1.02;
+    if (checkAABBCollision(getAABB(entity.pos, isSneak))) entity.pos.y -= 1.02;
+    else boxX = getAABB(entity.pos, isSneak);
+  }
   if (checkAABBCollision(boxX)) {
     if (desiredDx > 0) {
       entity.pos.x = Math.floor(boxX.maxX) - hw - 0.0001;
@@ -2850,6 +2897,11 @@ function moveEntityMinecraft(entity, desiredDx, desiredDy, desiredDz, isSneak) {
   // 3. Resolve Z axis
   entity.pos.z += desiredDz;
   let boxZ = getAABB(entity.pos, isSneak);
+  if (checkAABBCollision(boxZ) && entity.onGround && desiredDz !== 0) {
+    entity.pos.y += 1.02;
+    if (checkAABBCollision(getAABB(entity.pos, isSneak))) entity.pos.y -= 1.02;
+    else boxZ = getAABB(entity.pos, isSneak);
+  }
   if (checkAABBCollision(boxZ)) {
     if (desiredDz > 0) {
       entity.pos.z = Math.floor(boxZ.maxZ) - hw - 0.0001;
@@ -3012,76 +3064,104 @@ if (typeof THREE !== 'undefined' && THREE.GLTFLoader) {
 }
 
 function buildSteveMesh(shirtColor, headbandColor = null) {
+  /* v1.4 mature proportions: ~1.86 tall, head is 1/4 of height (was ~1/3),
+     broad shoulders, tapered long coat, sharp face. Fits knight armour
+     overlay (~1.9) and sword models; no kid-toy roundness. Front = -Z. */
   const group = new THREE.Group();
-  const skinMat = phongMat(0xd99a5b, 12);
-  const shirtMat = phongMat(shirtColor, 16);
-  const pantsMat = phongMat(0x27355e, 14);
-  const shoeMat = phongMat(0xf1f3f5, 22);
-  const hairMat = phongMat(0x3a2412, 18);
-  const accentMat = phongMat(0xffffff, 20);
+  const skinMat = phongMat(0xc98a58, 10);
+  const shirtMat = phongMat(shirtColor, 14);
+  const darkMat = phongMat(0x161c28, 18);           // coat lining / gloves / boots
+  const pantsMat = phongMat(0x232c42, 12);
+  const shoeMat = phongMat(0x1a1f2a, 26);
+  const hairMat = phongMat(0x1d130c, 20);
+  const accentMat = phongMat(0xe8edf4, 24);
 
-  // Head: rounded, hair cap + fringe, simple readable face (front = -Z)
-  const head = sm(rboxGeo(0.52, 0.54, 0.5, 0.13), skinMat, 0, 1.47, 0, group);
-  const hairCap = sm(new THREE.SphereGeometry(0.31, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 1.56, 0.01, group);
-  hairCap.scale.set(0.92, 0.78, 0.9);
-  sm(rboxGeo(0.54, 0.16, 0.1, 0.05), hairMat, 0, 1.68, -0.22, group);            // fringe
-  sm(rboxGeo(0.54, 0.34, 0.09, 0.04), hairMat, 0, 1.52, 0.24, group);            // back hair
-  const whiteMat = phongMat(0xffffff, 30), pupilMat = phongMat(0x141824, 40);
-  [-0.11, 0.11].forEach(x => {
-    const eye = sm(new THREE.SphereGeometry(0.055, 12, 10), whiteMat, x, 1.5, -0.245, group);
-    eye.scale.set(1, 1.25, 0.45);
-    const pupil = sm(new THREE.SphereGeometry(0.03, 10, 8), pupilMat, x, 1.5, -0.272, group);
-    pupil.scale.set(1, 1.3, 0.5);
-    const brow = sm(rboxGeo(0.11, 0.028, 0.03, 0.012), hairMat, x, 1.6, -0.255, group);
-    brow.rotation.z = x < 0 ? -0.12 : 0.12;
-  });
-  sm(new THREE.SphereGeometry(0.038, 10, 8), phongMat(0xc07f45, 12), 0, 1.42, -0.265, group); // nose
-  const mouth = sm(new THREE.TorusGeometry(0.07, 0.016, 8, 16, Math.PI), phongMat(0x8a4b2a, 14), 0, 1.36, -0.255, group);
-  mouth.rotation.z = Math.PI;                                                    // smile arc
-  [-0.17, 0.17].forEach(x => {                                                   // cheeks
-    const c = sm(new THREE.SphereGeometry(0.045, 10, 8), phongMat(0xe8907a, 8), x, 1.4, -0.235, group);
-    c.scale.set(1.2, 0.8, 0.4);
-  });
-  if (headbandColor) {
-    const band = sm(new THREE.TorusGeometry(0.29, 0.055, 10, 24), phongMat(headbandColor, 18), 0, 1.63, 0, group);
-    band.rotation.x = Math.PI / 2 - 0.18; band.scale.set(1, 1, 1.15);
-    sm(rboxGeo(0.09, 0.3, 0.04, 0.02), phongMat(headbandColor, 18), 0.24, 1.42, 0.2, group).rotation.z = 0.25; // tail
-  }
-
-  // Torso: rounded jacket with collar, zip stripe, belt
-  const torso = sm(rboxGeo(0.54, 0.72, 0.3, 0.1), shirtMat, 0, 0.86, 0, group);
-  sm(rboxGeo(0.56, 0.13, 0.32, 0.05), accentMat, 0, 1.18, 0, group);             // collar band
-  sm(rboxGeo(0.09, 0.6, 0.04, 0.02), accentMat, 0, 0.86, -0.155, group);         // zip
-  sm(rboxGeo(0.56, 0.12, 0.32, 0.05), phongMat(0x1c2230, 24), 0, 0.54, 0, group); // belt
-  sm(rboxGeo(0.16, 0.1, 0.04, 0.02), phongMat(0xf5c542, 70), 0, 0.54, -0.17, group); // buckle
-
-  // Arms: shoulder-pivot groups so swing/attack rotate naturally
-  function makeArm(side) {
-    const arm = new THREE.Group(); arm.position.set(0.36 * side, 1.14, 0); group.add(arm);
-    sm(new THREE.SphereGeometry(0.15, 14, 12), shirtMat, 0, -0.02, 0, arm);      // shoulder ball
-    sm(new THREE.CylinderGeometry(0.105, 0.095, 0.42, 12), shirtMat, 0, -0.28, 0, arm); // sleeve
-    sm(new THREE.CylinderGeometry(0.1, 0.1, 0.09, 12), accentMat, 0, -0.47, 0, arm);    // cuff
-    const hand = sm(new THREE.SphereGeometry(0.115, 14, 12), skinMat, 0, -0.6, 0, arm);
-    hand.scale.set(0.92, 1.08, 0.98);
-    return arm;
-  }
-  const leftArm = makeArm(-1), rightArm = makeArm(1);
-
-  // Legs: hip-pivot groups, rounded trousers + chunky sneakers
+  /* ---- legs: hip pivot y .90, thigh+shin+boot ---- */
   function makeLeg(side) {
-    const leg = new THREE.Group(); leg.position.set(0.14 * side, 0.52, 0); group.add(leg);
-    sm(new THREE.CylinderGeometry(0.125, 0.11, 0.44, 12), pantsMat, 0, -0.2, 0, leg);
-    sm(rboxGeo(0.24, 0.15, 0.36, 0.06), shoeMat, 0, -0.45, -0.05, leg);          // sneaker
-    sm(rboxGeo(0.25, 0.06, 0.38, 0.03), shirtMat, 0, -0.5, -0.05, leg);          // sole stripe
+    const leg = new THREE.Group(); leg.position.set(0.15 * side, 0.90, 0); group.add(leg);
+    sm(new THREE.CylinderGeometry(0.115, 0.095, 0.46, 12), pantsMat, 0, -0.23, 0, leg);   // thigh
+    sm(new THREE.CylinderGeometry(0.09, 0.078, 0.34, 12), pantsMat, 0, -0.60, 0, leg);    // shin
+    sm(new THREE.CylinderGeometry(0.098, 0.105, 0.16, 12), darkMat, 0, -0.74, 0, leg);    // boot shaft
+    sm(rboxGeo(0.19, 0.11, 0.34, 0.04), shoeMat, 0, -0.845, -0.055, leg);                 // boot
+    sm(rboxGeo(0.2, 0.045, 0.36, 0.02), accentMat, 0, -0.885, -0.055, leg);               // sole stripe
+    sm(rboxGeo(0.13, 0.16, 0.05, 0.02), darkMat, 0, -0.46, -0.105, leg);                  // knee pad
     return leg;
   }
   const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
 
-  // Armour tiers 1-2: smooth procedural sets (tier 3 = knight glb overlay)
-  const armorMats = {
-    1: phongMat(0x9aa5b1, 42),                                        // chain: bright rings grey
-    2: phongMat(0xd7dee8, 85)                                         // iron: polished steel
-  };
+  /* ---- torso: broad chest tapering to waist, long coat ---- */
+  const torso = new THREE.Group(); torso.position.set(0, 0.90, 0); group.add(torso);
+  sm(rboxGeo(0.62, 0.52, 0.34, 0.09), shirtMat, 0, 0.30, 0, torso);                      // chest
+  sm(rboxGeo(0.5, 0.22, 0.29, 0.07), shirtMat, 0, 0.02, 0, torso);                       // waist
+  sm(rboxGeo(0.66, 0.16, 0.38, 0.06), darkMat, 0, 0.52, 0, torso);                       // shoulder yoke
+  [-1, 1].forEach(side => {                                                                // coat tails
+    const tail = sm(rboxGeo(0.27, 0.52, 0.06, 0.03), shirtMat, 0.16 * side, -0.18, 0.17, torso);
+    tail.rotation.x = 0.10; tail.rotation.z = -0.05 * side;
+    const lapel = sm(rboxGeo(0.13, 0.34, 0.05, 0.02), darkMat, 0.13 * side, 0.38, -0.175, torso);
+    lapel.rotation.z = 0.28 * side;                                                        // sharp lapels
+    sm(rboxGeo(0.16, 0.13, 0.06, 0.02), darkMat, 0.2 * side, 0.08, -0.16, torso);         // pockets
+  });
+  sm(rboxGeo(0.34, 0.4, 0.04, 0.02), darkMat, 0, 0.3, -0.175, torso);                     // inner shirt V
+  sm(rboxGeo(0.07, 0.46, 0.035, 0.015), accentMat, 0, 0.28, -0.195, torso);               // zip
+  const collar = sm(new THREE.CylinderGeometry(0.21, 0.26, 0.17, 14, 1, true), darkMat, 0, 0.62, 0.01, torso);
+  collar.material = darkMat;                                                               // high collar
+  sm(rboxGeo(0.54, 0.11, 0.33, 0.04), darkMat, 0, -0.08, 0, torso);                       // belt
+  sm(rboxGeo(0.15, 0.09, 0.04, 0.02), phongMat(0xf5c542, 70), 0, -0.08, -0.175, torso);   // buckle
+  [-0.24, 0.24].forEach(x => sm(rboxGeo(0.13, 0.16, 0.09, 0.03), darkMat, x, -0.12, -0.14, torso)); // pouches
+  const crest = sm(new THREE.OctahedronGeometry(0.07), accentMat, 0, 0.44, -0.2, torso);  // chest emblem
+  crest.scale.set(0.8, 1.35, 0.45);
+
+  /* ---- arms: shoulder pivot, sleeve + forearm + glove ---- */
+  function makeArm(side) {
+    const arm = new THREE.Group(); arm.position.set(0.40 * side, 1.40, 0); group.add(arm);
+    const pad = sm(new THREE.SphereGeometry(0.16, 14, 10), shirtMat, 0.02 * side, 0.01, 0, arm);
+    pad.scale.set(1.05, 0.85, 1.05);                                                       // shoulder pad
+    sm(new THREE.CylinderGeometry(0.105, 0.088, 0.36, 12), shirtMat, 0.015 * side, -0.20, 0, arm); // upper arm
+    sm(new THREE.CylinderGeometry(0.082, 0.072, 0.3, 12), skinMat, 0.015 * side, -0.50, 0, arm);   // forearm
+    sm(new THREE.CylinderGeometry(0.09, 0.095, 0.1, 12), darkMat, 0.015 * side, -0.62, 0, arm);   // glove cuff
+    const hand = sm(rboxGeo(0.15, 0.19, 0.16, 0.05), darkMat, 0.015 * side, -0.74, -0.01, arm);   // glove
+    hand.rotation.x = -0.15;
+    return arm;
+  }
+  const leftArm = makeArm(-1), rightArm = makeArm(1);
+
+  /* ---- head: smaller, defined jaw, sharp brows, swept hair ---- */
+  const head = new THREE.Group(); head.position.set(0, 1.50, 0); group.add(head);
+  sm(new THREE.CylinderGeometry(0.09, 0.11, 0.14, 12), skinMat, 0, -0.03, 0, head);       // neck
+  sm(rboxGeo(0.42, 0.46, 0.42, 0.09), skinMat, 0, 0.22, 0, head);                         // skull
+  sm(rboxGeo(0.34, 0.16, 0.36, 0.06), skinMat, 0, 0.02, -0.02, head);                     // jaw
+  [-1, 1].forEach(side => sm(rboxGeo(0.05, 0.13, 0.1, 0.02), skinMat, 0.22 * side, 0.2, 0, head)); // ears
+  const hairCap = sm(new THREE.SphereGeometry(0.27, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 0.34, 0.02, head);
+  hairCap.scale.set(0.88, 0.8, 0.88);
+  sm(rboxGeo(0.44, 0.3, 0.08, 0.04), hairMat, 0, 0.3, 0.2, head);                         // back hair
+  [-0.15, -0.05, 0.06, 0.16].forEach((x, i) => {                                          // swept spikes
+    const spike = sm(new THREE.ConeGeometry(0.075, 0.26 - i * 0.02, 8), hairMat, x, 0.52, -0.1 + i * 0.03, head);
+    spike.rotation.x = -0.55; spike.rotation.z = (i - 1.5) * 0.18;
+  });
+  const fringe = sm(rboxGeo(0.44, 0.13, 0.09, 0.04), hairMat, 0.03, 0.42, -0.19, head);   // side-swept fringe
+  fringe.rotation.z = -0.14;
+  const whiteMat = phongMat(0xf4f6f8, 30);
+  [-0.105, 0.105].forEach((x, i) => {
+    const eye = sm(new THREE.SphereGeometry(0.042, 12, 10), whiteMat, x, 0.24, -0.205, head);
+    eye.scale.set(1.25, 0.72, 0.45);                                                       // narrow eyes
+    const iris = sm(new THREE.SphereGeometry(0.024, 10, 8),
+      phongMat(i === 0 ? 0x9aa5b1 : 0xdc2626, 50), x, 0.24, -0.228, head);                // grey/red heterochromia
+    iris.scale.set(1, 1, 0.5);
+    const brow = sm(rboxGeo(0.13, 0.032, 0.03, 0.012), hairMat, x, 0.325, -0.215, head);  // sharp angled brows
+    brow.rotation.z = x < 0 ? 0.32 : -0.32;
+  });
+  const nose = sm(new THREE.ConeGeometry(0.04, 0.13, 8), phongMat(0xb57a48, 12), 0, 0.15, -0.23, head);
+  nose.rotation.x = Math.PI / 2 + 0.35;
+  sm(rboxGeo(0.13, 0.028, 0.025, 0.01), phongMat(0x7c3f24, 14), 0, 0.045, -0.2, head);    // flat mouth line
+  if (headbandColor) {
+    const band = sm(new THREE.TorusGeometry(0.245, 0.045, 10, 24), phongMat(headbandColor, 18), 0, 0.38, 0, head);
+    band.rotation.x = Math.PI / 2 - 0.16; band.scale.set(1, 1, 1.1);
+    const tail = sm(rboxGeo(0.08, 0.34, 0.035, 0.015), phongMat(headbandColor, 18), 0.2, 0.14, 0.18, head);
+    tail.rotation.z = 0.22;
+  }
+
+  /* ---- armour tiers 1-2 fitted to new body (tier 3 = knight glb) ---- */
+  const armorMats = { 1: phongMat(0x9aa5b1, 42), 2: phongMat(0xd7dee8, 85) };
   armorMats[1].specular = new THREE.Color(0x555f6b);
   armorMats[2].specular = new THREE.Color(0xaab6c4);
   let armorPieces = [];
@@ -3092,30 +3172,28 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
     const mat = armorMats[Math.min(2, tier)] || armorMats[1];
     const trim = phongMat(tier >= 2 ? 0xf5c542 : 0x6e7780, 60);
     const add = (m) => { armorPieces.push(m); return m; };
-    // helmet dome + brim + nose guard (face stays visible)
-    const dome = add(sm(new THREE.SphereGeometry(0.33, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), mat, 0, 1.55, 0, group));
-    dome.scale.set(0.95, 0.85, 0.92);
-    const brim = add(sm(new THREE.TorusGeometry(0.3, 0.045, 10, 24), trim, 0, 1.62, 0, group));
+    const dome = add(sm(new THREE.SphereGeometry(0.27, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), mat, 0, 0.32, 0, head));
+    dome.scale.set(0.92, 0.88, 0.92);
+    const brim = add(sm(new THREE.TorusGeometry(0.245, 0.038, 10, 24), trim, 0, 0.38, 0, head));
     brim.rotation.x = Math.PI / 2;
-    add(sm(rboxGeo(0.09, 0.3, 0.05, 0.02), mat, 0, 1.44, -0.27, group));
-    if (tier >= 2) add(sm(new THREE.ConeGeometry(0.07, 0.3, 10), trim, 0, 1.92, 0, group)); // iron crest spike
-    // chestplate shell + pauldrons + fauld skirt
-    add(sm(rboxGeo(0.62, 0.76, 0.38, 0.14), mat, 0, 0.87, 0, group));
-    add(sm(new THREE.OctahedronGeometry(0.09), trim, 0, 0.95, -0.21, group)).scale.set(0.8, 1.3, 0.5);
+    add(sm(rboxGeo(0.075, 0.26, 0.045, 0.02), mat, 0, 0.18, -0.225, head));               // nose guard
+    if (tier >= 2) add(sm(new THREE.ConeGeometry(0.06, 0.3, 10), trim, 0, 0.68, 0, head));
+    add(sm(rboxGeo(0.7, 0.62, 0.42, 0.13), mat, 0, 0.28, 0, torso));                      // chestplate
+    add(sm(new THREE.OctahedronGeometry(0.085), trim, 0, 0.36, -0.23, torso)).scale.set(0.8, 1.3, 0.5);
     [-1, 1].forEach(side => {
-      const p = add(sm(new THREE.SphereGeometry(0.19, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), mat, 0.36 * side, 1.16, 0, group));
-      p.scale.set(1, 0.85, 1);
-      const gauntlet = add(sm(new THREE.CylinderGeometry(0.13, 0.115, 0.3, 12), mat, 0, -0.42, 0, side < 0 ? leftArm : rightArm));
-      const greave = add(sm(new THREE.CylinderGeometry(0.15, 0.135, 0.4, 12), mat, 0, -0.2, 0, side < 0 ? leftLeg : rightLeg));
-      add(sm(rboxGeo(0.27, 0.17, 0.4, 0.06), mat, 0, -0.44, -0.05, side < 0 ? leftLeg : rightLeg)); // sabaton
+      const p = add(sm(new THREE.SphereGeometry(0.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), mat, 0.4 * side, 1.44, 0, group));
+      p.scale.set(1.05, 0.85, 1.05);                                                       // pauldrons
+      add(sm(new THREE.CylinderGeometry(0.115, 0.1, 0.34, 12), mat, 0.015 * side, -0.5, 0, side < 0 ? leftArm : rightArm)); // gauntlet
+      add(sm(new THREE.CylinderGeometry(0.125, 0.11, 0.42, 12), mat, 0, -0.58, 0, side < 0 ? leftLeg : rightLeg));          // greave
+      add(sm(rboxGeo(0.22, 0.14, 0.38, 0.05), mat, 0, -0.83, -0.055, side < 0 ? leftLeg : rightLeg));                       // sabaton
     });
-    const skirt = add(sm(new THREE.CylinderGeometry(0.34, 0.42, 0.24, 14, 1, true), mat, 0, 0.5, 0, group));
-    skirt.material = mat;
+    add(sm(new THREE.CylinderGeometry(0.36, 0.45, 0.24, 14, 1, true), mat, 0, -0.04, 0, torso)); // fauld skirt
   }
 
   group.castShadow = true;
-  group.userData.mats = { skinMat, shirtMat, pantsMat, shoeMat, hairMat, accentMat };
-  group.userData.headY = 1.47;
+  group.userData.mats = { skinMat, shirtMat, pantsMat, shoeMat, hairMat, accentMat, darkMat };
+  group.userData.headY = 1.72;
+  group.userData.charVersion = '1.4-mature';
   return { group, head, torso, leftArm, rightArm, leftLeg, rightLeg, equipArmor, facing: 0 };
 }
 
@@ -3345,7 +3423,7 @@ window.__armor = {
 const botMarkerGeo = new THREE.SphereGeometry(0.15, 8, 8);
 const botMarkerMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
 bot.marker = new THREE.Mesh(botMarkerGeo, botMarkerMat);
-bot.marker.position.set(0, 2.3, 0); // Above bot head
+bot.marker.position.set(0, 2.08, 0); // Above bot head
 bot.mesh.add(bot.marker);
 // What the bot is carrying, so you can read its intent at a glance.
 bot.held = makeHeldItemHolder();
@@ -3399,6 +3477,31 @@ function createShopkeeperNPC(x, y, z) {
 }
 
 // ---------------- GENERATE BEDWARS MAPS ----------------
+let genHolograms = [];
+function buildGenHolograms() {
+  genHolograms.forEach(h => scene.remove(h)); genHolograms = [];
+  const spots = [
+    [-8.5, 52.5, 'IRON', '#e5e7eb'], [8.5, 52.5, 'GOLD', '#fbbf24'],
+    [-8.5, -52.5, 'IRON', '#e5e7eb'], [8.5, -52.5, 'GOLD', '#fbbf24'],
+    [-75.5, 0.5, 'DIAMOND', '#67e8f9'], [75.5, 0.5, 'DIAMOND', '#67e8f9'],
+    [0.5, 0.5, 'EMERALD', '#4ade80']];
+  for (const [x, z, label, col] of spots) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 80;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(8,14,26,0.72)'; g.beginPath(); g.roundRect(8, 8, 240, 64, 16); g.fill();
+    g.strokeStyle = col; g.lineWidth = 4; g.stroke();
+    g.fillStyle = col; g.font = '900 38px Arial'; g.textAlign = 'center';
+    g.fillText(label, 128, 54);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+    sp.scale.set(3.4, 1.06, 1); sp.position.set(x, 5.2, z); sp.renderOrder = 9;
+    scene.add(sp); genHolograms.push(sp);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 28),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, 1.06, z);
+    scene.add(ring); genHolograms.push(ring);
+  }
+}
 function generateMap(mapName) {
   clearWorld();
   currentMapTheme = mapName;
@@ -3546,6 +3649,8 @@ function generateMap(mapName) {
     const shopZ = isBlue ? cz - 2 : cz + 2;
     const shopkeeper = createShopkeeperNPC(shopX, cy + 2.0, shopZ);
     scene.add(shopkeeper);
+    if (isBlue) shopkeeperMesh = shopkeeper;   // own-team NPC: right-click / E opens shop
+    shopkeeper.userData.isShopkeeper = true;
 
     return { bedZ, genZ, shopZ };
   }
@@ -3554,6 +3659,7 @@ function generateMap(mapName) {
   const blueBase = buildBaseStructures(0, 0, 60, 0x3b82f6, true);
   // 2. Red Island at (0, 0, -60)
   const redBase = buildBaseStructures(0, 0, -60, 0xef4444, false);
+  buildGenHolograms(); // IRON/GOLD/DIAMOND/EMERALD labels + pickup rings
 
   // 3. Middle Emerald Temple island (smooth pillars/dais in overhaul.js)
   makeIsland(0, 1, 0, 20);
@@ -3614,6 +3720,8 @@ function buildBridges() {
 }
 
 // ---------------- GENERATORS & DROPS ---------------- (REBALANCED - Slower rates, new positions)
+MatLibrary[BlockType.GLASS] = new THREE.MeshLambertMaterial({ color: 0xbfe8f5, transparent: true, opacity: 0.38 });
+MatLibrary[BlockType.LADDER] = makeCubeMat(texPlanks);
 const generators = [
   // Blue base generators (at Z=52, on generator platform)
   { pos: new THREE.Vector3(-9.5, 2.2, 52.5), type: 'iron', interval: 3.0, timer: 0 },
@@ -3668,54 +3776,45 @@ function updateGenerators(dt) {
     }
   });
 
-  // Pickup loop
+  // Generator drops: magnet to player/bot, generous walk-over pickup, +1 float + sound
   for (let i = resourceDrops.length - 1; i >= 0; i--) {
     const drop = resourceDrops[i];
-    drop.mesh.rotation.y += dt * 2.5;
+    drop.mesh.rotation.y += dt * 3.5;
     drop.mesh.position.y = drop.baseY + Math.sin((gameTime - drop.birth) * 3) * 0.15;
-
-    // Player pickup
-    if (!player.dead && player.pos.distanceTo(drop.mesh.position) < 1.8) {
-      sfx.playPickup();
-
-      // In multiplayer, send to server for authoritative handling
-      if (isMultiplayer && wsConnected) {
-        sendGameAction('RESOURCE_PICKUP', {
-          dropId: drop.id || `${drop.mesh.position.x},${drop.mesh.position.y},${drop.mesh.position.z}`,
-          resourceType: drop.type,
-          amount: drop.amount || 1
-        });
-      } else {
-        // Single player - handle locally
-        if (drop.type === 'iron') player.iron += drop.amount;
-        else if (drop.type === 'gold') player.gold += drop.amount;
-        else if (drop.type === 'diamond') player.diamond += drop.amount;
-        else if (drop.type === 'emerald') player.emerald += drop.amount;
-        updateHUD();
+    const targets = [];
+    if (!player.dead) targets.push({ e: player, isBot: false });
+    if (bot && !bot.dead && !isMultiplayer) targets.push({ e: bot, isBot: true });
+    let collected = false;
+    for (const t of targets) {
+      const dx = t.e.pos.x - drop.mesh.position.x, dz = t.e.pos.z - drop.mesh.position.z;
+      const dy = (t.e.pos.y + 0.9) - drop.mesh.position.y;
+      const horiz = Math.hypot(dx, dz);
+      if (horiz < 3.2 && Math.abs(dy) < 2.6) { // magnet pull
+        const pull = Math.min(1, dt * (4.5 - horiz));
+        drop.mesh.position.x += dx * pull; drop.mesh.position.z += dz * pull;
+        drop.mesh.position.y += dy * pull; drop.baseY = drop.mesh.position.y;
       }
-
-      scene.remove(drop.mesh);
-      resourceDrops.splice(i, 1);
-      continue;
+      if (horiz < 1.35 && Math.abs(dy) < 2.2) {
+        if (isMultiplayer && !t.isBot) {
+          sendGameAction('RESOURCE_PICKUP', { dropId: drop.id, resourceType: drop.type, amount: 1 });
+          sfx.playPickup();
+        } else if (t.isBot) { bot[drop.type] = (bot[drop.type] || 0) + drop.amount; }
+        else {
+          player[drop.type] = (player[drop.type] || 0) + drop.amount;
+          sfx.playPickup();
+          showToast(`+1 ${drop.type.toUpperCase()}`, 700);
+          if (window.__qol && window.__qol.floatText) window.__qol.floatText(drop.mesh.position, '+1 ' + drop.type, '#fbbf24');
+          spawnBreakParticles(drop.mesh.position.clone(), 0xfbbf24, 8);
+          updateHUD();
+        }
+        scene.remove(drop.mesh); resourceDrops.splice(i, 1); collected = true; break;
+      }
     }
-
-    // Bot pickup (only in single player)
-    if (!isMultiplayer && !bot.dead && bot.pos.distanceTo(drop.mesh.position) < 1.8) {
-      if (drop.type === 'iron') bot.iron += drop.amount;
-      else if (drop.type === 'gold') bot.gold += drop.amount;
-      else if (drop.type === 'diamond') bot.diamond += drop.amount;
-      else if (drop.type === 'emerald') bot.emerald += drop.amount;
-      scene.remove(drop.mesh);
-      resourceDrops.splice(i, 1);
-      continue;
-    }
-
-    if (gameTime - drop.birth > 90) {
-      scene.remove(drop.mesh);
-      resourceDrops.splice(i, 1);
-    }
+    if (collected) continue;
+    if (gameTime - drop.birth > 90) { scene.remove(drop.mesh); resourceDrops.splice(i, 1); }
   }
 }
+
 
 let _genHudLast = 0;
 function updateGenTimersHUD() {
@@ -3754,9 +3853,9 @@ scene.add(camera);
 // the walk/swing animation. Re-parented whenever the model (Steve/Knight) swaps.
 const heldItem3P = new THREE.Group();
 let heldItem3PRoot = null;
-heldItem3P.position.set(0, -0.42, -0.28); // near the hand, pointing forward
-heldItem3P.rotation.set(-0.5, 0, 0.15);
-heldItem3P.scale.setScalar(0.55);
+heldItem3P.position.set(0.03, -0.66, -0.20); // glove grip, blade up-forward, clear of hand
+heldItem3P.rotation.set(-0.42, 0, 0.14);
+heldItem3P.scale.setScalar(0.7);
 heldItem3P.visible = false;
 
 function clearGroupObj(g) { while (g.children.length) g.remove(g.children[0]); }
@@ -3774,9 +3873,9 @@ function syncHeldItemRoot() {
 // One holder per character; the item is rebuilt only when the visible thing changes.
 function makeHeldItemHolder() {
   const group = new THREE.Group();
-  group.position.set(0, -0.42, -0.28);
-  group.rotation.set(-0.5, 0, 0.15);
-  group.scale.setScalar(0.55);
+  group.position.set(0.03, -0.66, -0.20);
+  group.rotation.set(-0.42, 0, 0.14);
+  group.scale.setScalar(0.7);
   return { group, root: null, key: null };
 }
 
@@ -3788,7 +3887,8 @@ function updateHeldItemFor(holder, model, slot, swordTier) {
   if (key !== holder.key) {
     holder.key = key;
     clearGroupObj(holder.group);
-    buildHeldItem(holder.group, slot || null, swordTier);
+    buildHeldItem(holder.group, slot || null, swordTier, model.group.userData.mats ? model.group.userData.mats.shirtMat.color.getHex() : null);
+    holder.pop = 1; // item-switch pop animation
   }
   holder.group.visible = true;
 }
@@ -3816,7 +3916,7 @@ function buildAxeMesh(tier = 1) {
   const headGeo = new THREE.ExtrudeGeometry(hs, { depth: 0.075, bevelEnabled: true,
     bevelThickness: 0.028, bevelSize: 0.026, bevelSegments: 3, curveSegments: 14 });
   headGeo.translate(0, 0, -0.0375);
-  const head = new THREE.Mesh(headGeo, phongMat(iron ? 0xd7dee8 : 0xb45309, iron ? 88 : 34));
+  const head = new THREE.Mesh(headGeo, phongMat(iron ? 0xc9d4e2 : 0x92400e, iron ? 88 : 34));
   axe.add(head);
   const edge = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.026, 8, 24, Math.PI * 0.72),
     phongMat(iron ? 0x9be7f5 : 0xf59e0b, 90, iron ? 0x155e6b : 0x7a3c00, 0.45));
@@ -3831,13 +3931,29 @@ function buildAxeMesh(tier = 1) {
 
 // Build the item for the selected slot into `target` (shared by 1P, 3P and
 // other characters, so the slot and sword tier are arguments).
-function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swordTier = player.swordTier || 1) {
+function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swordTier = player.swordTier || 1, sleeveColor = null) {
+  // Visible forearm + glove gripping every item (1P viewmodel and 3P alike),
+  // so you always see the hand holding what you equipped.
+  if (slot) {
+    const armG = new THREE.Group();
+    const sleeveCol = sleeveColor != null ? sleeveColor
+      : (playerModel && playerModel.group.userData.mats ? playerModel.group.userData.mats.shirtMat.color.getHex() : 0x2563eb);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.09, 0.52, 12), phongMat(sleeveCol, 14));
+    sleeve.position.set(0.10, -0.34, 0.10); sleeve.rotation.z = 0.32; sleeve.rotation.x = 0.25; armG.add(sleeve);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.07, 0.3, 12), phongMat(0xc98a58, 10));
+    fore.position.set(0.03, -0.13, 0.04); fore.rotation.z = 0.18; armG.add(fore);
+    const glove = new THREE.Mesh(rboxGeo(0.16, 0.2, 0.17, 0.05), phongMat(0x161c28, 18));
+    glove.position.set(0, 0.02, 0); glove.rotation.x = -0.2; armG.add(glove);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.1, 0.1, 12), phongMat(0x161c28, 18));
+    cuff.position.set(0.015, -0.09, 0.02); armG.add(cuff);
+    target.add(armG);
+  }
   if (!slot) {
     // Empty hand: a Steve arm coming in from the lower right, like Minecraft.
     const fist = new THREE.Group();
-    const skinMat = new THREE.MeshLambertMaterial({ color: 0xc68642 });
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xc98a58 });
     const shadeMat = new THREE.MeshLambertMaterial({ color: 0xb07530 });
-    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.50, 0.20), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.50, 0.20), new THREE.MeshLambertMaterial({ color: (playerModel && playerModel.group.userData.mats) ? playerModel.group.userData.mats.shirtMat.color.getHex() : 0x2563eb }));
     sleeve.position.y = -0.30;
     fist.add(sleeve);
     const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.24, 0.19), skinMat);
@@ -3859,6 +3975,35 @@ function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swo
     return;
   }
 
+  if (slot && slot.type === 'utility') {
+    const cols = { tnt:0xdc2626, fireball:0xf97316, pearl:0xa855f7, jump_potion:0x22c55e, speed_potion:0x38bdf8,
+      bridge_egg:0xfde68a, water_bucket:0x2563eb, sponge:0xfacc15, popup_tower:0x3b82f6, bow:0x92400e,
+      arrows:0xe5e7eb, crossbow:0x78350f, spear:0xd1d5db, kb_stick:0xa9743f };
+    const utilModel = new THREE.Group();
+    const mat = new THREE.MeshLambertMaterial({ color: cols[slot.util] || 0xffffff });
+    if (slot.util === 'bow' || slot.util === 'crossbow') {
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 14, Math.PI * 1.25), mat);
+      arc.rotation.z = -0.6; utilModel.add(arc);
+      const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,0.7,5),
+        new THREE.MeshLambertMaterial({ color: 0xe5e7eb }));
+      arrow.rotation.z = Math.PI/2; utilModel.add(arrow);
+    } else if (slot.util === 'spear' || slot.util === 'kb_stick') {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.05,6),
+        new THREE.MeshLambertMaterial({ color: 0xa9743f }));
+      shaft.position.y = 0.35; utilModel.add(shaft);
+      if (slot.util === 'spear') { const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.28,6), mat);
+        tip.position.y = 1.0; utilModel.add(tip); }
+    } else if (slot.util === 'tnt' || slot.util === 'sponge' || slot.util === 'popup_tower') {
+      utilModel.add(new THREE.Mesh(new THREE.BoxGeometry(0.42,0.42,0.42), mat));
+    } else {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 12), mat);
+      orb.position.y = 0.12; utilModel.add(orb);
+      if (String(slot.util).includes('potion')) { const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06,0.09,0.22,8), new THREE.MeshLambertMaterial({ color: 0xd6c9a8 }));
+        neck.position.y = 0.38; utilModel.add(neck); }
+    }
+    utilModel.position.y = 0.18; target.add(utilModel); return;
+  }
   if (slot.type === 'weapon') {
     // Load the matching sword model from glTF, or fall back to a colored box if unavailable.
     const tier = swordTier || 1;
@@ -3899,7 +4044,7 @@ function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swo
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.85, 10), phongMat(0x8a5a33, 16));
     handle.position.y = 0.35; pick.add(handle);
     const arc = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 10, 20, Math.PI * 0.95),
-      phongMat((slot.tier || 1) >= 2 ? 0xd7dee8 : 0xa16207, (slot.tier || 1) >= 2 ? 85 : 30));
+      phongMat((slot.tier || 1) >= 2 ? 0xc9d4e2 : 0x8a5a1e, (slot.tier || 1) >= 2 ? 85 : 30));
     arc.position.y = 0.62; arc.rotation.z = Math.PI * 0.02; arc.rotation.y = Math.PI / 2;
     arc.scale.set(1, 1, 0.55); pick.add(arc);
     pick.scale.multiplyScalar(0.78);
@@ -3995,6 +4140,30 @@ try {
 
 let isMining = false;
 let miningProgress = 0;
+let crackMesh = null, crackStage = -1;
+function crackTexture(stage) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); x.clearRect(0,0,64,64);
+  x.strokeStyle = 'rgba(10,10,10,0.9)'; x.lineWidth = 2;
+  const lines = 3 + stage * 4;
+  for (let i = 0; i < lines; i++) { const a = (i / lines) * Math.PI * 2 + stage;
+    x.beginPath(); x.moveTo(32,32);
+    x.lineTo(32 + Math.cos(a) * (10 + stage * 6), 32 + Math.sin(a) * (10 + stage * 6));
+    x.lineTo(32 + Math.cos(a + 0.5) * (16 + stage * 7), 32 + Math.sin(a + 0.5) * (16 + stage * 7)); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); return t;
+}
+function updateCrackOverlay(hit, progress) {
+  if (!hit || progress <= 0) { if (crackMesh) crackMesh.visible = false; crackStage = -1; return; }
+  if (!crackMesh) { crackMesh = new THREE.Mesh(new THREE.BoxGeometry(1.02,1.02,1.02),
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); scene.add(crackMesh); }
+  const stage = Math.min(4, Math.floor(progress * 5));
+  crackMesh.visible = true;
+  crackMesh.position.set(hit.gx + 0.5 + (Math.random()-0.5)*0.02*stage, hit.gy + 0.5, hit.gz + 0.5);
+  if (stage !== crackStage) { crackStage = stage;
+    if (crackMesh.material.map) crackMesh.material.map.dispose();
+    crackMesh.material.map = crackTexture(stage); crackMesh.material.needsUpdate = true;
+    sfx.playHit(); spawnBreakParticles(crackMesh.position.clone(), 0x9ca3af, 6 + stage * 3); }
+}
 let miningTarget = null;
 
 let lastWTap = 0, sprintTap = false, wHeldTime = 0; // double-tap / hold W sprint state
@@ -4057,13 +4226,15 @@ document.addEventListener('keydown', e => {
       sfx.playSwing();
     }
   }
-  if (e.code === 'KeyE' || e.code === 'KeyB') {
-    toggleShop();
+  if (e.code === 'KeyE') {
+    if (shopOpen) toggleShop(false);
+    else if (shopkeeperMesh && player.pos.distanceTo(shopkeeperMesh.position) < 5.5) toggleShop(true);
+    else showToast('🛒 Go to the ITEM SHOP keeper — right-click him or press E near him');
   }
-  if (e.code === 'KeyV' || e.code === 'F5') {
+  if (e.code === 'KeyV') { // V only (Aniz cannot use F5)
     e.preventDefault();
     cameraMode = (cameraMode + 1) % 3;
-    showToast(cameraMode === 0 ? "First Person View" : (cameraMode === 1 ? "Third Person View (Back)" : "Third Person View (Front)"));
+    showToast((cameraMode === 0 ? "First Person" : (cameraMode === 1 ? "Third Person (Back)" : "Third Person (Front)")) + " — V to switch");
   }
   if (e.code === 'F6') {
     // Cycle render distance: Low -> Med -> High -> Low
@@ -4302,6 +4473,9 @@ canvas.addEventListener('mousedown', e => {
   } else if (e.button === 2) {
     e.preventDefault();
     tryPlaceOrInteract();
+    // hold-place: keep placing while held (bridging feel), 4.5/s
+    clearInterval(window.__holdPlace);
+    window.__holdPlace = setInterval(() => { if (gameRunning && !player.dead) tryPlaceOrInteract(); }, 220);
   }
 });
 
@@ -4312,6 +4486,7 @@ canvas.addEventListener('mouseup', e => {
     document.getElementById('breakProgress').style.display = 'none';
   } else if (e.button === 2) {
     player.isBlocking = false;
+    clearInterval(window.__holdPlace);
   }
 });
 
@@ -4406,6 +4581,13 @@ function entityHit(root, hit) {
 }
 
 function tryAttackOrStartMine() {
+  { const _sl = player.inventory[player.selectedSlot];
+  if (_sl && _sl.type === 'utility' && (_sl.util === 'spear' || _sl.util === 'kb_stick') && bot && !bot.dead && !isMultiplayer) {
+    const reach = _sl.util === 'spear' ? 5.2 : 3.6;
+    if (player.pos.distanceTo(bot.pos) < reach) { bot.hp -= _sl.util === 'spear' ? 18 : 4;
+      bot.vel.add(bot.pos.clone().sub(player.pos).setY(0.45).normalize().multiplyScalar(_sl.util === 'spear' ? 10 : 17));
+      sfx.playHit(); showToast(_sl.util === 'spear' ? 'Spear thrust!' : 'LAUNCHED!');
+      if (bot.hp <= 0) handleBotDeath(); return; } } }
   const hit = getRaycastHit();
   if (!hit) return;
 
@@ -4426,11 +4608,13 @@ function tryAttackOrStartMine() {
 
     // Minecraft Knockback
     const kb = new THREE.Vector3().subVectors(bot.pos, player.pos).normalize();
-    bot.vel.x += kb.x * 8.0;
-    bot.vel.z += kb.z * 8.0;
-    bot.vel.y = 5.0;
+    const kbPow = 7.2 + player.swingCombo * 0.9 + (player.isSprinting ? 1.6 : 0);
+    bot.vel.x += kb.x * kbPow;
+    bot.vel.z += kb.z * kbPow;
+    bot.vel.y = Math.max(bot.vel.y, 4.6);
 
-    showToast(`HIT ENEMY! -${finalDmg} HP`);
+    if (window.__qol) window.__qol.hit(bot.hp <= 0 ? 'kill' : (!player.onGround && player.vel.y < -0.2 ? 'crit' : 'hit'), finalDmg);
+    spawnBreakParticles(bot.pos.clone().setY(bot.pos.y + 1.1), 0xef4444, 10);
     if (bot.hp <= 0) handleBotDeath();
     return;
   }
@@ -4455,7 +4639,8 @@ function tryAttackOrStartMine() {
         // Local feedback
         player.hitRecoil = 0.12;
         sfx.playHit();
-        showToast(`HIT ${remotePlayer.playerName.toUpperCase()}! -${dmg} HP`);
+        if (window.__qol) window.__qol.hit('hit', dmg);
+        if (remotePlayer.__anim) remotePlayer.__anim.hurt = 1;
         return;
       }
     });
@@ -4492,6 +4677,119 @@ function tryAttackOrStartMine() {
   }
 }
 
+
+/* ===== v1.4 utility items engine ===== */
+const projectiles = []; const activeTnts = []; const waterZones = [];
+player.jumpBoostUntil = 0; player.speedBoostUntil = 0;
+function lookDir() { const d = new THREE.Vector3(); camera.getWorldDirection(d); return d; }
+function consumeSlot(slot) { slot.count--; if (slot.count <= 0) player.inventory[player.selectedSlot] = null; updateInHandItem(); updateHUD(); }
+function explodeAt(pos, radius, dmg, kb) {
+  spawnBreakParticles(pos.clone(), 0xf97316, 42); spawnBreakParticles(pos.clone(), 0x374151, 24);
+  sfx.playBreak(); sfx.playHurt();
+  for (let x = Math.floor(pos.x-radius); x <= pos.x+radius; x++)
+   for (let y = Math.floor(pos.y-radius); y <= pos.y+radius; y++)
+    for (let z = Math.floor(pos.z-radius); z <= pos.z+radius; z++) {
+      const t = getBlock(x,y,z);
+      if (t !== BlockType.AIR && t !== BlockType.OBSIDIAN && t !== BlockType.GLASS &&
+          Math.hypot(x+0.5-pos.x, y+0.5-pos.y, z+0.5-pos.z) <= radius &&
+          !(x===0 && (Math.abs(z)>58))) setBlock(x,y,z,BlockType.AIR,false);
+    }
+  const hurt = (e, isBotE) => { const d = e.pos.distanceTo(pos);
+    if (d < radius + 2.2 && !e.dead) { const f = Math.max(0, 1 - d/(radius+2.2));
+      const dir = e.pos.clone().sub(pos).setY(0.6).normalize();
+      e.vel.add(dir.multiplyScalar(kb * f)); e.vel.y += 6 * f;
+      if (isBotE) { bot.hp -= dmg * f; if (bot.hp <= 0) handleBotDeath(); }
+      else { player.hp -= dmg * f * 0.6; if (window.__qol) window.__qol.hurtFrom(pos); } } };
+  hurt(player, false); if (bot && !isMultiplayer) hurt(bot, true);
+  if (isMultiplayer && wsConnected) sendGameAction('UTILITY_USE', { util: 'explode', x: pos.x, y: pos.y, z: pos.z });
+}
+
+function launchProjectile(kind, speed, color, size) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(size, 10, 10),
+    new THREE.MeshBasicMaterial({ color }));
+  m.position.copy(player.pos).add(new THREE.Vector3(0, 1.55, 0)).add(lookDir().multiplyScalar(0.6));
+  scene.add(m);
+  projectiles.push({ kind, mesh: m, vel: lookDir().multiplyScalar(speed), life: 6, trail: [] });
+  sfx.playHit();
+}
+function useUtilityItem(slot) {
+  const u = slot.util; const now = performance.now();
+  const relay = () => { if (isMultiplayer && wsConnected) sendGameAction('UTILITY_USE', { util: u }); };
+  switch (u) {
+    case 'fireball': launchProjectile('fireball', 26, 0xf97316, 0.28); break;
+    case 'pearl': launchProjectile('pearl', 24, 0xa855f7, 0.16); break;
+    case 'bridge_egg': launchProjectile('bridge_egg', 20, 0xfde68a, 0.18); break;
+    case 'bow': case 'crossbow': {
+      const arrows = player.inventory.find(s2 => s2 && s2.util === 'arrows');
+      if (!arrows || arrows.count <= 0) { showToast('🏹 No arrows! Buy Arrows in shop'); return; }
+      arrows.count--; if (arrows.count <= 0) player.inventory[player.inventory.indexOf(arrows)] = null;
+      launchProjectile(u === 'bow' ? 'arrow' : 'bolt', u === 'bow' ? 34 : 46, 0xe5e7eb, 0.09);
+      updateHUD(); return; }
+    case 'arrows': showToast('➶ Arrows are ammo — equip Bow/Crossbow'); return;
+    case 'spear': case 'kb_stick': showToast(u === 'spear' ? '🔱 Left-click to thrust (long reach)' : '🥢 Left-click to launch enemies'); return;
+    case 'jump_potion': player.jumpBoostUntil = now + 45000; showToast('🧪 Jump boost 45s!'); break;
+    case 'speed_potion': player.speedBoostUntil = now + 45000; showToast('⚡ Speed boost 45s!'); break;
+    case 'tnt': { const hit = getRaycastHit(); if (!hit) { showToast('Aim at a block to place TNT'); return; }
+      const pos = new THREE.Vector3(hit.gx + 0.5, hit.gy + 1.5, hit.gz + 0.5);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.9,0.9),
+        new THREE.MeshLambertMaterial({ color: 0xdc2626 }));
+      m.position.copy(pos); scene.add(m);
+      activeTnts.push({ mesh: m, fuse: 2.4 }); showToast('🧨 TNT lit! RUN!'); break; }
+    case 'popup_tower': { const bx = Math.floor(player.pos.x), by = Math.floor(player.pos.y), bz = Math.floor(player.pos.z);
+      for (let dy = 0; dy < 4; dy++) for (const [ox,oz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]])
+        if (getBlock(bx+ox, by+dy, bz+oz) === BlockType.AIR) setBlock(bx+ox, by+dy, bz+oz, BlockType.BLUE_WOOL, false);
+      for (const [ox,oz] of [[1,0],[-1,0],[0,1],[0,-1],[0,0]])
+        if (getBlock(bx+ox, by+4, bz+oz) === BlockType.AIR) setBlock(bx+ox, by+4, bz+oz, BlockType.BLUE_WOOL, false);
+      showToast('🗼 Pop-up tower!'); break; }
+    case 'water_bucket': { const pos = player.pos.clone(); pos.y = Math.floor(pos.y);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(3,1.6,3),
+        new THREE.MeshLambertMaterial({ color: 0x2563eb, transparent: true, opacity: 0.45 }));
+      m.position.set(pos.x, pos.y + 0.4, pos.z); scene.add(m);
+      waterZones.push({ mesh: m, pos: m.position.clone(), until: now + 20000 });
+      showToast('🪣 Water placed — safe landing'); break; }
+    case 'sponge': { let soaked = 0;
+      for (let i = waterZones.length - 1; i >= 0; i--)
+        if (waterZones[i].pos.distanceTo(player.pos) < 6) { scene.remove(waterZones[i].mesh); waterZones.splice(i,1); soaked++; }
+      if (bot && !bot.dead && bot.pos.distanceTo(player.pos) < 4)
+        bot.vel.add(bot.pos.clone().sub(player.pos).setY(0.4).normalize().multiplyScalar(11));
+      spawnBreakParticles(player.pos.clone().add(new THREE.Vector3(0,1,0)), 0xfacc15, 20);
+      showToast(soaked ? '🧽 Soaked the water!' : '🧽 Sponge push!'); break; }
+    default: return;
+  }
+  relay(); consumeSlot(slot);
+}
+function updateUtility(dt) {
+  const now = performance.now();
+  for (let i = projectiles.length - 1; i >= 0; i--) { const pr = projectiles[i];
+    pr.life -= dt; pr.vel.y -= (pr.kind === 'arrow' || pr.kind === 'bolt' ? 9 : 13) * dt;
+    pr.mesh.position.addScaledVector(pr.vel, dt);
+    const p = pr.mesh.position;
+    if (pr.kind === 'bridge_egg') { const gx = Math.floor(p.x), gy = Math.floor(p.y) - 1, gz = Math.floor(p.z);
+      if (getBlock(gx, gy, gz) === BlockType.AIR) setBlock(gx, gy, gz, BlockType.BLUE_WOOL, false); }
+    let hitBlock = getBlock(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) !== BlockType.AIR;
+    let hitBot = bot && !bot.dead && !isMultiplayer && p.distanceTo(bot.pos.clone().add(new THREE.Vector3(0,1,0))) < 1.1;
+    if (pr.life <= 0 || hitBlock || hitBot || p.y < -20) {
+      if (pr.kind === 'fireball' || pr.kind === 'bot_fireball') explodeAt(p.clone(), 2.6, 34, 13);
+      else if (pr.kind === 'pearl' && p.y > -20) { player.pos.set(p.x, Math.max(p.y, 1.2), p.z); player.vel.set(0,0,0);
+        spawnBreakParticles(p.clone(), 0xa855f7, 24); showToast('🟣 Teleported!'); }
+      else if ((pr.kind === 'arrow' || pr.kind === 'bolt') && hitBot) {
+        bot.hp -= pr.kind === 'bolt' ? 30 : 20;
+        bot.vel.add(pr.vel.clone().setY(0.3).normalize().multiplyScalar(7));
+        showToast('🏹 Hit!'); if (bot.hp <= 0) handleBotDeath(); }
+      scene.remove(pr.mesh); projectiles.splice(i, 1);
+    } }
+  for (let i = activeTnts.length - 1; i >= 0; i--) { const t = activeTnts[i];
+    t.fuse -= dt; const blink = Math.floor(t.fuse * 6) % 2 === 0;
+    t.mesh.material.color.setHex(blink ? 0xffffff : 0xdc2626);
+    t.mesh.scale.setScalar(1 + Math.max(0, 0.4 - t.fuse) * 0.5);
+    if (t.fuse <= 0) { explodeAt(t.mesh.position.clone(), 3.2, 46, 15); scene.remove(t.mesh); activeTnts.splice(i,1); } }
+  for (let i = waterZones.length - 1; i >= 0; i--) { const w = waterZones[i];
+    if (now > w.until) { scene.remove(w.mesh); waterZones.splice(i,1); continue; }
+    if (Math.abs(player.pos.x - w.pos.x) < 1.8 && Math.abs(player.pos.z - w.pos.z) < 1.8 &&
+        player.pos.y < w.pos.y + 1.4 && player.vel.y < -2) { player.vel.y = -2; player.onGround = true; } }
+}
+window.__bwUtil = { useUtilityItem, updateUtility, projectiles, activeTnts };
+
 function tryPlaceOrInteract() {
   const hit = getRaycastHit();
   if (shopkeeperMesh && hit && entityHit(shopkeeperMesh, hit)) {
@@ -4502,6 +4800,7 @@ function tryPlaceOrInteract() {
   const slot = player.inventory[player.selectedSlot];
   if (!slot) return;
 
+  if (slot.type === 'utility') { useUtilityItem(slot); return; }
   if (slot.type === 'weapon') {
     player.isBlocking = true;
     return;
@@ -4569,17 +4868,24 @@ const blockColors = {
   [BlockType.OBSIDIAN]: 0x1a1a2e,
   [BlockType.SANDSTONE]: 0xe0d0a0,
   [BlockType.DIAMOND_BLOCK]: 0x5ce8e8,
-  [BlockType.EMERALD_BLOCK]: 0x33d67a
+  [BlockType.EMERALD_BLOCK]: 0x33d67a,
+  [BlockType.GLASS]: 0xbfe8f5,
+  [BlockType.LADDER]: 0xa9743f
 };
 
 function triggerShake(intensity, duration) {
+  if (window.__qol && !window.__qol.settings.shake) return;
   shakeIntensity = intensity;
   shakeTime = duration;
 }
 
+const _particleGeo = typeof THREE !== 'undefined' ? new THREE.BoxGeometry(0.12, 0.12, 0.12) : null;
+const _particleMats = new Map();
 function spawnBreakParticles(center, colorHex, count = 16) {
-  const geo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
-  const mat = new THREE.MeshLambertMaterial({ color: colorHex });
+  if (breakParticles.length > 140) count = Math.min(count, 6);   // hard cap, low-spec
+  const geo = _particleGeo;
+  let mat = _particleMats.get(colorHex);
+  if (!mat) { mat = new THREE.MeshLambertMaterial({ color: colorHex }); _particleMats.set(colorHex, mat); }
   for (let i = 0; i < count; i++) {
     const m = new THREE.Mesh(geo, mat);
     m.position.copy(center);
@@ -4605,8 +4911,7 @@ function updateBreakParticles(dt) {
     const m = breakParticles[i];
     m.userData.t += dt;
     if (m.userData.t >= m.userData.life) {
-      scene.remove(m);
-      m.geometry.dispose();
+      scene.remove(m); // shared geo/mat pooled, no dispose
       breakParticles.splice(i, 1);
       continue;
     }
@@ -4641,6 +4946,7 @@ function processMining(dt) {
 
   if (miningTarget.isBed) {
     miningProgress += dt * 0.7; // ~3.5 seconds
+    document.getElementById('breakProgress').style.setProperty('--p', Math.min(1, miningProgress));
     if (miningProgress >= 1.0) {
       const isBlueTeam = myTeam === 'blue';
       const enemyBed = isBlueTeam ? redBedMesh : blueBedMesh;
@@ -4662,7 +4968,7 @@ function processMining(dt) {
       // Free the destroyed team's reserved bed cells
       if (isBlueTeam) bedCellsRed.clear(); else bedCellsBlue.clear();
       scene.remove(enemyBed);
-      showToast(`⚔️ ${isBlueTeam ? 'RED' : 'BLUE'} BED WAS DESTROYED BY YOU! ⚔️`);
+      if (window.__qol) { window.__qol.banner('🛏️ BED DESTROYED!', (isBlueTeam ? 'RED' : 'BLUE') + ' can no longer respawn — finish them!', '#f87171'); window.__qol.feed('🛏️ You destroyed the ' + (isBlueTeam ? 'RED' : 'BLUE') + ' bed!'); }
       document.getElementById(isBlueTeam ? 'sbRedBed' : 'sbBlueBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
 
       // Send bed destruction to server in multiplayer
@@ -4687,6 +4993,8 @@ function processMining(dt) {
     let speed = getBreakSpeed(miningTarget.type, currentItem);
 
     miningProgress += dt * speed;
+    updateCrackOverlay(miningTarget, Math.min(1, miningProgress));
+    document.getElementById('breakProgress').style.setProperty('--p', Math.min(1, miningProgress));
     if (miningProgress >= 1.0) {
       const brokeX = miningTarget.gx, brokeY = miningTarget.gy, brokeZ = miningTarget.gz;
       setBlock(brokeX, brokeY, brokeZ, BlockType.AIR);
@@ -4790,13 +5098,10 @@ function updatePlayer(dt) {
   if (isMobile) {
     if (Math.abs(mobileInput.x) > 0.15) inputX = mobileInput.x;
     if (Math.abs(mobileInput.z) > 0.15) inputZ = mobileInput.z;
-    if (mobileInput.jump && player.onGround) {
-      player.vel.y = JUMP_VELOCITY;
-      player.onGround = false;
-      mobileInput.jump = false;
-    }
+    if (mobileInput.jump) { player.__jumpBuffer = 0.13; mobileInput.jump = false; }
   }
 
+  if (performance.now() < (player.speedBoostUntil || 0)) targetSpeed *= 1.45;
   let moveVec = new THREE.Vector3(inputX, 0, inputZ);
   if (moveVec.lengthSq() > 0) {
     moveVec.normalize();
@@ -4826,15 +5131,23 @@ function updatePlayer(dt) {
     player.vel.z *= Math.pow(0.5, friction * dt);
   }
 
-  // Jump
-  if (keys['Space'] && player.onGround) {
-    player.vel.y = JUMP_VELOCITY;
+  // Jump: coyote time (0.11s) + input buffer (0.13s) + variable height
+  player.__coyote = player.onGround ? 0.11 : Math.max(0, (player.__coyote || 0) - dt);
+  if (keys['Space'] && !player.__spaceHeld) player.__jumpBuffer = 0.13;
+  player.__spaceHeld = !!keys['Space'];
+  player.__jumpBuffer = Math.max(0, (player.__jumpBuffer || 0) - dt);
+  if (player.__jumpBuffer > 0 && (player.onGround || player.__coyote > 0)) {
+    player.vel.y = JUMP_VELOCITY * (performance.now() < (player.jumpBoostUntil || 0) ? 1.55 : 1);
     player.onGround = false;
-    // Don't add horizontal velocity on jump - prevents "super dash"
+    player.__coyote = 0; player.__jumpBuffer = 0;
+    if (window.__qol) window.__qol.onLand(0); // no-op guard
+    if (typeof spawnBreakParticles === 'function')
+      spawnBreakParticles(player.pos.clone().setY(player.pos.y + 0.1), 0xd6c9a8, 5);
   }
-
-  // Gravity
-  player.vel.y -= GRAVITY * dt;
+  // Gravity (heavier fall + jump-cut when Space released early)
+  const jumpCut = !keys['Space'] && !mobileInput.jump && player.vel.y > 2.5;
+  player.vel.y -= GRAVITY * (player.vel.y < 0 ? 1.35 : (jumpCut ? 2.1 : 1)) * dt;
+  player.__fallSpeed = Math.max(0, -player.vel.y);
 
   // Air drag (only vertical air resistance, horizontal handled by acceleration)
   if (!player.onGround) {
@@ -4864,7 +5177,8 @@ function updatePlayer(dt) {
   player.currEyeHeight = THREE.MathUtils.lerp(player.currEyeHeight || EYE_HEIGHT_NORMAL, targetEyeH, dt * 14.0);
 
   // Dynamic Sprint FOV
-  const targetFov = player.isSprinting ? 78 : 70;
+  const baseFov = window.__qol ? window.__qol.settings.fov : 70;
+  const targetFov = player.isSprinting && Math.hypot(player.vel.x, player.vel.z) > 4 ? baseFov + 8 : baseFov;
   if (Math.abs(camera.fov - targetFov) > 0.1) {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 10.0);
     camera.updateProjectionMatrix();
@@ -4876,12 +5190,12 @@ function updatePlayer(dt) {
   const distLabels = ['Low', 'Med', 'High'];
   if (camHud) {
     const viewLabel = cameraMode === 0 ? '1st' : (cameraMode === 1 ? '3rd Back' : '3rd Front');
-    camHud.innerText = `📷 ${viewLabel} [V] | 🌫️ ${distLabels[renderDistIndex]}`;
+    camHud.innerText = '📷'; camHud.title = viewLabel + ' — press V to switch';
   }
   if (cameraMode === 0) { // First person
     camera.position.set(player.pos.x, player.pos.y + player.currEyeHeight - player.landDip * 0.5, player.pos.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
-    playerModel.group.visible = false;
+    playerModel.group.visible = false;   // 1P: own body hidden, viewmodel arm+item only
     inHandGroup.visible = true;
     heldItem3P.visible = false;
   } else if (cameraMode === 1) { // 3rd Person Back
@@ -4910,9 +5224,22 @@ function updatePlayer(dt) {
     camera.rotation.set(-player.pitch, player.yaw + Math.PI, 0, 'YXZ');
   }
 
+  // Strafe lean (camera roll into A/D)
+  const strafe = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0) + (isMobile ? mobileInput.x : 0);
+  player.__lean = THREE.MathUtils.lerp(player.__lean || 0, -strafe * 0.028, dt * 8);
+  camera.rotation.z += player.__lean;
+
   // Landing bounce detection
   if (!player.wasOnGround && player.onGround) {
-    player.landDip = 0.09;
+    player.landDip = Math.min(0.16, 0.05 + (player.__fallSpeed || 0) * 0.008);
+    if (window.__qol) window.__qol.onLand(player.__fallSpeed || 0);
+    player.__squash = Math.min(1, (player.__fallSpeed || 0) / 14);
+  }
+  if (player.__squash > 0 && playerModel.group) {
+    player.__squash = Math.max(0, player.__squash - dt * 5);
+    const sq = 1 - Math.sin(player.__squash * Math.PI) * 0.14;
+    playerModel.group.scale.set(1 / sq, sq, 1 / sq);
+    if (player.__squash === 0) playerModel.group.scale.set(1, 1, 1);
   }
   player.wasOnGround = player.onGround;
   player.landDip = THREE.MathUtils.lerp(player.landDip || 0, 0, dt * 14.0);
@@ -4955,6 +5282,7 @@ function updatePlayer(dt) {
   let baseRotY = -0.22;
   let baseRotZ = 0.08;
 
+  const walkSpeed = Math.hypot(player.vel.x, player.vel.z); // was undefined: threw every frame, killing bot/generators/mining updates
   // 0. Subtle Idle Breathing Float
   const breath = Math.sin(gameTime * 2.2);
   basePosY += breath * 0.008;
@@ -4962,7 +5290,7 @@ function updatePlayer(dt) {
 
   if (walkSpeed > 0.1) {
     const bobFreq = player.isSprinting ? 18.0 : 12.0;
-    const bobAmp = player.isSprinting ? 0.045 : 0.030;
+    const bobAmp = (window.__qol && !window.__qol.settings.bob) ? 0 : (player.isSprinting ? 0.045 : 0.030);
     const bobX = Math.cos(gameTime * bobFreq) * bobAmp;
     const bobY = Math.abs(Math.sin(gameTime * bobFreq)) * bobAmp * 1.8;
     // Smoother bobbing
@@ -5169,153 +5497,263 @@ function respawnPlayer() {
   showToast('RESPAWNED! Defend your bed!');
 }
 
-// ---------------- MINECRAFT BOT AI ----------------
+/* ================= BOT AI v1.4 — readable, stronger =================
+   State machine: GATHER -> SHOP -> BRIDGE (straight lane to mid, then to
+   player base) -> ATTACK_BED / FIGHT (strafe, combo, block-place, retreat)
+   -> RETREAT/HEAL -> DEFEND own bed. Difficulty scales with match time.
+   Every hit is telegraphed: windup swing + whoosh first, damage lands
+   0.18s later only if still in range, with hit-direction arc for player. */
+const BOT_HOME = { gen: [-8.5, -52.5], shop: [9.5, -56.5], bed: [0.5, -63.5], spawn: [0.5, -58.5] };
+const BOT_TARGET = { bed: [0.5, 63.5], gen: [-8.5, 52.5] };
+function botShop() {
+  // Buy in priority order, one purchase per shop visit tick.
+  const buy = (cond, fn) => { if (cond) { fn(); return true; } return false; };
+  if (buy(bot.blocksInBag < 24 && bot.iron >= 4, () => { bot.iron -= 4; bot.blocksInBag += 16; })) return;
+  if (buy(bot.swordTier < 2 && bot.iron >= 10, () => { bot.iron -= 10; bot.swordTier = 2; })) return;
+  if (buy(bot.armorTier < 1 && bot.iron >= 40, () => { bot.iron -= 40; bot.armorTier = 1; botModel.equipArmor && botModel.equipArmor(1); })) return;
+  if (buy(!bot.__pick && bot.iron >= 10, () => { bot.iron -= 10; bot.__pick = 1; })) return;
+  if (buy(bot.swordTier < 3 && bot.gold >= 7, () => { bot.gold -= 7; bot.swordTier = 3; })) return;
+  if (buy(bot.armorTier < 2 && bot.gold >= 12, () => { bot.gold -= 12; bot.armorTier = 2; botModel.equipArmor && botModel.equipArmor(2); })) return;
+  if (buy((bot.__apples || 0) < 1 && bot.gold >= 3, () => { bot.gold -= 3; bot.__apples = (bot.__apples || 0) + 1; })) return;
+  if (buy(bot.swordTier < 4 && bot.emerald >= 4, () => { bot.emerald -= 4; bot.swordTier = 4; })) return;
+  if (buy(bot.armorTier < 3 && bot.emerald >= 6, () => { bot.emerald -= 6; bot.armorTier = 3; botModel.equipArmor && botModel.equipArmor(3); })) return;
+}
+function botNeedsShop() {
+  return bot.blocksInBag < 16 || (bot.swordTier < 2 && bot.iron >= 10) ||
+    (bot.armorTier < 1 && bot.iron >= 40) || (bot.swordTier < 3 && bot.gold >= 7) ||
+    (bot.armorTier < 2 && bot.gold >= 12) || (bot.emerald >= 4 && bot.swordTier < 4) ||
+    (bot.emerald >= 6 && bot.armorTier < 3);
+}
 function updateBot(dt) {
   if (bot.dead) {
     bot.respawnTimer -= dt;
     if (bot.respawnTimer <= 0 && bot.bedAlive) {
-      bot.dead = false;
-      bot.hp = bot.maxHp; bot.__riseT = 0;
-      bot.pos.set(0.5, 1.0, -45.5);
-      bot.vel.set(0, 0, 0);
-      bot.onGround = true;
-      bot.mesh.visible = true;
-      if (bot.marker) bot.marker.visible = true;
+      bot.dead = false; bot.hp = bot.maxHp; bot.__riseT = 0;
+      bot.pos.set(BOT_HOME.spawn[0], 1.0, BOT_HOME.spawn[1]);
+      bot.vel.set(0, 0, 0); bot.onGround = true; bot.state = 'GATHER'; bot.stateTimer = 0;
+      bot.mesh.visible = true; if (bot.marker) bot.marker.visible = true;
     }
     return;
   }
-
   bot.stateTimer += dt;
   if (bot.attackCooldown > 0) bot.attackCooldown -= dt;
+  const diff = Math.min(3, 1 + gameTime / 100);            // difficulty ramps over time
+  bot.__diff = diff;
+  const speed = 3.7 + diff * 0.45;                          // 4.15 -> 5.05
+  const distP = bot.pos.distanceTo(player.pos);
+  const distOwnBed = Math.hypot(bot.pos.x - BOT_HOME.bed[0], bot.pos.z - BOT_HOME.bed[1]);
+  const playerAtBotBase = !player.dead && player.pos.z < -38;
+  const playerNearBotBed = !player.dead && Math.hypot(player.pos.x - BOT_HOME.bed[0], player.pos.z - BOT_HOME.bed[1]) < 14;
 
-  const distToPlayer = bot.pos.distanceTo(player.pos);
-  const distToBlueBed = bot.pos.distanceTo(new THREE.Vector3(0.5, 1.0, 45.5));
-
-  if (!player.dead && distToPlayer < 10) {
-    bot.state = 'CHASE';
-  } else if (distToBlueBed < 6 && player.bedAlive) {
-    bot.state = 'ATTACK_BED';
-  } else if (bot.stateTimer > 15) {
-    bot.state = 'BRIDGE';
-  } else {
-    bot.state = 'GATHER';
-  }
-
-  let target = new THREE.Vector3(0.5, 1, -38.5);
-
-  if (bot.state === 'GATHER') {
-    target.set(0.5, 1, -38.5);
-    if (bot.iron >= 16 && bot.blocksInBag < 16) {
-      bot.iron -= 16;
-      bot.blocksInBag += 32;
-    }
-    // Gear progression: bot shops like a player, so late-game fights escalate
-    // and its armour/sword visuals match its strength.
-    if (bot.armorTier < 1 && bot.iron >= 40) { bot.iron -= 40; bot.armorTier = 1; if (botModel.equipArmor) botModel.equipArmor(1); }
-    else if (bot.swordTier < 2 && bot.iron >= 10) { bot.iron -= 10; bot.swordTier = 2; }
-    else if (bot.armorTier < 2 && bot.gold >= 12) { bot.gold -= 12; bot.armorTier = 2; if (botModel.equipArmor) botModel.equipArmor(2); }
-    else if (bot.swordTier < 3 && bot.gold >= 7) { bot.gold -= 7; bot.swordTier = 3; }
-  } else if (bot.state === 'BRIDGE') {
-    target.set(0.5, 1, 45.5);
-
-    // Auto-place bridge under bot
-    const bgx = Math.floor(bot.pos.x);
-    const bgy = Math.floor(bot.pos.y - 0.2);
-    const bgz = Math.floor(bot.pos.z);
-    if (getBlock(bgx, bgy, bgz) === BlockType.AIR && bot.blocksInBag > 0) {
-      setBlock(bgx, bgy, bgz, BlockType.RED_WOOL, false);
-      bot.blocksInBag--;
-    }
-  } else if (bot.state === 'ATTACK_BED') {
-    target.set(0.5, 1, 45.5);
-    if (player.bedAlive && bot.attackCooldown <= 0) {
-      bot.attackCooldown = 0.9;
-      sfx.playHit();
-      player.hp -= 15;
-      showToast('⚠️ ENEMY IS ATTACKING YOUR BED! ⚠️');
-      if (Math.random() < 0.28) {
-        player.bedAlive = false;
-        scene.remove(blueBedMesh);
-        sfx.playBedDestroy();
-        showToast('💥 YOUR BED WAS DESTROYED! 💥');
-        document.getElementById('sbBlueBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
+  /* ---- pending telegraphed hit lands ---- */
+  if (bot.__pendingHit != null) {
+    bot.__pendingHit -= dt;
+    if (bot.__pendingHit <= 0) {
+      bot.__pendingHit = null;
+      if (!player.dead && distP < 2.9) {                    // dodgeable: step out and it whiffs
+        let dmg = [0, 16, 22, 28, 36][bot.swordTier] || 16;
+        let pArmor = [0, 0.2, 0.4, 0.6][player.armorTier] || 0;
+        let finalDmg = Math.round(dmg * (1 - pArmor) * (0.9 + diff * 0.07));
+        if (player.isBlocking) finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
+        player.hp -= finalDmg; player.hitRecoil = 0.16;
+        sfx.playHurt(); sfx.playHit();
+        if (window.__qol) window.__qol.hurtFrom(bot.pos);   // red arc = where it came from
+        if (typeof triggerShake === 'function') triggerShake(0.14, 0.14);
+        spawnBreakParticles(player.pos.clone().setY(player.pos.y + 1.3), 0xef4444, 8);
+        const kb = new THREE.Vector3().subVectors(player.pos, bot.pos); kb.y = 0; kb.normalize();
+        player.vel.x += kb.x * (6.5 + diff); player.vel.z += kb.z * (6.5 + diff);
+        player.vel.y = Math.max(player.vel.y, 4.6);
+        updateHUD();
+        if (player.hp <= 0) handlePlayerDeath();
+      } else {
+        sfx.playSwing();                                    // whiff whoosh = you dodged
       }
     }
-  } else if (bot.state === 'CHASE') {
-    target.copy(player.pos);
-    if (distToPlayer < 2.2 && bot.attackCooldown <= 0) {
-      bot.attackCooldown = 0.85;
-      bot.swingTimer = 0.28; bot.__swingCombo = ((bot.__swingCombo || 0) + 1) % 3;
-      let dmg = [0, 18, 24, 30, 38][bot.swordTier] || 18; // scales with bought sword tier
-      let pArmor = player.armorTier === 1 ? 0.2 : (player.armorTier === 2 ? 0.4 : (player.armorTier === 3 ? 0.6 : 0));
-      let finalDmg = Math.round(dmg * (1 - pArmor));
-      if (player.isBlocking) finalDmg = Math.max(1, Math.round(finalDmg * 0.75));
-      player.hp -= finalDmg;
-      player.hitRecoil = 0.15;
-      sfx.playHurt();
+  }
 
-      const kb = new THREE.Vector3().subVectors(player.pos, bot.pos).normalize();
-      player.vel.x += kb.x * 7.5;
-      player.vel.z += kb.z * 7.5;
-      player.vel.y = 5.0;
-      updateHUD();
+  // Bot utility: fireball at range (telegraphed toast so player can dodge)
+  bot.botUtilCd = (bot.botUtilCd == null ? 18 : bot.botUtilCd) - dt;
+  if (bot.botUtilCd <= 0 && distP > 9 && distP < 30 && !player.dead && typeof projectiles !== 'undefined') {
+    bot.botUtilCd = 22;
+    const fb = new THREE.Mesh(new THREE.SphereGeometry(0.28,10,10), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    fb.position.copy(bot.pos).add(new THREE.Vector3(0,1.6,0)); scene.add(fb);
+    const dir = player.pos.clone().add(new THREE.Vector3(0,1,0)).sub(fb.position).normalize();
+    projectiles.push({ kind: 'bot_fireball', mesh: fb, vel: dir.multiplyScalar(20), life: 5 });
+    showToast('🔥 Bot threw a fireball — MOVE!');
+  }
+  /* ---- choose state ---- */
+  const geared = bot.swordTier >= 2 && bot.blocksInBag >= 16;
+  if (bot.hp <= 32 && distP < 12 && bot.bedAlive) bot.state = 'RETREAT';
+  else if (playerNearBotBed && bot.bedAlive && distOwnBed > 6) bot.state = 'DEFEND';
+  else if (!player.dead && distP < 9 && (bot.state === 'FIGHT' || distP < 6.5 || playerAtBotBase)) bot.state = 'FIGHT';
+  else if (bot.state === 'RETREAT' && bot.hp < 75) { /* keep retreating/healing */ }
+  else if (botNeedsShop() && bot.pos.z < -38) bot.state = 'SHOP';
+  else if (!geared && bot.stateTimer < 26 && bot.pos.z < -38) bot.state = 'GATHER';
+  else if (Math.hypot(bot.pos.x - BOT_TARGET.bed[0], bot.pos.z - BOT_TARGET.bed[1]) < 5.5 && player.bedAlive) bot.state = 'ATTACK_BED';
+  else bot.state = 'BRIDGE';
 
-      if (player.hp <= 0) handlePlayerDeath();
+  let tx = BOT_HOME.gen[0], tz = BOT_HOME.gen[1], moveSpeed = speed, faceTarget = null;
+  bot.__heldSlot = { type: 'weapon', name: 'Sword' };
+
+  if (bot.state === 'GATHER') {
+    // stand on generator, scoop nearest drop
+    let best = null, bd = 14;
+    resourceDrops.forEach(d => { const dd = bot.pos.distanceTo(d.mesh.position); if (dd < bd) { bd = dd; best = d; } });
+    if (best) { tx = best.mesh.position.x; tz = best.mesh.position.z; }
+    if (bot.iron >= 24 && bot.blocksInBag < 32) { bot.iron -= 4; bot.blocksInBag += 16; }
+  } else if (bot.state === 'SHOP') {
+    tx = BOT_HOME.shop[0]; tz = BOT_HOME.shop[1];
+    if (Math.hypot(bot.pos.x - tx, bot.pos.z - tz) < 2.2) { botShop(); if (!botNeedsShop()) bot.state = 'BRIDGE'; }
+  } else if (bot.state === 'DEFEND') {
+    tx = player.pos.x; tz = player.pos.z; faceTarget = player.pos;
+    // wall off own bed once when threatened
+    if (!bot.__bedWalled && bot.blocksInBag >= 6 && distOwnBed < 8) {
+      bot.__bedWalled = true;
+      [[-1, 1], [0, 1], [1, 1], [-1, 0], [1, 0]].forEach(([ox, oz]) => {
+        if (getBlock(ox, 1, -64 + oz) === BlockType.AIR) { setBlock(ox, 1, -64 + oz, BlockType.RED_WOOL, false); bot.blocksInBag--; }
+      });
     }
+    if (distP < 7) bot.state = 'FIGHT';
+  } else if (bot.state === 'RETREAT') {
+    tx = BOT_HOME.gen[0]; tz = BOT_HOME.gen[1]; faceTarget = player.pos;
+    if ((bot.__apples || 0) > 0 && bot.hp < 70 && !bot.__eating) {
+      bot.__eating = 1.4; bot.__apples--; bot.__heldSlot = { type: 'consume', name: 'G-Apple' };
+    }
+    if (bot.__eating > 0) { bot.__eating -= dt; bot.__heldSlot = { type: 'consume', name: 'G-Apple' };
+      if (bot.__eating <= 0) bot.hp = Math.min(bot.maxHp, bot.hp + 45); }
+    if (distP > 14 && bot.hp >= 60) bot.state = 'GATHER';
+    // drop a block behind to slow pursuit
+    if (distP < 5 && bot.blocksInBag > 0 && (bot.__blockCd || 0) <= 0) {
+      bot.__blockCd = 0.8;
+      const bx = Math.floor(bot.pos.x), bz = Math.floor(bot.pos.z + 1.2);
+      if (getBlock(bx, Math.floor(bot.pos.y), bz) === BlockType.AIR) { setBlock(bx, Math.floor(bot.pos.y), bz, BlockType.RED_WOOL, false); bot.blocksInBag--; }
+    }
+  } else if (bot.state === 'BRIDGE') {
+    // straight lane: align x to 0.5, go mid (emerald detour if geared), then player base
+    const wantEmerald = bot.swordTier >= 3 && bot.armorTier >= 2 && bot.emerald < 4 && gameTime > 150;
+    if (bot.pos.z < -16) { tx = 0.5; tz = -8; }
+    else if (wantEmerald && Math.abs(bot.pos.z) < 16 && bot.emerald < 2) { tx = 3.5; tz = 0.5; }
+    else if (bot.pos.z < 38) { tx = 0.5; tz = 44; }
+    else { tx = BOT_TARGET.bed[0]; tz = BOT_TARGET.bed[1]; }
+    bot.__heldSlot = { type: 'block', name: 'Wool', blockType: BlockType.RED_WOOL };
+    // bridge only the block under/ahead on the lane — never random scatter
+    const aheadZ = bot.pos.z + Math.sign(tz - bot.pos.z || 1) * 0.9;
+    const gx = Math.floor(0.5), gy = Math.floor(bot.pos.y - 0.2), gz = Math.floor(aheadZ);
+    if (Math.abs(bot.pos.x - 0.5) < 1.6 && getBlock(gx, gy, gz) === BlockType.AIR && bot.blocksInBag > 0) {
+      setBlock(gx, gy, gz, BlockType.RED_WOOL, false); bot.blocksInBag--;
+      bot.__placeAnim = 0.22;
+    }
+    if (bot.blocksInBag <= 0 && bot.pos.z < 0) bot.state = 'GATHER';
+  } else if (bot.state === 'ATTACK_BED') {
+    tx = BOT_TARGET.bed[0]; tz = BOT_TARGET.bed[1] - 2.2;
+    faceTarget = new THREE.Vector3(BOT_TARGET.bed[0], 1.4, BOT_TARGET.bed[1]);
+    bot.__heldSlot = bot.__pick ? { type: 'tool', name: 'Pickaxe', toolType: 'pickaxe', tier: bot.__pick }
+                                 : { type: 'weapon', name: 'Sword' };
+    if (player.bedAlive && bot.attackCooldown <= 0 && Math.hypot(bot.pos.x - tx, bot.pos.z - tz) < 2.6) {
+      bot.attackCooldown = 0.85; bot.swingTimer = 0.3;
+      bot.__swingCombo = ((bot.__swingCombo || 0) + 1) % 3;
+      sfx.playSwing();
+      bot.__bedHits = (bot.__bedHits || 0) + 1;             // 3 readable hits, interruptible
+      spawnBreakParticles(new THREE.Vector3(0.5, 1.6, 63.5), 0x3b82f6, 12);
+      if (bot.__bedHits === 1) showToast('⚠️ ENEMY IS BREAKING YOUR BED! ⚠️');
+      if (window.__qol) window.__qol.hurtFrom(bot.pos);
+      if (bot.__bedHits >= 3) {
+        player.bedAlive = false; bot.__bedHits = 0;
+        if (blueBedMesh) { scene.remove(blueBedMesh); blueBedMesh = null; }
+        if (typeof bedCellsBlue !== 'undefined') bedCellsBlue.clear();
+        sfx.playBedDestroy();
+        showToast('💥 YOUR BED WAS DESTROYED! 💥');
+        if (window.__qol) window.__qol.banner('💥 BED DESTROYED!', 'No more respawns — survive!', '#f87171');
+        document.getElementById('sbBlueBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
+        bot.state = 'FIGHT';
+      }
+    }
+  } else if (bot.state === 'FIGHT') {
+    faceTarget = player.pos;
+    const strafeDir = Math.sin(gameTime * (1.6 + diff * 0.5) + (bot.__strafeSeed || (bot.__strafeSeed = Math.random() * 9))) > 0 ? 1 : -1;
+    const toP = new THREE.Vector3().subVectors(player.pos, bot.pos); toP.y = 0;
+    const d = Math.max(0.001, toP.length()); toP.normalize();
+    const orbit = d > 2.6 ? 1 : (d < 1.7 ? -0.55 : 0.12);   // close in, don't hug
+    tx = bot.pos.x + toP.x * orbit * 3 + (-toP.z) * strafeDir * (1.1 + diff * 0.35);
+    tz = bot.pos.z + toP.z * orbit * 3 + (toP.x) * strafeDir * (1.1 + diff * 0.35);
+    moveSpeed = speed * 1.08;
+    // jump-crit occasionally at higher difficulty
+    if (bot.onGround && d < 3 && diff > 1.6 && Math.random() < dt * 0.5) bot.vel.y = 7.6;
+    // block-place to gain height / cut off, readable and limited
+    if ((bot.__blockCd || 0) <= 0 && bot.blocksInBag > 4 && d > 2.2 && d < 4.5 && Math.random() < dt * (0.25 + diff * 0.2)) {
+      bot.__blockCd = 1.6;
+      const bx = Math.floor(bot.pos.x + toP.x), bz = Math.floor(bot.pos.z + toP.z);
+      if (getBlock(bx, Math.floor(bot.pos.y), bz) === BlockType.AIR) {
+        setBlock(bx, Math.floor(bot.pos.y), bz, BlockType.RED_WOOL, false); bot.blocksInBag--; bot.__placeAnim = 0.22;
+      }
+    }
+    // telegraphed combo swing
+    if (!player.dead && d < 2.75 && bot.attackCooldown <= 0 && bot.__pendingHit == null) {
+      bot.attackCooldown = Math.max(0.55, 0.95 - diff * 0.13);
+      bot.swingTimer = 0.3; bot.__swingCombo = ((bot.__swingCombo || 0) + 1) % 3;
+      bot.__pendingHit = 0.18;                              // windup: see it, dodge it
+      sfx.playSwing();
+      spawnBreakParticles(bot.pos.clone().setY(bot.pos.y + 1.35), 0xfca5a5, 5);
+    }
+    if (distP > 13 && !playerAtBotBase) bot.state = 'BRIDGE';
   }
+  if (bot.__blockCd > 0) bot.__blockCd -= dt;
+  if (bot.__placeAnim > 0) bot.__placeAnim -= dt;
 
-  // Move bot towards target
-  const toT = new THREE.Vector3().subVectors(target, bot.pos);
-  toT.y = 0;
-  if (toT.length() > 0.6) {
+  /* ---- steering with void guard ---- */
+  const toT = new THREE.Vector3(tx - bot.pos.x, 0, tz - bot.pos.z);
+  const distT = toT.length();
+  if (distT > 0.55) {
     toT.normalize();
-    bot.vel.x = toT.x * 3.6;
-    bot.vel.z = toT.z * 3.6;
-    bot.yaw = Math.atan2(toT.x, toT.z);
-  } else {
-    bot.vel.x = 0;
-    bot.vel.z = 0;
-  }
+    const aheadX = Math.floor(bot.pos.x + toT.x * 1.1), aheadZ = Math.floor(bot.pos.z + toT.z * 1.1);
+    const groundY = Math.floor(bot.pos.y - 0.2);
+    const footing = getBlock(aheadX, groundY, aheadZ) !== BlockType.AIR ||
+                    getBlock(aheadX, groundY - 1, aheadZ) !== BlockType.AIR;
+    if (!footing && bot.state !== 'BRIDGE' && bot.onGround) {
+      bot.vel.x *= 0.4; bot.vel.z *= 0.4;                   // don't walk off edges
+      if (bot.blocksInBag > 0) { setBlock(aheadX, groundY, aheadZ, BlockType.RED_WOOL, false); bot.blocksInBag--; }
+    } else {
+      const accel = bot.onGround ? 14 : 5;
+      bot.vel.x += (toT.x * moveSpeed - bot.vel.x) * Math.min(1, accel * dt);
+      bot.vel.z += (toT.z * moveSpeed - bot.vel.z) * Math.min(1, accel * dt);
+    }
+    const face = faceTarget || { x: tx, z: tz };
+    const wantYaw = Math.atan2(-(face.x - bot.pos.x), -(face.z - bot.pos.z));
+    let dy = wantYaw - bot.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    bot.yaw += dy * Math.min(1, dt * 10);
+    // hop up 1-block steps / onto bridge lane
+    if (bot.onGround && footing && getBlock(aheadX, Math.floor(bot.pos.y), aheadZ) !== BlockType.AIR)
+      bot.vel.y = 7.4;
+  } else { bot.vel.x *= 0.8; bot.vel.z *= 0.8; }
 
   bot.vel.y -= GRAVITY * dt;
   moveEntityMinecraft(bot, bot.vel.x * dt, bot.vel.y * dt, bot.vel.z * dt, false);
-
-  if (bot.pos.y < VOID_Y) handleBotDeath();
+  if (bot.pos.y < VOID_Y) { handleBotDeath(); return; }
 
   bot.mesh.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
   bot.mesh.rotation.y = bot.yaw + (botModel.facing || 0);
-  updateHeldItemFor(bot.held, botModel,
-    bot.state === 'BRIDGE' ? { type: 'block', name: 'Wool', blockType: BlockType.RED_WOOL } : { type: 'weapon', name: 'Sword' },
-    bot.swordTier);
+  updateHeldItemFor(bot.held, botModel, bot.__heldSlot, bot.swordTier);
+  if (bot.held.pop > 0) { bot.held.pop = Math.max(0, bot.held.pop - dt * 5);
+    const ps = 0.7 * (1 + Math.sin(bot.held.pop * Math.PI) * 0.18); bot.held.group.scale.setScalar(ps); }
 
-  // Bot animation: same engine as player (walk/idle/slash/hurt/death/rise)
   if (bot.swingTimer > 0) bot.swingTimer = Math.max(0, bot.swingTimer - dt);
   if (window.__anim) {
     window.__anim.pose(botModel, {
-      t: gameTime, speed: Math.hypot(bot.vel.x, bot.vel.z), sprint: false,
+      t: gameTime, speed: Math.hypot(bot.vel.x, bot.vel.z), sprint: bot.state === 'FIGHT' || bot.state === 'RETREAT',
       onGround: bot.onGround, velY: bot.vel.y, sneak: false,
-      swingP: bot.swingTimer > 0 ? 1 - bot.swingTimer / 0.28 : -1,
+      swingP: bot.swingTimer > 0 ? 1 - bot.swingTimer / 0.3 : -1,
       combo: bot.__swingCombo || 0, blocking: false,
-      action: bot.state === 'BRIDGE' ? 'place' : null,
-      actionP: (gameTime * 2.2) % 1,
+      action: bot.__placeAnim > 0 ? 'place' : (bot.state === 'BRIDGE' ? 'place' : null),
+      actionP: bot.__placeAnim > 0 ? 1 - bot.__placeAnim / 0.22 : (gameTime * 2.2) % 1,
       hurt: Math.min(1, (bot.hitFlash || 0) / 0.2),
       deadP: -1, riseP: bot.__riseT != null && bot.__riseT < 1 ? (bot.__riseT += dt * 1.8) : -1
     }, dt);
   }
-  // Bot damage flash effect (only the procedural Steve has these mats)
-  if (bot.hitFlash > 0) {
-    bot.hitFlash -= dt;
-    if (botModel.torso && botModel.head && botModel.torso.material && botModel.head.material) {
-      botModel.torso.material.color.setHex(0xff0000);
-      botModel.head.material.color.setHex(0xff8888);
-    }
-  } else {
-    if (botModel.torso && botModel.head && botModel.torso.material && botModel.head.material) {
-      botModel.torso.material.color.setHex(0xdc2626);
-      botModel.head.material.color.setHex(0xfbcfe8);
-    }
-  }
+  if (bot.hitFlash > 0) bot.hitFlash -= dt;
 }
+
 
 function handleBotDeath() {
   bot.dead = true;
@@ -5326,10 +5764,13 @@ function handleBotDeath() {
 
   if (bot.bedAlive) {
     bot.respawnTimer = 5.0;
-    showToast('⚔️ ENEMY ELIMINATED! (Respawning in 5s)');
+    if (window.__qol) { window.__qol.banner('⚔️ ELIMINATED!', 'Enemy respawns in 5s'); window.__qol.feed('⚔️ You eliminated ENEMY BOT'); }
   } else {
     player.finalKills++;
-    showToast('🏆 FINAL KILL! ENEMY ELIMINATED! 🏆');
+    if (window.__qol) { window.__qol.banner('🏆 FINAL KILL!', 'Enemy eliminated for good', '#facc15'); window.__qol.feed('🏆 FINAL KILL — ENEMY BOT is out!'); }
+    spawnBreakParticles(bot.pos.clone().setY(bot.pos.y + 1.2), 0xfacc15, 42);
+    spawnBreakParticles(bot.pos.clone().setY(bot.pos.y + 1.2), 0x38bdf8, 28);
+    if (window.__anim) window.__anim.startEmote('victory');
     document.getElementById('sbRedBed').innerHTML = '<span class="sb-dead">[X] ELIMINATED</span>';
     setTimeout(() => endGame(true), 2000);
   }
@@ -5342,12 +5783,19 @@ const shopCatalog = {
     { id: 'wool', name: 'Wool x16', desc: 'Blocks for bridging', cost: 4, res: 'iron', count: 16, type: 'block', blockType: BlockType.BLUE_WOOL },
     { id: 'wood', name: 'Oak Wood x12', desc: 'Resistant to fireballs', cost: 12, res: 'iron', count: 12, type: 'block', blockType: BlockType.PLANKS },
     { id: 'endstone', name: 'End Stone x8', desc: 'High blast resistance', cost: 24, res: 'iron', count: 8, type: 'block', blockType: BlockType.ENDSTONE },
-    { id: 'obsidian', name: 'Obsidian x4', desc: 'Blast-proof bed defense', cost: 4, res: 'emerald', count: 4, type: 'block', blockType: BlockType.OBSIDIAN }
+    { id: 'obsidian', name: 'Obsidian x4', desc: 'Blast-proof bed defense', cost: 4, res: 'emerald', count: 4, type: 'block', blockType: BlockType.OBSIDIAN },
+    { id: 'glass', name: 'Glass x8', desc: 'See-through blast-resistant', cost: 12, res: 'iron', count: 8, type: 'block', blockType: BlockType.GLASS },
+    { id: 'ladder', name: 'Ladder x8', desc: 'Climb walls fast', cost: 8, res: 'iron', count: 8, type: 'block', blockType: BlockType.LADDER }
   ],
   weapons: [
     { id: 'stone_sword', name: 'Stone Sword', desc: '+30 Attack Damage', cost: 10, res: 'iron', tier: 2, type: 'weapon' },
     { id: 'iron_sword', name: 'Iron Sword', desc: '+45 Attack Damage', cost: 7, res: 'gold', tier: 3, type: 'weapon' },
-    { id: 'dia_sword', name: 'Knight Sword T3', desc: '+65 Attack Damage — Aniz original blade', cost: 4, res: 'emerald', tier: 4, type: 'weapon' }
+    { id: 'dia_sword', name: 'Knight Sword T3', desc: '+65 Attack Damage — Aniz original blade', cost: 4, res: 'emerald', tier: 4, type: 'weapon' },
+    { id: 'bow', name: 'Bow', desc: 'Right-click shoot arrows', cost: 12, res: 'gold', type: 'utility', util: 'bow', nameInInv: 'Bow' },
+    { id: 'arrows', name: 'Arrows x8', desc: 'Ammo for bow/crossbow', cost: 2, res: 'gold', type: 'utility', util: 'arrows', nameInInv: 'Arrows', count: 8 },
+    { id: 'crossbow', name: 'Crossbow', desc: 'Faster, harder arrows', cost: 6, res: 'emerald', type: 'utility', util: 'crossbow', nameInInv: 'Crossbow' },
+    { id: 'spear', name: 'Spear', desc: 'Long reach, big knockback', cost: 6, res: 'gold', type: 'utility', util: 'spear', nameInInv: 'Spear' },
+    { id: 'kb_stick', name: 'Knockback Stick', desc: 'Launch enemies off islands', cost: 5, res: 'gold', type: 'utility', util: 'kb_stick', nameInInv: 'KB Stick' }
   ],
   armor: [
     { id: 'chain_armor', name: 'Chainmail Armor', desc: '20% Damage Reduction', cost: 40, res: 'iron', tier: 1, type: 'armor' },
@@ -5359,16 +5807,29 @@ const shopCatalog = {
     { id: 'wood_pick', name: 'Wood Pickaxe', desc: 'Break stone & wood', cost: 10, res: 'iron', toolType: 'pickaxe', tier: 1, type: 'tool' },
     { id: 'iron_pick', name: 'Iron Pickaxe', desc: 'Fast mining speed', cost: 20, res: 'iron', toolType: 'pickaxe', tier: 2, type: 'tool' },
     { id: 'wood_axe', name: 'Wood Axe', desc: 'Chop wood blocks fast', cost: 10, res: 'iron', toolType: 'axe', tier: 1, type: 'tool' },
-    { id: 'iron_axe', name: 'Iron Axe', desc: 'Very fast wood chopping', cost: 20, res: 'iron', toolType: 'axe', tier: 2, type: 'tool' }
+    { id: 'iron_axe', name: 'Iron Axe', desc: 'Very fast wood chopping', cost: 20, res: 'iron', toolType: 'axe', tier: 2, type: 'tool' },
+    { id: 'dia_pick', name: 'Diamond Pickaxe', desc: 'Shreds stone & obsidian', cost: 3, res: 'gold', toolType: 'pickaxe', tier: 3, type: 'tool' },
+    { id: 'dia_axe', name: 'Diamond Axe', desc: 'Instant wood chopping', cost: 3, res: 'gold', toolType: 'axe', tier: 3, type: 'tool' }
   ],
   utility: [
-    { id: 'gapple', name: 'Golden Apple', desc: '+45 HP & Absorption', cost: 3, res: 'gold', type: 'consume', nameInInv: 'G-Apple', count: 1 }
+    { id: 'gapple', name: 'Golden Apple', desc: '+45 HP & Absorption', cost: 3, res: 'gold', type: 'consume', nameInInv: 'G-Apple', count: 1 },
+    { id: 'tnt', name: 'TNT', desc: 'Place it — big explosion', cost: 4, res: 'gold', type: 'utility', util: 'tnt', nameInInv: 'TNT' },
+    { id: 'fireball', name: 'Fireball', desc: 'Throw: blast + knockback', cost: 40, res: 'iron', type: 'utility', util: 'fireball', nameInInv: 'Fireball' },
+    { id: 'pearl', name: 'Ender Pearl', desc: 'Throw to teleport there', cost: 4, res: 'emerald', type: 'utility', util: 'pearl', nameInInv: 'Pearl' },
+    { id: 'jump_potion', name: 'Jump Potion', desc: 'Super jump 45s', cost: 1, res: 'emerald', type: 'utility', util: 'jump_potion', nameInInv: 'Jump Pot' },
+    { id: 'speed_potion', name: 'Speed Potion', desc: 'Fast movement 45s', cost: 1, res: 'emerald', type: 'utility', util: 'speed_potion', nameInInv: 'Speed Pot' },
+    { id: 'bridge_egg', name: 'Bridge Egg', desc: 'Throw: auto-builds bridge', cost: 2, res: 'emerald', type: 'utility', util: 'bridge_egg', nameInInv: 'Bridge Egg' },
+    { id: 'water_bucket', name: 'Water Bucket', desc: 'Safe landing / slow zone', cost: 6, res: 'gold', type: 'utility', util: 'water_bucket', nameInInv: 'Water' },
+    { id: 'sponge', name: 'Sponge', desc: 'Soaks water, pushes enemies', cost: 6, res: 'gold', type: 'utility', util: 'sponge', nameInInv: 'Sponge' },
+    { id: 'popup_tower', name: 'Pop-Up Tower', desc: 'Instant wool tower', cost: 24, res: 'iron', type: 'utility', util: 'popup_tower', nameInInv: 'Tower' }
   ],
   upgrades: [
-    { id: 'sharpness', name: 'Sharpness I', desc: '+15% Sword Damage', cost: 4, res: 'diamond', type: 'upgrade', prop: 'sharpness', upgradeType: 'sharpness' },
-    { id: 'protection', name: 'Protection I', desc: '+10% Armor Protection', cost: 2, res: 'diamond', type: 'upgrade', prop: 'protection', upgradeType: 'protection' },
-    { id: 'forge', name: 'Iron/Gold Forge', desc: '+30% Island Spawner Speed', cost: 2, res: 'diamond', type: 'upgrade', prop: 'forgeLevel', upgradeType: 'forge' },
-    { id: 'haste', name: 'Haste I', desc: '+25% Mining Speed', cost: 2, res: 'diamond', type: 'upgrade', prop: 'hasteLevel', upgradeType: 'haste' }
+    { id: 'sharpness', name: 'Sharpness', desc: '+15% Sword Damage / tier', maxTier: 3, cost: 4, res: 'diamond', type: 'upgrade', prop: 'sharpness', upgradeType: 'sharpness' },
+    { id: 'protection', name: 'Protection', desc: '+10% Armor Protection / tier', maxTier: 3, cost: 2, res: 'diamond', type: 'upgrade', prop: 'protection', upgradeType: 'protection' },
+    { id: 'forge', name: 'Iron/Gold Forge', desc: '+30% Spawner Speed / tier', maxTier: 3, cost: 2, res: 'diamond', type: 'upgrade', prop: 'forgeLevel', upgradeType: 'forge' },
+    { id: 'haste', name: 'Haste', desc: '+25% Mining Speed / tier', cost: 2, res: 'diamond', type: 'upgrade', prop: 'hasteLevel', upgradeType: 'haste', maxTier: 3 },
+    { id: 'heal_pool', name: 'Heal Pool', desc: 'Regen HP at your base / tier', cost: 3, res: 'diamond', type: 'upgrade', prop: 'healPool', upgradeType: 'heal_pool', maxTier: 3 },
+    { id: 'dragon_buff', name: 'Dragon Buff', desc: '+15% damage vs final kills', cost: 5, res: 'diamond', type: 'upgrade', prop: 'dragonBuff', upgradeType: 'dragon_buff', maxTier: 2 }
   ]
 };
 
@@ -5398,23 +5859,23 @@ function renderShop() {
     const iconSrc = getItemIcon(it.id);
     const costColorClass = it.res === 'iron' ? 'cost-iron' : it.res === 'gold' ? 'cost-gold' : it.res === 'diamond' ? 'cost-diamond' : 'cost-emerald';
 
-    const ownedLabel = owned ? '✓ Equipped' : (!canAfford ? 'Not enough resources' : '');
+    let tierLabel = '';
+    if (it.type === 'upgrade') { const lv = player[it.prop] || 0, mx = it.maxTier || 3;
+      tierLabel = '●'.repeat(lv) + '○'.repeat(Math.max(0, mx - lv)) + ' Tier ' + lv + '/' + mx; }
+    const ownedLabel = owned && it.type !== 'upgrade' ? '✓ Equipped' : (!canAfford ? 'Need ' + (it.cost - player[it.res]) + ' more' : '');
 
     card.innerHTML = `
-      ${iconSrc ? `<img class="shop-icon" src="${iconSrc}" alt="${it.name}">` : ''}
+      ${it.id === 'dia_sword' ? `<img class="shop-icon" style="width:100%;height:74px;object-fit:cover;border-radius:10px" src="sword-t3-preview.png" alt="Knight Sword Tier 3 model preview">` : iconSrc ? `<img class="shop-icon" src="${iconSrc}" alt="${it.name}">` : `<div class="shop-icon" style="display:flex;align-items:center;justify-content:center;font-size:30px">${({tnt:'🧨',fireball:'🔥',pearl:'🟣',jump_potion:'🧪',speed_potion:'⚡',bridge_egg:'🥚',water_bucket:'🪣',sponge:'🧽',popup_tower:'🗼',bow:'🏹',arrows:'➶',crossbow:'🎯',spear:'🔱',kb_stick:'🥢',glass:'🪟',ladder:'🪜',dia_pick:'⛏️',dia_axe:'🪓',heal_pool:'💚',dragon_buff:'🐉'})[it.id] || '📦'}</div>`}
       <div class="shop-item-title">${it.name}</div>
       <div class="shop-item-desc">${it.desc}</div>
       <div class="shop-item-cost">
         <span class="cost-icon ${costColorClass}"></span>
         <span style="color:#facc15">${it.cost} ${it.res.toUpperCase()}</span>
-        ${ownedLabel ? `<span style="color:#4ade80;margin-left:4px;">${ownedLabel}</span>` : ''}
+        ${tierLabel ? `<span style="color:#7dd3fc;margin-left:4px;">${tierLabel}</span>` : ''}${ownedLabel ? `<span style="color:${canAfford ? '#4ade80' : '#f87171'};margin-left:4px;">${ownedLabel}</span>` : ''}
       </div>
     `;
 
-    const canBuy = !owned && canAfford;
-    if (canBuy) {
-      card.onclick = () => buyShopItem(it);
-    }
+    card.onclick = () => buyShopItem(it); // always clickable: greyed items explain cost
     grid.appendChild(card);
   });
 }
@@ -5423,6 +5884,7 @@ function buyShopItem(it) {
   let resVal = player[it.res];
   if (resVal < it.cost) {
     showToast(`Need ${it.cost} ${it.res.toUpperCase()}!`);
+    if (window.__qol) window.__qol.cantAfford();
     return;
   }
 
@@ -5481,6 +5943,16 @@ function buyShopItem(it) {
       }
     }
     showToast(`Purchased ${it.name}!`);
+  } else if (it.type === 'utility') {
+    let done = false;
+    for (let i = 0; i < player.inventory.length; i++) {
+      const sl = player.inventory[i];
+      if (sl && sl.type === 'utility' && sl.util === it.util) { sl.count += (it.count || 1); done = true; break; }
+    }
+    if (!done) for (let i = 0; i < player.inventory.length; i++) {
+      if (!player.inventory[i]) { player.inventory[i] = { name: it.nameInInv || it.name, type: 'utility', util: it.util, count: it.count || 1 }; done = true; break; }
+    }
+    showToast(done ? `Purchased ${it.name}! Right-click to use` : 'Inventory full!');
   } else if (it.type === 'tool') {
     let placed = false;
     for (let i = 0; i < player.inventory.length; i++) {
@@ -5859,7 +6331,21 @@ function updateServerPing(ping) {
 }
 
 // Create room
+let pendingRoomAction = null;
+function ensureOnlineForRooms(action) {
+  let mode = 'local'; try { mode = localStorage.getItem('bwServerMode') || 'local'; } catch (e) {}
+  const onWeb = location.hostname && !['localhost','127.0.0.1'].includes(location.hostname);
+  if (onWeb || mode === 'online') return true;   // already on the shared online server
+  // In the app on Local: rooms would be invisible to friends on the website.
+  try { localStorage.setItem('bwServerMode', 'online'); } catch (e) {}
+  pendingRoomAction = action; wsConnected = false;
+  showToast('🌐 Switching to ONLINE server so friends can join your room...');
+  try { if (ws) ws.close(); } catch (e) {}
+  setTimeout(connectWebSocket, 250);
+  return false;
+}
 function createRoom() {
+  if (!ensureOnlineForRooms('create')) return;
   const nameInput = document.getElementById('createPlayerNameInput');
   const mapSelect = document.querySelector('#createRoomView #mapSelect') || document.getElementById('mapSelect');
 
@@ -5886,6 +6372,7 @@ function createRoom() {
 
 // Join room
 function joinRoom() {
+  if (!ensureOnlineForRooms('join')) return;
   const codeInput = document.getElementById('joinRoomCodeInput');
   const nameInput = document.getElementById('joinPlayerNameInput');
 
@@ -5967,7 +6454,7 @@ function showLobbyHub(data) {
   updateWaitingStatus(roster);
 
   // Add system message
-  addLobbyChatMessage('SYSTEM', `Room ${myRoomCode} ready. ${isHost ? 'Share the code with friends!' : 'Waiting for host to start...'}`, 'system');
+  addLobbyChatMessage('SYSTEM', `🌐 ONLINE room ${myRoomCode} ready — same code = same match. ${isHost ? 'Share the code with friends!' : 'Waiting for host to start...'}`, 'system');
 
   // Sync name input in main hub
   document.getElementById('playerNameInput').value = myPlayerName;
@@ -6145,6 +6632,8 @@ function handleGameStarting(data) {
 
 // Handle GAME_STARTED from server
 function handleGameStarted(data) {
+  if (data.roomCode && myRoomCode && data.roomCode !== myRoomCode) return; // not our match
+  if (gameRunning && isMultiplayer) return; // already in this match
   startMultiplayerGame(data.mapTheme);
 }
 
@@ -6210,6 +6699,10 @@ function startLocalGame() {
   bot.onGround = true;
   bot.mesh.visible = true;
   if (bot.marker) bot.marker.visible = true;
+  bot.swordTier = 1; bot.armorTier = 0; bot.blocksInBag = 16; bot.iron = 0; bot.gold = 0;
+  bot.diamond = 0; bot.emerald = 0; bot.state = 'GATHER'; bot.stateTimer = 0;
+  bot.__bedHits = 0; bot.__bedWalled = false; bot.__apples = 0; bot.__pick = 0; bot.__pendingHit = null;
+  if (botModel.equipArmor) botModel.equipArmor(0);
 
   // UI
   document.getElementById('overlay').style.display = 'none';
@@ -6267,6 +6760,9 @@ ws.onopen = () => {
   console.log('WebSocket connected successfully!');
   wsConnected = true;
   updateConnectionStatus('connected');
+  if (pendingRoomAction) { const a = pendingRoomAction; pendingRoomAction = null;
+    showToast('🌐 Online! ' + (a === 'create' ? 'Creating your room...' : 'Joining room...'));
+    setTimeout(() => a === 'create' ? createRoom() : joinRoom(), 350); }
   showToast('Connected to server!');
   // Request initial ping
   lastPingTime = performance.now();
@@ -6504,11 +7000,47 @@ function detectSilentCrash(now) {
   } catch(e) { /* context already gone — webglcontextlost handles it */ }
 }
 
+let _menuLastRender = 0, _fpsAcc = 0, _fpsFrames = 0, _adaptLast = 0, _pixelScale = 1;
+window.__bwPerf = { fps: 0, drawCalls: 0, triangles: 0, pixelScale: 1, mode: 'menu' };
 function animate(now) {
   requestAnimationFrame(animate);
+  if (document.hidden) { lastTime = now; return; }        // tab hidden: zero work
+  const inLobby = !!(window.__bwLobby && window.__bwLobby.active);
+  const inMenu = !gameRunning && !inLobby;
+  window.__bwPerf.mode = gameRunning ? 'game' : (inLobby ? 'lobby' : 'menu');
+  if (window.__bwPerf.mode !== window.__bwPerf._lastMode) {
+    window.__bwPerf._lastMode = window.__bwPerf.mode;
+    // Menu: don't render the whole match map behind the hub (big FPS win).
+    const showWorld = window.__bwPerf.mode !== 'menu';
+    try { for (const inst of blockInstancers.values()) { inst.frustumCulled = true; if (inst.computeBoundingSphere) inst.computeBoundingSphere(); } } catch (e) {}
+    try { if (blueBedMesh) blueBedMesh.visible = showWorld; if (redBedMesh) redBedMesh.visible = showWorld;
+      genHolograms.forEach(h => h.visible = showWorld);
+      beacons.forEach(b => b.visible = showWorld); } catch (e) {}
+    camera.far = showWorld ? 500 : 160; camera.updateProjectionMatrix();
+  }
+  if (inMenu && now - _menuLastRender < 66) return;        // menu backdrop ~15fps, not full render
+  _menuLastRender = now;
   const dt = Math.min((now - lastTime) / 1000, 0.08);
   lastTime = now;
-
+  // adaptive resolution: drop pixel scale when FPS sags, restore when headroom
+  if (gameRunning && dt > 0) {
+    _fpsAcc += dt; _fpsFrames++;
+    if (now - _adaptLast > 2000 && _fpsFrames > 20) {
+      const fps = _fpsFrames / _fpsAcc;
+      window.__bwPerf.fps = Math.round(fps);
+      const base = Math.min(window.devicePixelRatio || 1, [0.85, 1.1, 1.35][parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0]);
+      if (fps < 42 && _pixelScale > 0.55) _pixelScale = Math.max(0.55, _pixelScale - 0.15);
+      else if (fps > 57 && _pixelScale < 1) _pixelScale = Math.min(1, _pixelScale + 0.1);
+      else _pixelScale = _pixelScale;
+      const _pr = base * _pixelScale;
+      if (Math.abs(renderer.getPixelRatio() - _pr) > 0.01) {
+        renderer.setPixelRatio(_pr);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+      window.__bwPerf.pixelScale = +_pixelScale.toFixed(2);
+      _fpsAcc = 0; _fpsFrames = 0; _adaptLast = now;
+    }
+  }
   if (gameRunning) {
     try {
       gameTime += dt;
@@ -6527,6 +7059,7 @@ function animate(now) {
       }
 
       updateGenerators(dt);
+  updateUtility(dt);
       updateGenTimersHUD();
       detectSilentCrash(now);
       processMining(dt);
@@ -6556,7 +7089,9 @@ function animate(now) {
   }
 
   // Always render the scene — needed for lobby menus showing 3D background
-  try { renderer.render(scene, camera); } catch(e) { console.error('[Render]', e.message); }
+  try { renderer.render(scene, camera);
+    if (renderer.info && renderer.info.render) { window.__bwPerf.drawCalls = renderer.info.render.calls; window.__bwPerf.triangles = renderer.info.render.triangles; }
+  } catch(e) { console.error('[Render]', e.message); }
 
   // Shop 3D reference preview: rotate + render its own small canvas
   if (shopPreview && shopPreviewModel && document.getElementById('shopModal').style.display !== 'none') {
@@ -6615,5 +7150,6 @@ requestAnimationFrame(animate);
 <script src="lobby.js"></script>
 <script src="graphics.js"></script>
 <script src="animations.js"></script>
+<script src="qol.js"></script>
 </body>
 </html>

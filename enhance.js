@@ -14,7 +14,7 @@
   /* ---------- help / quality / server overlay ---------- */
   var css = document.createElement('style');
   css.textContent =
-    '#bwEnhBar{position:fixed;top:10px;left:10px;z-index:99990;display:flex;gap:6px;font-family:system-ui,sans-serif}' +
+    '#bwEnhBar{position:fixed;top:10px;left:12px;z-index:99990;display:flex;gap:6px;font-family:system-ui,sans-serif}' +
     '#bwEnhBar button{background:rgba(5,8,16,.78);color:#e2e8f0;border:1px solid rgba(148,163,184,.45);border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;min-height:36px}' +
     '#bwEnhBar button:hover{border-color:#3b82f6;color:#fff}' +
     '#bwFps{color:#4ade80;font-size:12px;font-weight:800;align-self:center;background:rgba(5,8,16,.65);padding:6px 8px;border-radius:8px}' +
@@ -90,12 +90,12 @@
 
   /* ---------- quality: persisted pixel-ratio cycle ---------- */
   var QUALITIES = [
-    { name: 'LOW', ratio: 1 },
-    { name: 'BALANCED', ratio: 1.25 },
-    { name: 'HIGH', ratio: 1.5 }
+    { name: 'LOW', ratio: 0.85 },
+    { name: 'BALANCED', ratio: 1.1 },
+    { name: 'HIGH', ratio: 1.35 }
   ];
-  var qIdx = 1;
-  try { qIdx = Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '1', 10) || 0)); } catch (e) {}
+  var qIdx = 0; // v1.4 low-spec default
+  try { qIdx = Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0)); } catch (e) {}
   function applyQuality() {
     var q = QUALITIES[qIdx];
     document.getElementById('bwQualityBtn').textContent = 'QUALITY: ' + q.name;
