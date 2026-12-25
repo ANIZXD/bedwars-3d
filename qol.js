@@ -135,7 +135,7 @@
   pauseEl.innerHTML = '<div class="card"><h2>⏸ PAUSED</h2>' +
     '<button class="wide" id="bwResume">▶ Resume</button>' +
     '<button class="wide ghost" id="bwPauseSettings">⚙ Settings</button>' +
-    '<button class="wide ghost" id="bwQuit">🏠 Quit to menu</button>' +
+    '<button class="wide ghost" id="bwQuit">🏝 Quit to lobby</button>' +
     '<div style="margin-top:14px;color:#94a3b8;font-size:13px;line-height:1.7">' +
     'WASD move · Space jump (coyote + buffer) · Ctrl/double-W sprint · Shift sneak<br>' +
     'Left-click slash/mine · Right-click place (hold to bridge) · E/B shop · V camera<br>' +
@@ -234,7 +234,12 @@
   pauseEl.querySelector('#bwPauseSettings').onclick = function () {
     pauseEl.style.display = 'none'; renderSettings(); settingsEl.style.display = 'flex';
   };
-  pauseEl.querySelector('#bwQuit').onclick = function () { location.reload(); };
+  pauseEl.querySelector('#bwQuit').onclick = function () {
+    pauseEl.style.display = 'none';
+    // v1.7.3: quit goes to Lobby Island, never reload/webpage/login.
+    if (window.bwReturnToLobby) window.bwReturnToLobby();
+    else location.reload();
+  };
 
   /* quick chat */
   (function () {

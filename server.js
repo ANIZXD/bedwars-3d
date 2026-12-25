@@ -760,7 +760,12 @@ function handleStartGame(ws, data) {
     // Only host can start, and never solo: a 1-player start left the host
     // alone in the match while the friend was still in the lobby.
     const hostId = Array.from(room.players.keys())[0];
-    if (playerId !== hostId) return;
+    if (playerId !== hostId) {
+        // v1.7.3 host-only START portal: server validates, guest told why.
+        sendToPlayer(player0(room, playerId), { type: 'ERROR', code: 'HOST_ONLY',
+            message: 'Only the host can start the match (gold START portal).' });
+        return;
+    }
     const connectedCount = Array.from(room.players.values())
         .filter(p => p.ws && p.ws.readyState === WebSocket.OPEN).length;
     if (room.players.size < 2 || connectedCount < 2) {
@@ -768,6 +773,23 @@ function handleStartGame(ws, data) {
         return;
     }
     if (room.gameState.phase === 'countdown' || room.gameState.phase === 'active') return;
+
+    // v1.7.3 REMATCH: restarting an ended room resets beds/blocks and
+    // every seat to starter state (identity/ws/rejoin/admin preserved),
+    // so the same room can play again instead of a half-dead match.
+    if (room.gameState.phase === 'ended') {
+        room.gameState.blueBedAlive = true;
+        room.gameState.redBedAlive = true;
+        room.gameState.resourceDrops = [];
+        if (room.blocks) room.blocks.clear();
+        for (const p of room.players.values()) {
+            const fresh = createPlayerState(p.playerId, p.playerName, p.team);
+            const keep = { ws: p.ws, rejoinToken: p.rejoinToken,
+                accountUsername: p.accountUsername, isAdmin: p.isAdmin,
+                disconnectedAt: p.disconnectedAt };
+            Object.assign(p, fresh, keep);
+        }
+    }
 
     room.gameState.phase = 'countdown';
     room.gameState.timeRemaining = 5;

@@ -1,4 +1,5 @@
-/* Bed Wars 3D v1.7.2 — admin-only fly (profile.isAdmin from backend) +
+/* Bed Wars 3D v1.7.3 — match end returns to lobby (end screen REMATCH /
+   RETURN TO LOBBY, session preserved) + v1.7.2 admin-only fly (profile.isAdmin from backend) +
    v1.7.1 mandatory-account hardening + paid perks (cosmetics/supporter, one-time packs,
    NOT a subscription, never pay-to-win) + player accounts are MANDATORY (Aniz, 2026-12-25).
    First screen is the login/signup gate: no guest play, no skip.
@@ -134,6 +135,14 @@
   function warmBackend() {
     /* Wake the sleeping backend while the player types. 401 is fine. */
     try { fetch(API + '/api/profile').catch(function () {}); } catch (e) {}
+  }
+  /* v1.7.3: silent profile refresh after a match / on lobby return —
+     updates coins/stats WITHOUT showing the login gate. */
+  async function refreshProfile() {
+    if (!token || !profile) return null;
+    var data = await api('/api/profile');
+    applyProfile(data.profile);
+    return data.profile;
   }
   async function buySkin(skinId) {
     var data = await api('/api/profile/buy-skin',
@@ -446,6 +455,7 @@
 
   window.__bwAccount = {
     signup: signup, login: login, logout: logout, refresh: refresh,
+    refreshProfile: refreshProfile,
     buySkin: buySkin, equipSkin: equipSkin, reportMatch: reportMatch,
     beginMatch: beginMatch,
     requireAuth: function () { return Boolean(token && profile); },

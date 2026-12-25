@@ -158,10 +158,13 @@
   }
 
   var PORTALS = [
-    { id: 'practice', x: -9.5, z: L.z - 11.5, color: 0x22c55e, label: 'PRACTICE', sub: 'vs Bot' },
-    { id: 'create', x: 0.5, z: L.z - 13.5, color: 0x2563eb, label: 'CREATE ROOM', sub: 'host a match' },
-    { id: 'join', x: 10.5, z: L.z - 11.5, color: 0xdc2626, label: 'JOIN ROOM', sub: 'enter a code' }
+    { id: 'practice', x: -13.5, z: L.z - 9.5, color: 0x22c55e, label: 'PRACTICE', sub: 'vs Bot' },
+    { id: 'create', x: -4.5, z: L.z - 12.5, color: 0x2563eb, label: 'CREATE ROOM', sub: 'host a match' },
+    { id: 'join', x: 5.5, z: L.z - 12.5, color: 0xdc2626, label: 'JOIN ROOM', sub: 'enter a code' },
+    // v1.7.3: gold START portal — host only, starts the game for everyone
+    { id: 'start', x: 13.5, z: L.z - 9.5, color: 0xf5c542, label: 'START MATCH', sub: 'HOST ONLY' }
   ];
+  var roomInfo = null; // {code,isHost,players} while waiting in a room
 
   function buildLobby() {
     if (group) scene.remove(group);
@@ -395,6 +398,38 @@
   document.head.appendChild(css);
 
   var coinsEl = document.createElement('div'); coinsEl.id = 'bwCoins'; document.body.appendChild(coinsEl);
+  var roomBannerEl = document.createElement('div'); roomBannerEl.id = 'bwRoomBanner';
+  roomBannerEl.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99991;display:none;' +
+    'background:rgba(8,14,26,.9);color:#fde68a;border:1px solid rgba(245,197,66,.6);border-radius:12px;' +
+    'padding:10px 18px;font:800 14px system-ui,sans-serif;text-align:center;max-width:92vw';
+  document.body.appendChild(roomBannerEl);
+  function renderRoomBanner() {
+    if (!roomInfo || !lobbyActive) { roomBannerEl.style.display = 'none'; return; }
+    roomBannerEl.style.display = 'block';
+    roomBannerEl.innerHTML = '🌐 Room <b>' + roomInfo.code + '</b> · ' +
+      roomInfo.players + '/2 players · ' + (roomInfo.isHost
+        ? '👑 You are HOST — enter the gold START MATCH portal to start for everyone'
+        : '⏳ Waiting for host — host enters the gold START MATCH portal');
+  }
+  function updateRoomBanner(info) {
+    if (info && info.code) roomInfo = info;
+    renderRoomBanner();
+  }
+  function clearRoom() { roomInfo = null; renderRoomBanner(); }
+  function enterRoomWaiting(info) {
+    // v1.7.3: waiting-room mode — walk Lobby Island, game does NOT start.
+    roomInfo = info || roomInfo;
+    enterLobby();
+    renderRoomBanner();
+    if (typeof showToast === 'function') showToast(roomInfo && roomInfo.isHost
+      ? '🏝 Lobby: share code ' + roomInfo.code + ', then enter gold START portal when ready'
+      : '🏝 Lobby: waiting for host to enter the gold START portal');
+  }
+  function leaveForMatch() {
+    lobbyActive = false;
+    coinsEl.style.display = 'none'; hintEl.style.display = 'none';
+    renderRoomBanner();
+  }
   var hintEl = document.createElement('div'); hintEl.id = 'bwLobbyHint'; document.body.appendChild(hintEl);
   var shopEl = document.createElement('div'); shopEl.id = 'bwSkinShop'; document.body.appendChild(shopEl);
   var cdEl = document.createElement('div'); cdEl.id = 'bwCountdown';
@@ -460,13 +495,17 @@
   function enterLobby() {
     if (!authed()) { if (typeof showToast === 'function') showToast('Log in to play.'); return; }
     lobbyActive = true;
+    var endEl = document.getElementById('bwEndScreen'); // v1.7.3
+    if (endEl) endEl.style.display = 'none';
     var ov = document.getElementById('overlay');
     if (ov) ov.style.display = 'none';
     coinsEl.style.display = 'block';
     hintEl.style.display = 'block';
     hintEl.innerHTML = '🏝 <b>Lobby Island</b> — walk into a portal to play · <b>E</b> skin shop · <b>Esc</b> menu';
     if (typeof player !== 'undefined') {
-      player.pos.set(SPAWN.x, SPAWN.y, SPAWN.z);
+      var spawnX = SPAWN.x + (roomInfo
+        ? ((typeof myTeam !== 'undefined' && myTeam === 'red') ? 2.5 : -2.5) : 0);
+      player.pos.set(spawnX, SPAWN.y, SPAWN.z);
       player.vel.set(0, 0, 0); player.yaw = Math.PI; player.pitch = -0.06; player.dead = false;
     }
     if (typeof bot !== 'undefined' && bot.mesh) bot.mesh.visible = false;
@@ -477,12 +516,37 @@
   function exitLobbyToMenu() {
     lobbyActive = false;
     coinsEl.style.display = 'none'; hintEl.style.display = 'none';
+    renderRoomBanner();
     var ov = document.getElementById('overlay');
     if (ov) ov.style.display = 'flex';
-    if (typeof showMainHub === 'function') showMainHub();
+    // In a waiting room, Esc goes back to the waiting hub screen.
+    if (roomInfo && typeof showHubView === 'function') showHubView('lobbyHubView');
+    else if (typeof showMainHub === 'function') showMainHub();
   }
   function portalAction(id) {
     if (!authed()) { if (typeof showToast === 'function') showToast('Log in to play.'); return; }
+    var inRoom = Boolean(roomInfo && typeof myRoomCode !== 'undefined' && myRoomCode);
+    if (id === 'start') {
+      // v1.7.3 host-only portal (server also validates host on START_GAME)
+      if (!inRoom) {
+        if (typeof showToast === 'function') showToast('🌀 Create or join a room first — START portal is for room hosts.');
+        return; // stay in lobby, nothing starts
+      }
+      if (!(typeof isHost !== 'undefined' && isHost)) {
+        if (typeof showToast === 'function') showToast('🌀 Only the HOST can enter the START portal. Waiting for host…');
+        return; // non-host: nothing happens
+      }
+      if (typeof lobbyPlayerList !== 'undefined' && lobbyPlayerList.length < 2) {
+        if (typeof showToast === 'function') showToast('⏳ Waiting for opponent — share room code ' + roomInfo.code + ' first!');
+        return;
+      }
+      if (typeof startMultiplayerMatch === 'function') startMultiplayerMatch();
+      return; // GAME_STARTING takes everyone to countdown -> match map
+    }
+    if (inRoom) {
+      if (typeof showToast === 'function') showToast('🌐 You are in room ' + roomInfo.code + ' — host uses the gold START portal, or Esc back to waiting room.');
+      return;
+    }
     lobbyActive = false;
     coinsEl.style.display = 'none'; hintEl.style.display = 'none';
     if (id === 'practice') {
@@ -499,6 +563,9 @@
   // 5s frozen countdown after any match start (practice + multiplayer + legacy)
   function withCountdown(orig) {
     return function () {
+      window.__bwMatchEnded = false; // v1.7.3: new match may end again
+      var endEl = document.getElementById('bwEndScreen');
+      if (endEl) endEl.style.display = 'none';
       var r = orig.apply(this, arguments);
       lobbyActive = false;
       coinsEl.style.display = 'none'; hintEl.style.display = 'none';
@@ -662,6 +729,12 @@
           }
         }
       }
+      // v1.7.3: broadcast lobby position so roommates see your character
+      if (roomInfo && typeof sendPlayerUpdate === 'function' &&
+          now - (window.__bwLobbyUpdateAt || 0) > 100) {
+        window.__bwLobbyUpdateAt = now;
+        try { sendPlayerUpdate(); } catch (e) {}
+      }
       // near skin displays -> hint
       var nearShop = displays.some(function (d) {
         var dx = player.pos.x - d.x, dz = player.pos.z - d.z;
@@ -669,7 +742,11 @@
       });
       hintEl.innerHTML = nearShop
         ? '👕 <b>Skin Shop</b> — press <b>E</b> to buy / equip · 🪙 ' + coins
-        : '🏝 <b>Lobby Island</b> — walk into a portal to play · <b>E</b> skin shop · <b>Esc</b> menu';
+        : roomInfo
+          ? (roomInfo.isHost
+            ? '👑 <b>Host</b> — gold START MATCH portal starts for everyone · <b>Esc</b> waiting room'
+            : '⏳ <b>Waiting for host</b> — gold START portal is host-only · <b>Esc</b> waiting room')
+          : '🏝 <b>Lobby Island</b> — walk into a portal to play · <b>E</b> skin shop · <b>Esc</b> menu';
     }
   }
   requestAnimationFrame(tick);
@@ -738,6 +815,9 @@
   }
   window.__bwLobby = {
     enter: enterLobby, skins: SKINS, rebuild: buildLobby, applyProfile: applyProfile,
+    enterRoomWaiting: enterRoomWaiting, updateRoomBanner: updateRoomBanner,
+    clearRoom: clearRoom, leaveForMatch: leaveForMatch,
+    get roomInfo() { return roomInfo; },
     get coins() { return coins; }, get equipped() { return equipped; },
     get active() { return lobbyActive; }
   };

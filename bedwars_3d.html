@@ -1288,7 +1288,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.7.2 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.7.3 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1359,6 +1359,21 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
           </div>
           <span id="serverPing" style="font-size: 12px; font-weight: 700; color: #facc15; font-family: monospace;">--ms</span>
         </div>
+      </div>
+
+      <!-- NEWS / announcements (v1.7.3) -->
+      <div class="home-card" id="bwNews" style="grid-column:1/-1">
+        <div class="section-title">📰 NEWS — V1.7.3</div>
+        <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>🏁 <b>Game over screen:</b> REMATCH or RETURN TO LOBBY — no more going back to the webpage.</li>
+          <li>🔁 <b>Rematch</b> restarts the same mode (bot, or the same multiplayer room).</li>
+          <li>🏝 <b>Waiting room:</b> press ENTER LOBBY ISLAND WHILE WAITING to walk around while your friend joins — the game does not start yet.</li>
+          <li>👀 <b>See joiners:</b> when another player enters the lobby, you can see their character walking around.</li>
+          <li>🌀 <b>Host portal:</b> only the host can enter the gold START MATCH portal in the lobby — it starts the game for everyone (countdown, then match).</li>
+          <li>🛡 <b>Admin fly:</b> admin account presses F to fly (Space up, Shift down). Normal players cannot fly.</li>
+          <li>🔆 <b>Brightness:</b> default is a little lower now; change it with the Brightness slider.</li>
+          <li>⚡ <b>120 FPS peak:</b> high-refresh screens can now go up to 120 FPS (60Hz screens still show 60).</li>
+        </ul>
       </div>
 
       <!-- Controls hint at bottom of hub -->
@@ -1500,6 +1515,14 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
         <div class="section-title">PLAYERS</div>
         <div id="playersList" style="min-height: 100px;"></div>
 
+        <!-- v1.7.3: enter Lobby Island while waiting (game does NOT start) -->
+        <button id="enterLobbyWhileWaitingBtn" class="btn btn-primary" style="width:100%;margin-top:16px;padding:15px;font-size:14px">
+          🏝 ENTER LOBBY ISLAND WHILE WAITING
+        </button>
+        <div style="margin-top:8px;font-size:11px;color:#64748b;text-align:center">
+          Walk around, see your friend join. Host: enter the gold START MATCH portal to start for everyone.
+        </div>
+
         <!-- Host controls -->
         <div id="hostControls" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(71,85,105,0.3);">
           <button id="startMatchBtn" class="btn btn-accent" style="width: 100%;">
@@ -1585,6 +1608,19 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
         <button id="backToHubBtn" class="btn btn-ghost" style="width: 100%; margin-top: 10px;">BACK TO HUB</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- v1.7.3 END SCREEN: match end NEVER goes to the webpage/hub overlay.
+     REMATCH restarts the same mode, RETURN TO LOBBY goes to Lobby Island. -->
+<div id="bwEndScreen" style="display:none;position:fixed;inset:0;z-index:99995;background:rgba(5,8,16,0.72);align-items:center;justify-content:center;padding:18px;box-sizing:border-box">
+  <div style="width:min(440px,100%);background:rgba(10,16,30,0.96);border:1px solid rgba(96,165,250,0.45);border-radius:18px;padding:28px 24px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,0.6)">
+    <h1 id="bwEndTitle" style="margin:0;font-size:42px;letter-spacing:1px;color:#4ade80">VICTORY!</h1>
+    <div id="bwEndSub" style="margin-top:8px;font-size:14px;color:#cbd5e1"></div>
+    <div id="bwEndStats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0"></div>
+    <button id="bwRematchBtn" onclick="bwRematch()" style="width:100%;padding:16px;font-size:16px;font-weight:900;border:0;border-radius:12px;background:linear-gradient(135deg,#2563eb,#dc2626);color:#fff;cursor:pointer">🔁 REMATCH</button>
+    <button id="bwReturnLobbyBtn" onclick="bwReturnToLobby()" style="width:100%;margin-top:10px;padding:15px;font-size:15px;font-weight:900;border:1px solid rgba(96,165,250,0.6);border-radius:12px;background:rgba(15,23,42,0.9);color:#dbeafe;cursor:pointer">🏝 RETURN TO LOBBY</button>
+    <div id="bwEndNote" style="margin-top:12px;font-size:12px;color:#94a3b8"></div>
   </div>
 </div>
 
@@ -7138,27 +7174,106 @@ function showToast(msg) {
 }
 
 // ---------------- GAME OVER & START ----------------
-function endGame(isVictory) {
+// v1.7.3 (Aniz): when a game ends the player goes back to the in-game
+// LOBBY, never the webpage/hub overlay or login gate. Match end shows
+// this end screen (REMATCH same mode / RETURN TO LOBBY island); the
+// account session is untouched and coins/stats refresh from the server
+// profile (lobby.js reportMatch -> applyProfile).
+let bwLastMatchMode = 'practice'; // 'practice' (bots) | 'multiplayer'
+function bwHideEndScreen() {
+  const el = document.getElementById('bwEndScreen');
+  if (el) el.style.display = 'none';
+}
+function bwCleanupMatchState(leaveRoom) {
   gameRunning = false;
   if (typeof showMatchChat === 'function') showMatchChat(false);
-  document.exitPointerLock();
-  const overlay = document.getElementById('overlay');
-  const title = document.getElementById('overlayTitle');
-  const sub = document.getElementById('overlaySub');
-  const btn = document.getElementById('startBtn'); // may be null (legacy element)
-
-  overlay.style.display = 'flex';
-  if (isVictory) {
-    sfx.playVictory(); if (window.__anim) window.__anim.startEmote('victory');
-    title.innerText = 'VICTORY!';
-    title.style.color = '#4ade80';
-    sub.innerText = `You broke Red Bed and eliminated the enemy in ${Math.round(gameTime)}s!`;
-  } else {
-    title.innerText = 'GAME OVER';
-    title.style.color = '#ef4444';
-    sub.innerText = 'Your bed was destroyed and you were eliminated!';
+  if (leaveRoom && isMultiplayer && wsConnected && myRoomCode) {
+    try { sendWS('LEAVE_ROOM', { roomCode: myRoomCode }); } catch (e) {}
   }
-  if (btn) btn.innerText = 'PLAY AGAIN';
+  if (leaveRoom) {
+    myRoomCode = null; myPlayerId = null; myTeam = null;
+    myRejoinToken = null; isHost = false; isMultiplayer = false;
+    lobbyPlayerList = [];
+    remotePlayers.forEach(rp => {
+      try { if (rp.mesh) scene.remove(rp.mesh); } catch (e) {}
+      try { if (rp.marker) scene.remove(rp.marker); } catch (e) {}
+    });
+    remotePlayers.clear();
+  }
+  player.dead = false; player.hp = player.maxHp; player.vel.set(0, 0, 0);
+  if (bot.mesh) bot.mesh.visible = false;
+  if (bot.marker) bot.marker.visible = false;
+}
+function bwReturnToLobby() {
+  bwHideEndScreen();
+  bwCleanupMatchState(true); // leave ended room; session/token untouched
+  if (window.__bwLobby && window.__bwLobby.clearRoom) window.__bwLobby.clearRoom();
+  const ov = document.getElementById('overlay');
+  if (ov) ov.style.display = 'none'; // never the webpage/hub
+  if (window.__bwAccount && window.__bwAccount.refreshProfile) {
+    window.__bwAccount.refreshProfile().catch(() => {}); // coins/stats fresh, no gate
+  }
+  if (window.__bwLobby && window.__bwLobby.enter) { window.__bwLobby.enter(); return; }
+  // Lobby script failed to load: last-resort hub (still logged in).
+  if (ov) ov.style.display = 'flex';
+  if (typeof showMainHub === 'function') showMainHub();
+}
+window.bwReturnToLobby = bwReturnToLobby;
+function bwRematch() {
+  bwHideEndScreen();
+  window.__bwMatchEnded = false;
+  if (bwLastMatchMode === 'multiplayer' && myRoomCode && wsConnected) {
+    // Same room rematch: host restarts (server resets ended room);
+    // guest waits for GAME_STARTING from the host.
+    if (isHost) {
+      sendWS('START_GAME', { roomCode: myRoomCode });
+      showToast('🔁 Rematch starting…');
+    } else {
+      showToast('🔁 Rematch: waiting for host to start…');
+      const note = document.getElementById('bwEndNote');
+      const el = document.getElementById('bwEndScreen');
+      if (note) note.textContent = 'Waiting for host to press REMATCH… or RETURN TO LOBBY.';
+      if (el) el.style.display = 'flex';
+    }
+    return;
+  }
+  // Practice/bots (or room gone): restart same mode vs bot.
+  bwCleanupMatchState(true);
+  if (typeof window.startLocalGame === 'function') window.startLocalGame();
+  else startLocalGame();
+}
+window.bwRematch = bwRematch;
+function endGame(isVictory) {
+  if (window.__bwMatchEnded) return; // death-final + MATCH_ENDED can both fire
+  window.__bwMatchEnded = true;
+  bwLastMatchMode = isMultiplayer ? 'multiplayer' : 'practice';
+  gameRunning = false;
+  if (typeof showMatchChat === 'function') showMatchChat(false);
+  if (document.exitPointerLock) document.exitPointerLock();
+  const ov = document.getElementById('overlay');
+  if (ov) ov.style.display = 'none'; // never back to the webpage
+  if (isVictory) { sfx.playVictory(); if (window.__anim) window.__anim.startEmote('victory'); }
+  const el = document.getElementById('bwEndScreen');
+  if (!el) { bwReturnToLobby(); return; }
+  const title = document.getElementById('bwEndTitle');
+  title.textContent = isVictory ? '🏆 VICTORY!' : '💀 GAME OVER';
+  title.style.color = isVictory ? '#4ade80' : '#ef4444';
+  document.getElementById('bwEndSub').textContent = isVictory
+    ? `You eliminated the enemy in ${Math.round(gameTime)}s!`
+    : 'Your bed was destroyed and you were eliminated!';
+  const stat = (v, label, color) =>
+    `<div style="padding:12px 6px;background:rgba(5,8,16,0.6);border-radius:10px;border:1px solid rgba(71,85,105,0.35)"><div style="font-size:24px;font-weight:900;color:${color}">${v}</div><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px">${label}</div></div>`;
+  const mm = String(Math.floor(gameTime / 60)).padStart(2, '0');
+  const ss = String(Math.floor(gameTime % 60)).padStart(2, '0');
+  document.getElementById('bwEndStats').innerHTML =
+    stat(`${mm}:${ss}`, 'Time', '#facc15') +
+    stat(player.kills || 0, 'Kills', '#ef4444') +
+    stat(player.finalKills || 0, 'Final Kills', '#4ade80');
+  document.getElementById('bwEndNote').textContent =
+    bwLastMatchMode === 'multiplayer'
+      ? (isHost ? 'REMATCH restarts this room. RETURN TO LOBBY leaves it.' : 'Host presses REMATCH to restart this room.')
+      : 'REMATCH plays the bot again. RETURN TO LOBBY goes to Lobby Island.';
+  el.style.display = 'flex';
 }
 
 function startMatch() {
@@ -7469,7 +7584,22 @@ function showLobbyHub(data) {
 
   // Sync name input in main hub
   document.getElementById('playerNameInput').value = myPlayerName;
+  // v1.7.3: waiting stays on this hub screen; lobby is opt-in via the
+  // ENTER LOBBY ISLAND WHILE WAITING button. Banner only refreshes if
+  // the player is already walking in the lobby.
+  if (window.__bwLobby && window.__bwLobby.updateRoomBanner) {
+    window.__bwLobby.updateRoomBanner({ code: myRoomCode, isHost: isHost,
+      players: roster.length });
+  }
 }
+function bwEnterLobbyWhileWaiting() {
+  if (!myRoomCode) { showToast('Create or join a room first!'); return; }
+  if (window.__bwLobby && window.__bwLobby.enterRoomWaiting) {
+    window.__bwLobby.enterRoomWaiting({ code: myRoomCode, isHost: isHost,
+      players: (lobbyPlayerList || []).length });
+  } else if (window.__bwLobby && window.__bwLobby.enter) window.__bwLobby.enter();
+}
+window.bwEnterLobbyWhileWaiting = bwEnterLobbyWhileWaiting;
 
 function updateLobbyMapPreview(mapTheme) {
   const icons = { amazon: '🌴', lighthouse: '🏝️', dragon: '🐉', frostbite: '❄️' };
@@ -7616,6 +7746,7 @@ function leaveLobby() {
   myRejoinToken = null;
   isHost = false;
   isMultiplayer = false;
+  if (window.__bwLobby && window.__bwLobby.clearRoom) window.__bwLobby.clearRoom();
   showMainHub();
   showToast('Left lobby');
 }
@@ -7634,6 +7765,11 @@ function startMultiplayerMatch() {
 
 // Handle GAME_STARTING from server
 function handleGameStarting(data) {
+  bwHideEndScreen(); // v1.7.3 rematch: guest end screen clears on host start
+  if (window.__bwLobby && window.__bwLobby.leaveForMatch) window.__bwLobby.leaveForMatch();
+  window.__bwMatchEnded = false;
+  const _ov = document.getElementById('overlay');
+  if (_ov) _ov.style.display = 'flex'; // countdown view lives in overlay
   showHubView('countdownView');
   currentMapTheme = data.mapTheme || currentMapTheme;
   updateLobbyMapPreview(currentMapTheme);
@@ -7667,31 +7803,33 @@ function handleGameStarted(data) {
 
 // Handle PLAYER_JOINED in lobby — add the newcomer to the live roster
 function handlePlayerJoinedLobby(data) {
-  if (currentHubView !== 'lobbyHubView') {
-    if (!lobbyPlayerList.some(p => p.playerId === data.playerId))
-      lobbyPlayerList.push({ playerId: data.playerId, playerName: data.playerName, team: data.team });
-    updateScoreboardNames(lobbyPlayerList);
-    return;
-  }
+  // v1.7.3: update even when walking in Lobby Island (see the joiner).
   const entry = { playerId: data.playerId, playerName: data.playerName, team: data.team };
   if (!lobbyPlayerList.some(p => p.playerId === data.playerId)) {
     lobbyPlayerList.push(entry);
   }
   updateLobbyPlayersUI(lobbyPlayerList);
   updateWaitingStatus(lobbyPlayerList);
-  showToast(`${data.playerName} joined as ${data.team.toUpperCase()}!`);
+  showToast(`👀 ${data.playerName} joined as ${data.team.toUpperCase()}!`);
   addLobbyChatMessage('SYSTEM', `${data.playerName} joined the lobby`, 'system');
+  if (window.__bwLobby && window.__bwLobby.updateRoomBanner) {
+    window.__bwLobby.updateRoomBanner({ code: myRoomCode, isHost: isHost,
+      players: lobbyPlayerList.length });
+  }
 }
 
 // Handle PLAYER_LEFT in lobby — remove them from the live roster
 function handlePlayerLeftLobby(data) {
   lobbyPlayerList = lobbyPlayerList.filter(p => p.playerId !== data.playerId);
-  if (currentHubView !== 'lobbyHubView') { updateScoreboardNames(lobbyPlayerList); return; }
-  lobbyPlayerList = lobbyPlayerList.filter(p => p.playerId !== data.playerId);
+  updateScoreboardNames(lobbyPlayerList);
   updateLobbyPlayersUI(lobbyPlayerList);
   updateWaitingStatus(lobbyPlayerList);
   showToast('A player left the lobby');
   addLobbyChatMessage('SYSTEM', 'A player left the lobby', 'system');
+  if (window.__bwLobby && window.__bwLobby.updateRoomBanner) {
+    window.__bwLobby.updateRoomBanner({ code: myRoomCode, isHost: isHost,
+      players: lobbyPlayerList.length });
+  }
 }
 
 // Handle CHAT message in lobby
@@ -7927,12 +8065,9 @@ function initializeHubUI() {
   if (backFromCreateBtn) backFromCreateBtn.onclick = showMainHub;
   if (backFromJoinBtn) backFromJoinBtn.onclick = showMainHub;
   if (leaveLobbyBtn) leaveLobbyBtn.onclick = leaveLobby;
-  if (backToHubBtn) backToHubBtn.onclick = () => {
-    showMainHub();
-    gameRunning = false;
-    isMultiplayer = false;
-  };
-  if (playAgainBtn) playAgainBtn.onclick = () => showHubView('createRoomView');
+  // v1.7.3: legacy game-over buttons also go lobby/rematch, never webpage.
+  if (backToHubBtn) { backToHubBtn.textContent = '🏝 RETURN TO LOBBY'; backToHubBtn.onclick = () => bwReturnToLobby(); }
+  if (playAgainBtn) { playAgainBtn.textContent = '🔁 REMATCH'; playAgainBtn.onclick = () => bwRematch(); }
 
   // Confirm create room
   const confirmCreateBtn = document.getElementById('confirmCreateBtn');
@@ -7945,6 +8080,8 @@ function initializeHubUI() {
   // Start match from lobby
   const startMatchBtn = document.getElementById('startMatchBtn');
   if (startMatchBtn) startMatchBtn.onclick = startMultiplayerMatch;
+  const enterLobbyWaitBtn = document.getElementById('enterLobbyWhileWaitingBtn');
+  if (enterLobbyWaitBtn) enterLobbyWaitBtn.onclick = bwEnterLobbyWhileWaiting;
 
   // Copy room code
   const copyRoomCodeBtn = document.getElementById('copyRoomCodeBtn');
@@ -8287,11 +8424,11 @@ requestAnimationFrame(animate);
 </script>
 <script src="enhance.js"></script>
 <script src="overhaul.js"></script>
-<script src="lobby.js?v=172"></script>
-<script src="account.js?v=172"></script>
+<script src="lobby.js?v=173"></script>
+<script src="account.js?v=173"></script>
 <script src="graphics.js"></script>
 <script src="animations.js"></script>
-<script src="qol.js"></script>
+<script src="qol.js?v=173"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.
