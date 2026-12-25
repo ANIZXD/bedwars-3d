@@ -320,7 +320,7 @@ function applyPlayerUpdate(player, data, ws) {
     // hp is self-reported (no server combat sim) but bounded, so a client
     // cannot advertise immortality or a negative value.
     if (data.hp !== undefined) player.hp = num(data.hp, 0, player.maxHp, player.hp);
-    if (data.dead !== undefined) player.dead = !!data.dead;
+    if (data.dead !== undefined) { player.dead = !!data.dead; if (!player.dead) player.respawnGranted = false; } // respawned: grant consumed
     if (data.selectedSlot !== undefined) {
         const slot = num(data.selectedSlot, -1, 8, player.selectedSlot);
         player.selectedSlot = Math.trunc(slot);
@@ -371,6 +371,7 @@ function createPlayerState(playerId, playerName, team) {
         maxHp: 200,
         dead: false,
         respawnTimer: 0,
+        respawnGranted: false, // v1.7.6 respawn decided at death; bed break mid-timer cannot cancel it
         bedAlive: true,
         iron: 4, // v1.5.3: BOTH teams start 4 (client sets 4; red=0 made every PLAYER_UPDATE a 'cheat' strike -> socket closed ~1s into match, red alone in a separate game)
         gold: 0,
@@ -1222,6 +1223,10 @@ function handlePlayerDeath(ws, data) {
     const { victimId, killerId, isFinalKill } = data.data || {};
 
     if (victimId === playerId) {
+        // v1.7.6 duplicate death report must not revoke a granted respawn
+        // (bed may have broken since the real death). Grant is cleared
+        // when the client syncs dead=false after respawning.
+        if (player.dead && player.respawnGranted) return;
         // v1.4.4 Bed Wars death rule: lose inventory + resources + sword tier,
         // respawn with starter Wood Sword only. Armour/upgrades kept.
         player.inventory = [{ name: 'Wood Sword', type: 'weapon', tier: 1, count: 1 },
@@ -1232,8 +1237,11 @@ function handlePlayerDeath(ws, data) {
         player.dead = true;
         player.respawnTimer = 5; // 5 second respawn
 
-        // Check if bed is alive for respawn
+        // v1.7.6: respawn decided at the moment of death. A bed broken
+        // during the respawn timer does NOT cancel this respawn (player
+        // returns one last time); the next death, bed gone, is final.
         const canRespawn = player.team === 'blue' ? room.gameState.blueBedAlive : room.gameState.redBedAlive;
+        player.respawnGranted = canRespawn;
 
         if (!canRespawn) {
             // Final kill
@@ -1253,6 +1261,7 @@ function handlePlayerDeath(ws, data) {
                 victimId,
                 killerId,
                 isFinalKill: false,
+                respawnGranted: true,
                 respawnTimer: player.respawnTimer
             });
         }

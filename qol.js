@@ -388,7 +388,7 @@
           if (typeof sfx !== 'undefined' && sfx.playTone) sfx.playTone(58, 'sine', 0.14, 0.32);
         }
         /* respawn timer UI */
-        if (player.dead && player.bedAlive && player.respawnTimer > 0) {
+        if (player.dead && (player.bedAlive || player.__respawnGranted) && player.respawnTimer > 0) {
           respawnEl.style.display = 'flex';
           respawnEl.querySelector('.n').textContent = Math.ceil(player.respawnTimer);
         } else respawnEl.style.display = 'none';

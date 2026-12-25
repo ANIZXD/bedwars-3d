@@ -1293,7 +1293,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.7.5 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.7.6 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1368,8 +1368,9 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.7.5</div>
+        <div class="section-title">📰 NEWS — V1.7.6</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>🛏️ <b>Last respawn fix:</b> if your bed breaks while you are dead, you still respawn one last time — the next death is final.</li>
           <li>📶 <b>Lower ping:</b> compressed, slimmer multiplayer updates + smoother ping display.</li>
           <li>🦾 <b>Character fix:</b> sword arm now holds forward, not behind the back. Lobby chat layout fixed too.</li>
           <li>🏁 <b>Game over screen:</b> REMATCH or RETURN TO LOBBY — no more going back to the webpage.</li>
@@ -2171,7 +2172,7 @@ function handleRemoteGameAction(data) {
         }
         sfx.playBedDestroy();
         document.getElementById(data.data.team === 'blue' ? 'sbBlueBed' : 'sbRedBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
-        showToast(data.data.team === ownTeam() ? '💥 YOUR BED WAS DESTROYED!' : `💥 ${data.data.team.toUpperCase()} BED DESTROYED!`);
+        showToast(data.data.team === ownTeam() ? ((player.dead && player.__respawnGranted) ? '💥 YOUR BED WAS DESTROYED! You respawn one last time!' : '💥 YOUR BED WAS DESTROYED!') : `💥 ${data.data.team.toUpperCase()} BED DESTROYED!`);
       }
       break;
 
@@ -2212,7 +2213,7 @@ function startMultiplayerGame(mapTheme) {
 
   // Reset player state
   player.hp = player.maxHp;
-  player.dead = false;
+  player.dead = false; player.__respawnGranted = false;
   player.vel.set(0, 0, 0);
   player.onGround = true;
   player.pitch = 0;
@@ -5912,7 +5913,7 @@ function processMining(dt) {
       }
       // Free the destroyed team's reserved bed cells
       if (bedTeam === 'red') bedCellsRed.clear(); else bedCellsBlue.clear();
-      if (window.__qol) { window.__qol.banner('🛏️ BED DESTROYED!', bedTeam.toUpperCase() + ' can no longer respawn — finish them!', '#f87171'); window.__qol.feed('🛏️ You destroyed the ' + bedTeam.toUpperCase() + ' bed!'); }
+      if (window.__qol) { window.__qol.banner('🛏️ BED DESTROYED!', (bot.dead && bot.__respawnGranted) ? bedTeam.toUpperCase() + ' respawns one last time — then finish them!' : bedTeam.toUpperCase() + ' can no longer respawn — finish them!', '#f87171'); window.__qol.feed('🛏️ You destroyed the ' + bedTeam.toUpperCase() + ' bed!'); }
       document.getElementById(bedTeam === 'red' ? 'sbRedBed' : 'sbBlueBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
 
       // Send bed destruction to server in multiplayer
@@ -5980,7 +5981,7 @@ function updatePlayer(dt) {
     camera.position.set(0.5, 6.0, camZ);
     camera.lookAt(0.5, 1.0, lookZ);
 
-    if (player.respawnTimer <= 0 && player.bedAlive) {
+    if (player.respawnTimer <= 0 && bwCanRespawn(player)) {
       respawnPlayer();
     }
     return;
@@ -6456,6 +6457,14 @@ function resetInventoryOnDeath(p) {
   if (p.__apples !== undefined) p.__apples = 0;
   return p;
 }
+// v1.7.6 (Aniz): respawn is decided at the MOMENT of death. If your bed
+// was alive when you died, that respawn is granted even if the bed breaks
+// during the timer — you come back one last time, and the NEXT death (bed
+// gone) is final. Before, bedAlive was re-checked when the timer ended,
+// so a bed broken mid-timer left the player dead forever (no respawn, no
+// elimination). Same rule for the bot and on the multiplayer server.
+function bwGrantRespawn(p) { p.__respawnGranted = !!p.bedAlive; return p.__respawnGranted; }
+function bwCanRespawn(p) { return !!(p.bedAlive || p.__respawnGranted); }
 function handlePlayerDeath() {
   if (player.dead) return;
   resetInventoryOnDeath(player);
@@ -6468,7 +6477,7 @@ function handlePlayerDeath() {
   sfx.playHurt();
   updateHUD();
 
-  if (player.bedAlive) {
+  if (bwGrantRespawn(player)) {
     player.respawnTimer = 3.0;
     showToast('YOU FELL / DIED! Respawning in 3s...');
   } else {
@@ -6482,7 +6491,7 @@ function respawnPlayer() {
   resetInventoryOnDeath(player); // belt-and-braces: starter sword only
   updateInHandItem();
   const spawnZ = (myTeam === 'red') ? -60.5 : 60.5;
-  player.dead = false; player.__riseT = 0; player.__deadT = -1;
+  player.dead = false; player.__respawnGranted = false; player.__riseT = 0; player.__deadT = -1;
   player.hp = player.maxHp;
   player.pos.set(0.5, 1.0, spawnZ);
   player.vel.set(0, 0, 0);
@@ -6490,7 +6499,7 @@ function respawnPlayer() {
   player.yaw = (myTeam === 'red') ? Math.PI : 0; // face mid/enemy
   player.pitch = 0;
   updateHUD();
-  showToast('RESPAWNED! Defend your bed!');
+  showToast(player.bedAlive ? 'RESPAWNED! Defend your bed!' : '⚠️ LAST RESPAWN! Your bed is gone — survive!');
 }
 
 /* ================= BOT AI v1.4 — readable, stronger =================
@@ -6523,8 +6532,8 @@ function botNeedsShop() {
 function updateBot(dt) {
   if (bot.dead) {
     bot.respawnTimer -= dt;
-    if (bot.respawnTimer <= 0 && bot.bedAlive) {
-      bot.dead = false; bot.hp = bot.maxHp; bot.__riseT = 0;
+    if (bot.respawnTimer <= 0 && bwCanRespawn(bot)) {
+      bot.dead = false; bot.__respawnGranted = false; bot.hp = bot.maxHp; bot.__riseT = 0;
       bot.pos.set(BOT_HOME.spawn[0], 1.0, BOT_HOME.spawn[1]);
       bot.vel.set(0, 0, 0); bot.onGround = true; bot.state = 'GATHER'; bot.stateTimer = 0;
       bot.mesh.visible = true; if (bot.marker) bot.marker.visible = true;
@@ -6659,7 +6668,7 @@ function updateBot(dt) {
         if (typeof bedCellsBlue !== 'undefined') bedCellsBlue.clear();
         sfx.playBedDestroy();
         showToast('💥 YOUR BED WAS DESTROYED! 💥');
-        if (window.__qol) window.__qol.banner('💥 BED DESTROYED!', 'No more respawns — survive!', '#f87171');
+        if (window.__qol) window.__qol.banner('💥 BED DESTROYED!', (player.dead && player.__respawnGranted) ? 'You respawn one last time — then survive!' : 'No more respawns — survive!', '#f87171');
         document.getElementById('sbBlueBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
         bot.state = 'FIGHT';
       }
@@ -6760,7 +6769,7 @@ function handleBotDeath() {
   sfx.playHit();
   player.kills++;
 
-  if (bot.bedAlive) {
+  if (bwGrantRespawn(bot)) {
     bot.respawnTimer = 5.0;
     if (window.__qol) { window.__qol.banner('⚔️ ELIMINATED!', 'Enemy respawns in 5s'); window.__qol.feed('⚔️ You eliminated ENEMY BOT'); }
   } else {
@@ -7207,7 +7216,7 @@ function bwCleanupMatchState(leaveRoom) {
     });
     remotePlayers.clear();
   }
-  player.dead = false; player.hp = player.maxHp; player.vel.set(0, 0, 0);
+  player.dead = false; player.__respawnGranted = false; player.hp = player.maxHp; player.vel.set(0, 0, 0);
   if (bot.mesh) bot.mesh.visible = false;
   if (bot.marker) bot.marker.visible = false;
 }
@@ -7298,7 +7307,7 @@ function startMatch() {
   gameRunning = true;
   gameTime = 0;
   player.hp = player.maxHp;
-  player.dead = false;
+  player.dead = false; player.__respawnGranted = false;
   player.bedAlive = true;
 
   player.pos.set(0.5, 5.0, 60.5);
@@ -7315,7 +7324,7 @@ function startMatch() {
   player.finalKills = 0;
 
   bot.hp = bot.maxHp;
-  bot.dead = false;
+  bot.dead = false; bot.__respawnGranted = false;
   bot.bedAlive = true;
 
   bot.pos.set(0.5, 1.0, -45.5);
@@ -7939,7 +7948,7 @@ function startLocalGame() {
 
   // Reset player
   player.hp = player.maxHp;
-  player.dead = false;
+  player.dead = false; player.__respawnGranted = false;
   player.bedAlive = true;
   player.pos.set(0.5, 1.0, 60.5);
   player.yaw = 0; // blue faces mid/enemy (-Z), not own wall
@@ -7955,7 +7964,7 @@ function startLocalGame() {
 
   // Reset bot
   bot.hp = bot.maxHp;
-  bot.dead = false;
+  bot.dead = false; bot.__respawnGranted = false;
   bot.bedAlive = true;
   bot.pos.set(0.5, 1.0, -60.5);
   bot.yaw = 0;
@@ -8431,11 +8440,11 @@ requestAnimationFrame(animate);
 </script>
 <script src="enhance.js"></script>
 <script src="overhaul.js"></script>
-<script src="lobby.js?v=175"></script>
-<script src="account.js?v=175"></script>
+<script src="lobby.js?v=176"></script>
+<script src="account.js?v=176"></script>
 <script src="graphics.js"></script>
-<script src="animations.js?v=175"></script>
-<script src="qol.js?v=175"></script>
+<script src="animations.js?v=176"></script>
+<script src="qol.js?v=176"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.

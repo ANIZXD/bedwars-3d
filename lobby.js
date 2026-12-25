@@ -506,7 +506,7 @@
       var spawnX = SPAWN.x + (roomInfo
         ? ((typeof myTeam !== 'undefined' && myTeam === 'red') ? 2.5 : -2.5) : 0);
       player.pos.set(spawnX, SPAWN.y, SPAWN.z);
-      player.vel.set(0, 0, 0); player.yaw = Math.PI; player.pitch = -0.06; player.dead = false;
+      player.vel.set(0, 0, 0); player.yaw = Math.PI; player.pitch = -0.06; player.dead = false; player.__respawnGranted = false;
     }
     if (typeof bot !== 'undefined' && bot.mesh) bot.mesh.visible = false;
     applyEquippedSkin();
