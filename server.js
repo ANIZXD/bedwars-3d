@@ -3,13 +3,16 @@ try { WebSocket = require('ws'); } catch (_) { WebSocket = require('../vendor/ws
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 // ---------------------------------------------------------------------------
-// Security model
+// Security model (v1.7.1: mandatory accounts)
 //
-// There are no admin accounts, no operator commands and no roles in this game,
-// so there is nothing for a client to log into or promote itself to. Privilege
-// is simply "what the server lets you change". The rules enforced below:
+// CREATE/JOIN/REJOIN require a Bed Wars account JWT, verified server-side
+// against the hosted backend profile endpoint (brief cache). The room
+// display name is the verified profile username — client-sent names are
+// ignored, so impersonation is refused. No admin/operator roles exist.
+// The rules enforced below:
 //
 //   1. Identity comes from ws.playerId / ws.roomCode only. A client-supplied
 //      playerId or roomCode is never trusted (it would let you act as someone
@@ -366,7 +369,43 @@ function sendToPlayer(player, message) {
     }
 }
 
-function handleCreateRoom(ws, data) {
+const ACCOUNT_API = (process.env.BW_ACCOUNT_API_URL ||
+    'https://aniz-backends.onrender.com/bedwars').replace(/\/+$/, '');
+const authCache = new Map(); // sha256(token) -> {username, expiresAt}
+async function verifyAccount(authToken) {
+    if (typeof authToken !== 'string' || authToken.length < 10 ||
+        authToken.length > 4096) return null;
+    const key = crypto.createHash('sha256').update(authToken).digest('hex');
+    const hit = authCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) return hit.username;
+    let username = null;
+    try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 65000); // backend wake
+        try {
+            const res = await fetch(ACCOUNT_API + '/api/profile', {
+                headers: { Authorization: 'Bearer ' + authToken },
+                signal: ctrl.signal
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok && data.profile &&
+                typeof data.profile.username === 'string') {
+                username = cleanText(data.profile.username, NAME_MAX_LEN);
+            }
+        } finally { clearTimeout(timer); }
+    } catch (_) { username = null; }
+    if (username) {
+        if (authCache.size > 1000) authCache.clear();
+        authCache.set(key, { username, expiresAt: Date.now() + 60000 });
+    }
+    return username || null;
+}
+function authRefused(ws) {
+    sendToPlayer({ ws }, { type: 'ERROR', code: 'AUTH_REQUIRED',
+        message: 'Log in with your Bed Wars account to play multiplayer.' });
+}
+
+async function handleCreateRoom(ws, data) {
     if (ws.playerId) {
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
         return;
@@ -375,7 +414,12 @@ function handleCreateRoom(ws, data) {
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Server is full, try again shortly' });
         return;
     }
-    const playerName = cleanText(data.playerName, NAME_MAX_LEN) || 'Player 1';
+    const playerName = await verifyAccount(data.authToken);
+    if (!playerName) { authRefused(ws); return; }
+    if (ws.playerId) { // re-check after the await (double-submit race)
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
+        return;
+    }
     const roomCode = generateRoomCode();
     const playerId = generatePlayerId();
 
@@ -397,6 +441,7 @@ function handleCreateRoom(ws, data) {
     const player = createPlayerState(playerId, playerName, 'blue');
     player.ws = ws;
     player.rejoinToken = generateRejoinToken();
+    player.accountUsername = playerName;
     room.players.set(playerId, player);
     rooms.set(roomCode, room);
 
@@ -420,7 +465,7 @@ function handleCreateRoom(ws, data) {
     console.log(`Room created: ${roomCode} by ${playerName} (${playerId})`);
 }
 
-function handleJoinRoom(ws, data) {
+async function handleJoinRoom(ws, data) {
     // Room codes are only 4 digits, so the only real defence is refusing to
     // let one connection spray guesses.
     ws.joinFails = ws.joinFails || 0;
@@ -433,8 +478,9 @@ function handleJoinRoom(ws, data) {
         return;
     }
 
-    const roomCode = cleanText(String(data.roomCode || ''), 8);
-    const playerName = cleanText(data.playerName, NAME_MAX_LEN) || 'Player 2';
+    const playerName = await verifyAccount(data.authToken);
+    if (!playerName) { authRefused(ws); return; }
+    const roomCode = cleanText(String(data.roomCode || ''), 8).toUpperCase();
     const room = rooms.get(roomCode);
 
     if (!room) {
@@ -459,6 +505,14 @@ function handleJoinRoom(ws, data) {
         return;
     }
 
+    for (const p of room.players.values()) {
+        if (p.accountUsername &&
+            p.accountUsername.toLowerCase() === playerName.toLowerCase()) {
+            sendToPlayer({ ws }, { type: 'ERROR',
+                message: 'That account is already in this room' });
+            return;
+        }
+    }
     // Determine team (opposite of existing player)
     let team = 'red';
     room.players.forEach(p => {
@@ -469,6 +523,7 @@ function handleJoinRoom(ws, data) {
     const player = createPlayerState(playerId, playerName, team);
     player.ws = ws;
     player.rejoinToken = generateRejoinToken();
+    player.accountUsername = playerName;
     room.players.set(playerId, player);
 
     ws.playerId = playerId;
@@ -782,7 +837,7 @@ function handleDisconnect(ws) {
     if (player.__graceTimer.unref) player.__graceTimer.unref();
 }
 
-function handleRejoinRoom(ws, data) {
+async function handleRejoinRoom(ws, data) {
     if (ws.playerId) {
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
         return;
@@ -793,6 +848,11 @@ function handleRejoinRoom(ws, data) {
     if (!room || !player || !player.rejoinToken || data.rejoinToken !== player.rejoinToken) {
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Room expired — create or join a new room', code: 'ROOM_EXPIRED' });
         return;
+    }
+    const username = await verifyAccount(data.authToken);
+    if (!username || !player.accountUsername ||
+        username.toLowerCase() !== player.accountUsername.toLowerCase()) {
+        authRefused(ws); return;
     }
     clearTimeout(player.__graceTimer);
     if (player.ws && player.ws !== ws && player.ws.readyState === WebSocket.OPEN) {
@@ -1185,13 +1245,13 @@ wss.on('connection', (ws, req) => {
         try {
             switch (data.type) {
                 case 'CREATE_ROOM':
-                    handleCreateRoom(ws, data);
+                    handleCreateRoom(ws, data).catch(err => console.error('Error handling message:', err && err.message));
                     break;
                 case 'JOIN_ROOM':
-                    handleJoinRoom(ws, data);
+                    handleJoinRoom(ws, data).catch(err => console.error('Error handling message:', err && err.message));
                     break;
                 case 'REJOIN_ROOM':
-                    handleRejoinRoom(ws, data);
+                    handleRejoinRoom(ws, data).catch(err => console.error('Error handling message:', err && err.message));
                     break;
                 case 'PLAYER_UPDATE':
                     handlePlayerUpdate(ws, data);

@@ -1251,7 +1251,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
     <span id="connText">Connecting...</span>
   </div>
 
-  <!-- v1.6.1 mandatory account gate (account.js controls the states) -->
+  <!-- v1.7.1 auth guards; v1.7.0 perks shop in account.js; mandatory account gate (account.js controls the states) -->
   <div id="bwGate">
     <div class="home-card" id="bwGateCard">
       <h1 class="bw-gate-title">BED WARS 3D</h1>
@@ -1269,7 +1269,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.6.1 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.7.1 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1654,6 +1654,21 @@ function bwWsUrl() {
   if (mode === 'online' || !isLocalHost) return 'wss://bedwars-3d-bc3l.onrender.com';
   return host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : 'ws://localhost:8793';
 }
+/* Mandatory account guard (v1.7.1): every play entry point checks the
+   verified profile, not the gate DOM. Removing #bwGate or calling start
+   functions from console cannot enter lobby/solo/multiplayer. */
+function bwRequireAccount() {
+  if (window.__bwAccount && window.__bwAccount.loggedIn) return true;
+  try { showToast('Log in to play — an account is required.'); } catch (e) {}
+  var g = document.getElementById('bwGate');
+  if (g) g.style.display = 'flex';
+  document.body.classList.add('bw-gated');
+  return false;
+}
+window.__bwRequireAccount = bwRequireAccount;
+function bwAuthToken() {
+  return (window.__bwAccount && window.__bwAccount.token) || null;
+}
 function connectWebSocket() {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   const wsUrl = bwWsUrl();
@@ -1673,7 +1688,7 @@ function connectWebSocket() {
       if (myRoomCode && myPlayerId && myRejoinToken) {
         // Reconnected socket is in NO room server-side until we reclaim the
         // seat; without this the match silently splits into two games.
-        sendWS('REJOIN_ROOM', { roomCode: myRoomCode, playerId: myPlayerId, rejoinToken: myRejoinToken });
+        sendWS('REJOIN_ROOM', { roomCode: myRoomCode, playerId: myPlayerId, rejoinToken: myRejoinToken, authToken: bwAuthToken() });
         showToast('🔄 Rejoining your room ' + myRoomCode + '...');
       } else if (pendingRoomAction) {
         const a = pendingRoomAction; pendingRoomAction = null; clearTimeout(window.__pendingRoomTimer);
@@ -2056,6 +2071,7 @@ function handleRemoteGameAction(data) {
 }
 
 function startMultiplayerGame(mapTheme) {
+  if (!bwRequireAccount()) return;
   isMultiplayer = true;
   gameRunning = true;
   gameTime = 0;
@@ -7032,6 +7048,7 @@ function endGame(isVictory) {
 }
 
 function startMatch() {
+  if (!bwRequireAccount()) return;
   sfx.init();
 
   // Single player is always Blue (you) vs Red (bot) — bot AI, generators,
@@ -7195,6 +7212,7 @@ function ensureOnlineForRooms(action) {
   return false;
 }
 function createRoom() {
+  if (!bwRequireAccount()) return;
   if (myRoomCode && myPlayerId) { showLobbyHub({ players: lobbyPlayerList }); return; } // already seated: double-click must not error-kick us to hub
   if (!ensureOnlineForRooms('create')) return;
   const nameInput = document.getElementById('createPlayerNameInput');
@@ -7214,7 +7232,8 @@ function createRoom() {
 
   sendWS('CREATE_ROOM', {
     playerName: playerName,
-    mapTheme: mapTheme
+    mapTheme: mapTheme,
+    authToken: bwAuthToken()
   });
 
   showToast('Creating room...');
@@ -7223,6 +7242,7 @@ function createRoom() {
 
 // Join room
 function joinRoom() {
+  if (!bwRequireAccount()) return;
   const codeInput = document.getElementById('joinRoomCodeInput');
   const nameInput = document.getElementById('joinPlayerNameInput');
 
@@ -7249,7 +7269,8 @@ function joinRoom() {
 
   sendWS('JOIN_ROOM', {
     roomCode: inputCode,
-    playerName: playerName
+    playerName: playerName,
+    authToken: bwAuthToken()
   });
 
   showToast('Joining room...');
@@ -7651,6 +7672,7 @@ document.addEventListener('keydown', e => {
 
 // Start local game (vs bot)
 function startLocalGame() {
+  if (!bwRequireAccount()) return;
   isMultiplayer = false;
   myTeam = 'blue';
   gameRunning = true;
@@ -8135,8 +8157,8 @@ requestAnimationFrame(animate);
 </script>
 <script src="enhance.js"></script>
 <script src="overhaul.js"></script>
-<script src="lobby.js?v=161"></script>
-<script src="account.js?v=161"></script>
+<script src="lobby.js?v=171"></script>
+<script src="account.js?v=171"></script>
 <script src="graphics.js"></script>
 <script src="animations.js"></script>
 <script src="qol.js"></script>

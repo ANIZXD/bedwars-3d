@@ -1,4 +1,5 @@
-/* Bed Wars 3D v1.6.1 — player accounts are MANDATORY (Aniz, 2026-12-25).
+/* Bed Wars 3D v1.7.1 — mandatory-account hardening + paid perks (cosmetics/supporter, one-time packs,
+   NOT a subscription, never pay-to-win) + player accounts are MANDATORY (Aniz, 2026-12-25).
    First screen is the login/signup gate: no guest play, no skip.
    Backend: aniz-backends /bedwars/* (Supabase storage; Render disk is
    ephemeral). If the backend is waking (Render cold start ~50s) the gate
@@ -8,13 +9,9 @@
    Password is sent once over HTTPS and never stored/logged client-side. */
 (function () {
   'use strict';
-  var API = (function () {
-    try {
-      var override = localStorage.getItem('bwAccountApi');
-      if (override) return override.replace(/\/+$/, '');
-    } catch (e) {}
-    return 'https://aniz-backends.onrender.com/bedwars';
-  })();
+  /* Hardcoded hosted API: no localStorage override in shipped code —
+     a bwAccountApi value must never point accounts at a fake backend. */
+  var API = 'https://aniz-backends.onrender.com/bedwars';
   var token = null, profile = null;
   try { token = localStorage.getItem('bwAccountToken'); } catch (e) {}
 
@@ -69,7 +66,7 @@
     if (window.__bwLobby && window.__bwLobby.applyProfile) {
       window.__bwLobby.applyProfile(p);
     }
-    renderCard();
+    renderCard(); renderPerks();
     if (p) {
       hideGate();
       var nameInput = document.getElementById('playerNameInput');
@@ -146,15 +143,55 @@
     applyProfile(data.profile);
     return data.profile;
   }
-  var matchSeq = 0;
+  /* Paid perks v1.7.0 — display catalog mirrors backend packs; the
+     server-side key decides the actual grant. Cosmetics/supporter only:
+     no damage/health/armour/speed, not a subscription. */
+  var PERK_PACKS = [
+    { id: 'starter', name: '⭐ Starter Pack', priceInr: 29,
+      blurb: '600 coins + Supporter badge + gold name colour' },
+    { id: 'knight', name: '👑 Royal Knight Pack', priceInr: 49,
+      blurb: 'Royal Knight skin + Supporter badge + gold name colour' },
+    { id: 'coins', name: '🪙 Coin Pack', priceInr: 79,
+      blurb: '2,500 coins for skins (look only)' },
+    { id: 'season', name: '🎟 Season Pass', priceInr: 99,
+      blurb: '30-day Season Pass badge + gold name colour + 1,000 coins' }
+  ];
+  function perksOf(p) {
+    var k = (p && p.perks) || {};
+    return { supporter: !!k.supporter, nameColour: k.nameColour || null,
+      royalKnight: !!k.royalKnight,
+      seasonPass: k.seasonPass || { active: false, expiresAt: null },
+      packs: Array.isArray(k.packs) ? k.packs : [] };
+  }
+  async function redeemPerkKey(key) {
+    var data = await api('/api/perks/redeem',
+      { method: 'POST', body: { key: key } });
+    applyProfile(data.profile);
+    return data;
+  }
+  /* Server-issued single-use match token: fetched when a match starts,
+     required by match-result. No token = no reward (anti-farming). */
+  var matchToken = null, matchTokenPromise = null;
+  function beginMatch() {
+    matchToken = null;
+    if (!token || !profile) { matchTokenPromise = null; return null; }
+    matchTokenPromise = api('/api/profile/match-token',
+      { method: 'POST', body: {} })
+      .then(function (d) { matchToken = d.matchToken; return matchToken; })
+      .catch(function () { matchToken = null; return null; });
+    return matchTokenPromise;
+  }
   async function reportMatch(result) {
     if (!token || !profile) return null;
-    matchSeq++;
-    var matchId = 'm-' + Date.now().toString(36) + '-' + matchSeq + '-' +
-      Math.random().toString(36).slice(2, 10);
+    if (matchTokenPromise) { try { await matchTokenPromise; } catch (e) {} }
+    if (!matchToken) {
+      toast('Match reward not saved: no server match token (offline start?)');
+      return null;
+    }
+    var usedToken = matchToken; matchToken = null; matchTokenPromise = null;
     var data = await api('/api/profile/match-result', {
       method: 'POST',
-      body: Object.assign({ matchId: matchId }, result)
+      body: Object.assign({ matchToken: usedToken }, result)
     });
     applyProfile(data.profile);
     if (data.reward) {
@@ -296,9 +333,17 @@
     card.style.display = '';
     var kd = profile.deaths ? (profile.kills / profile.deaths).toFixed(2)
       : String(profile.kills);
+    var perks = perksOf(profile);
+    var badge = perks.seasonPass.active ? ' 🎟 SEASON PASS'
+      : perks.supporter ? ' ⭐ SUPPORTER' : '';
+    var nameHtml = '<span' + (perks.nameColour === 'gold'
+      ? ' style="color:#f5c542"' : '') + '>' + esc(profile.username) + '</span>';
+    var nameInput = document.getElementById('playerNameInput');
+    if (nameInput) nameInput.style.color =
+      perks.nameColour === 'gold' ? '#f5c542' : '';
     card.innerHTML =
-      '<div class="section-title">👤 ' + esc(profile.username) +
-      ' · LV ' + profile.level + '</div>' +
+      '<div class="section-title">👤 ' + nameHtml +
+      ' · LV ' + profile.level + badge + '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;' +
       'text-align:center;font-size:12px;color:#cbd5e1;margin-bottom:10px">' +
       '<div>🪙<br><b style="color:#f5c542">' + profile.coins + '</b> coins</div>' +
@@ -310,6 +355,70 @@
       '<button id="bwLogoutBtn" class="btn btn-ghost" style="width:100%">LOG OUT</button>';
     document.getElementById('bwLogoutBtn').onclick = logout;
   }
+  var perksCard = null;
+  function renderPerks() {
+    if (!perksCard) return;
+    if (!profile) { perksCard.style.display = 'none'; perksCard.innerHTML = ''; return; }
+    perksCard.style.display = '';
+    var perks = perksOf(profile);
+    var rows = PERK_PACKS.map(function (pack) {
+      var owned = perks.packs.indexOf(pack.id) >= 0 ||
+        (pack.id === 'knight' && perks.royalKnight && perks.supporter) ||
+        (pack.id === 'season' && perks.seasonPass.active);
+      var state = owned
+        ? '<b style="color:#4ade80">UNLOCKED ✓</b>'
+        : '<b style="color:#f5c542">🔒 ₹' + pack.priceInr + '</b>';
+      var extra = pack.id === 'season' && perks.seasonPass.active &&
+          perks.seasonPass.expiresAt
+        ? '<div style="font-size:11px;color:#94a3b8">Active until ' +
+          esc(String(perks.seasonPass.expiresAt).slice(0, 10)) + '</div>' : '';
+      return '<div style="display:flex;justify-content:space-between;gap:10px;' +
+        'padding:9px 10px;border:1px solid rgba(148,163,184,.3);' +
+        'border-radius:12px;margin-bottom:8px;text-align:left">' +
+        '<div><b>' + pack.name + '</b>' +
+        '<div style="font-size:12px;color:#cbd5e1">' + pack.blurb + '</div>' +
+        extra + '</div><div style="white-space:nowrap">' + state + '</div></div>';
+    }).join('');
+    perksCard.innerHTML =
+      '<div class="section-title">🛒 PERKS SHOP</div>' +
+      '<div style="font-size:12px;color:#94a3b8;margin-bottom:10px">' +
+      'One-time packs · cosmetics & supporter only · ' +
+      '<b>no pay-to-win</b> · not a subscription</div>' + rows +
+      '<div style="font-size:12px;color:#cbd5e1;margin:10px 0;text-align:left">' +
+      'How to buy: pay by <b>UPI</b>, then message ' +
+      '<b>Discord @museaniz</b> or <b>Instagram @aniz_huss</b> with your ' +
+      'Bed Wars username (<b>' + esc(profile.username) + '</b>) and the pack ' +
+      'name. You get a single-use key — redeem it here.</div>' +
+      '<input type="text" id="bwPerkKey" class="styled-input" ' +
+      'placeholder="BWPERK-XXXX-XXXX-XXXX-XXXX" autocomplete="off" ' +
+      'style="width:100%;margin-bottom:8px;text-transform:uppercase">' +
+      '<button id="bwPerkRedeem" class="btn btn-primary" style="width:100%">' +
+      'REDEEM KEY</button>' +
+      '<div id="bwPerkMsg" style="margin-top:8px;font-size:12px;' +
+      'color:#94a3b8;text-align:center"></div>';
+    var btn = document.getElementById('bwPerkRedeem');
+    var msg = document.getElementById('bwPerkMsg');
+    btn.onclick = async function () {
+      var key = document.getElementById('bwPerkKey').value.trim();
+      if (!key) { msg.textContent = 'Enter your perk key first.';
+        msg.style.color = '#f87171'; return; }
+      btn.disabled = true; msg.style.color = '#94a3b8';
+      msg.textContent = 'Redeeming…';
+      try {
+        var data = await redeemPerkKey(key);
+        toast('🎉 ' + data.redeemed.name + ' unlocked!' +
+          (data.redeemed.coinsCredited
+            ? ' +' + data.redeemed.coinsCredited + ' coins' : ''));
+        /* applyProfile already re-rendered both cards */
+      } catch (e) {
+        btn.disabled = false;
+        msg.style.color = '#f87171';
+        msg.textContent = e.code === 'perks-unavailable'
+          ? 'Perks are not live yet — your key stays valid, try again soon.'
+          : (e.message || 'Could not redeem. Check the key and try again.');
+      }
+    };
+  }
   function mount() {
     var hub = document.getElementById('hubView');
     if (!hub || document.getElementById('bwAccountCard')) return;
@@ -319,14 +428,21 @@
     if (nameCard && nameCard.parentNode === hub) {
       hub.insertBefore(card, nameCard.nextSibling);
     } else hub.appendChild(card);
-    renderCard();
+    perksCard = document.createElement('div');
+    perksCard.className = 'home-card'; perksCard.id = 'bwPerksCard';
+    hub.insertBefore(perksCard, card.nextSibling);
+    renderCard(); renderPerks();
   }
 
   window.__bwAccount = {
     signup: signup, login: login, logout: logout, refresh: refresh,
     buySkin: buySkin, equipSkin: equipSkin, reportMatch: reportMatch,
+    beginMatch: beginMatch,
+    requireAuth: function () { return Boolean(token && profile); },
+    redeemPerkKey: redeemPerkKey, perkPacks: PERK_PACKS,
     get profile() { return profile; },
     get loggedIn() { return Boolean(token && profile); },
+    get token() { return token && profile ? token : null; },
     api: API
   };
   mount();

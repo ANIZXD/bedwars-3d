@@ -12,24 +12,24 @@
   var SPAWN = { x: 0.5, y: 61, z: 232.5 };
   var lobbyActive = false, countdownActive = false;
 
-  /* ---------------- skins (coins, localStorage, no real money) ---------------- */
+  /* ---------------- skins (economy is server profile only) ---------------- */
   var SKINS = [
     { id: 'classic', name: 'Classic Aniz', price: 0, shirt: 0x2563eb, pants: 0x27355e, hair: 0x3a2412, accent: 0xffffff, shoe: 0xf1f3f5, acc: null },
     { id: 'crimson', name: 'Crimson Rush', price: 150, shirt: 0xdc2626, pants: 0x1c2230, hair: 0x14100c, accent: 0xf5c542, shoe: 0xffffff, acc: 'cap' },
     { id: 'emerald', name: 'Emerald Guard', price: 300, shirt: 0x159947, pants: 0x14532d, hair: 0x2a1a0c, accent: 0xf5c542, shoe: 0xf1f3f5, acc: 'scarf' },
     { id: 'frost', name: 'Frost Walker', price: 450, shirt: 0x7dd3fc, pants: 0xe8f4fc, hair: 0xe8eef4, accent: 0x2563eb, shoe: 0xffffff, acc: 'halo' },
     { id: 'shadow', name: 'Shadow Ops', price: 650, shirt: 0x1c2230, pants: 0x11151d, hair: 0x0c0e12, accent: 0xdc2626, shoe: 0x1c2230, acc: 'phones' },
-    { id: 'royal', name: 'Royal Knight', price: 1000, shirt: 0xd7dee8, pants: 0x3a4252, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: 'crown', knight: true }, // Crimson Knight full armour look (skin only, no protection)
+    { id: 'royal', name: 'Royal Knight', price: 1000, note: 'or ₹49 Knight Pack in Perks Shop', shirt: 0xd7dee8, pants: 0x3a4252, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: 'crown', knight: true }, // Crimson Knight full armour look (skin only, no protection)
     { id: 'original-knight', name: 'Original Knight', price: 1000, shirt: 0xc3ccd8, pants: 0x5b6675, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: null, note: 'static lobby skin', knightModel: true } // Aniz's original knight GLB: static lobby preview/equip only (no rig/animations, rotated 180deg), base avatar in matches
   ];
-  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  var coins = lsGet('bwCoins', 500);
-  var owned = lsGet('bwSkinsOwned', ['classic']);
-  var equipped = lsGet('bwSkinEquipped', 'classic');
-  var stats = lsGet('bwStats', { wins: 0, games: 0, finalKills: 0, kills: 0, deaths: 0, xp: 0, level: 1 });
+  /* localStorage coins/skins/stats are NEVER trusted at boot (forgeable):
+     defaults until the server profile sets them via applyProfile(). */
+  var coins = 0;
+  var owned = ['classic'];
+  var equipped = 'classic';
+  var stats = { wins: 0, games: 0, finalKills: 0, kills: 0, deaths: 0, xp: 0, level: 1 };
   var accountProfile = null, matchDeaths = 0, matchStartAt = 0, wasDead = false;
-  function saveEconomy() { lsSet('bwCoins', coins); lsSet('bwSkinsOwned', owned); lsSet('bwSkinEquipped', equipped); lsSet('bwStats', stats); }
+  function saveEconomy() { /* server profile is the only economy store */ }
   function skinById(id) { return SKINS.filter(function (s) { return s.id === id; })[0] || SKINS[0]; }
 
   function accessoryMesh(kind) {
@@ -423,13 +423,12 @@
       b.onclick = async function () {
         var s = skinById(b.getAttribute('data-buy'));
         if (coins < s.price || owned.indexOf(s.id) >= 0) return;
-        if (window.__bwAccount && window.__bwAccount.loggedIn) {
-          try { await window.__bwAccount.buySkin(s.id); }
-          catch (e) { if (typeof showToast === 'function') showToast(e.message); return; }
-        } else {
-          coins -= s.price; owned.push(s.id); equipped = s.id;
-          saveEconomy(); refreshCoins(); applyEquippedSkin(); buildLobby();
+        if (!(window.__bwAccount && window.__bwAccount.loggedIn)) {
+          if (typeof showToast === 'function') showToast('Log in to buy skins.');
+          return;
         }
+        try { await window.__bwAccount.buySkin(s.id); }
+        catch (e) { if (typeof showToast === 'function') showToast(e.message); return; }
         renderSkinShop();
         if (typeof showToast === 'function') showToast('Skin unlocked: ' + s.name + ' 🎉');
       };
@@ -437,19 +436,20 @@
     shopEl.querySelectorAll('[data-eq]').forEach(function (b) {
       b.onclick = async function () {
         var id = b.getAttribute('data-eq');
-        if (window.__bwAccount && window.__bwAccount.loggedIn) {
-          try { await window.__bwAccount.equipSkin(id); }
-          catch (e) { if (typeof showToast === 'function') showToast(e.message); return; }
-        } else {
-          equipped = id;
-          saveEconomy(); applyEquippedSkin(); buildLobby();
+        if (!(window.__bwAccount && window.__bwAccount.loggedIn)) {
+          if (typeof showToast === 'function') showToast('Log in to equip skins.');
+          return;
         }
+        try { await window.__bwAccount.equipSkin(id); }
+        catch (e) { if (typeof showToast === 'function') showToast(e.message); return; }
         renderSkinShop();
       };
     });
     document.getElementById('bwSkinClose').onclick = function () { toggleSkinShop(false); };
   }
+  function authed() { return Boolean(window.__bwAccount && window.__bwAccount.loggedIn); }
   function toggleSkinShop(show) {
+    if (!authed()) { if (typeof showToast === 'function') showToast('Log in to play.'); return; }
     var open = show == null ? shopEl.style.display !== 'flex' : show;
     if (open) renderSkinShop();
     shopEl.style.display = open ? 'flex' : 'none';
@@ -458,6 +458,7 @@
 
   /* ---------------- flow: enter lobby / portals / countdown ---------------- */
   function enterLobby() {
+    if (!authed()) { if (typeof showToast === 'function') showToast('Log in to play.'); return; }
     lobbyActive = true;
     var ov = document.getElementById('overlay');
     if (ov) ov.style.display = 'none';
@@ -481,6 +482,7 @@
     if (typeof showMainHub === 'function') showMainHub();
   }
   function portalAction(id) {
+    if (!authed()) { if (typeof showToast === 'function') showToast('Log in to play.'); return; }
     lobbyActive = false;
     coinsEl.style.display = 'none'; hintEl.style.display = 'none';
     if (id === 'practice') {
@@ -501,7 +503,7 @@
       lobbyActive = false;
       coinsEl.style.display = 'none'; hintEl.style.display = 'none';
       matchDeaths = 0; wasDead = false; matchStartAt = Date.now();
-      if (!accountProfile) { stats.games++; saveEconomy(); }
+      if (window.__bwAccount && window.__bwAccount.beginMatch) window.__bwAccount.beginMatch();
       if (typeof gameRunning !== 'undefined') gameRunning = false;
       countdownActive = true;
       cdEl.style.display = 'flex';
@@ -572,13 +574,7 @@
         }).catch(function () {
           if (typeof showToast === 'function') showToast('Match reward could not be saved (server waking?)');
         });
-      } else {
-        if (isVictory) { coins += 100; stats.wins++; }
-        else coins += 25;
-        stats.finalKills += finalKills; stats.kills = (stats.kills || 0) + kills;
-        stats.deaths = (stats.deaths || 0) + matchDeaths;
-        saveEconomy(); refreshCoins();
-      }
+      } /* not logged in: no local coins/stats fallback, ever */
       return origEnd(isVictory);
     };
   }
@@ -728,6 +724,11 @@
 
   function applyProfile(p) {
     accountProfile = p || null;
+    if (!p) {
+      coins = 0; owned = ['classic']; equipped = 'classic';
+      stats = { wins: 0, games: 0, finalKills: 0, kills: 0, deaths: 0, xp: 0, level: 1 };
+      refreshCoins(); applyEquippedSkin();
+    }
     if (p) {
       coins = p.coins; owned = p.ownedSkins.slice(); equipped = p.equippedSkin;
       stats = { wins: p.wins, games: p.games, finalKills: p.finalKills,
