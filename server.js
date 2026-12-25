@@ -477,6 +477,7 @@ function handleJoinRoom(ws, data) {
         mapTheme: room.mapTheme
     });
 
+    if (room.blocks && room.blocks.size) sendToPlayer(player, { type: 'BLOCK_SYNC', blocks: Array.from(room.blocks.entries()).map(([k, blockType]) => { const [gx, gy, gz] = k.split(',').map(Number); return { gx, gy, gz, blockType }; }) });
     // Notify existing players
     broadcastToRoom(roomCode, {
         type: 'PLAYER_JOINED',
@@ -614,6 +615,14 @@ function handleGameAction(ws, data) {
         return;
     }
 
+    // v1.5.1 block-state sync: server remembers every placed/broken block so
+    // towers are visible to both clients (incl. late sync after GAME_START).
+    if (!room.blocks) room.blocks = new Map();
+    if ((data.actionType === 'PLACE_BLOCK' || data.actionType === 'BREAK_BLOCK') && data.data) {
+        const k = `${data.data.gx},${data.data.gy},${data.data.gz}`;
+        if (data.actionType === 'PLACE_BLOCK') room.blocks.set(k, data.data.blockType);
+        else room.blocks.delete(k);
+    }
     broadcastToRoom(roomCode, {
         type: 'GAME_ACTION',
         actionType: data.actionType,
@@ -926,7 +935,8 @@ function handleTeamUpgrade(ws, data) {
         'forge': { cost: 2, resource: 'diamond', prop: 'forgeLevel', max: 3 },
         'protection': { cost: 2, resource: 'diamond', prop: 'protection', max: 3 },
         'sharpness': { cost: 4, resource: 'diamond', prop: 'sharpness', max: 3 },
-        'haste': { cost: 2, resource: 'diamond', prop: 'hasteLevel', max: 3 }
+        'haste': { cost: 2, resource: 'diamond', prop: 'hasteLevel', max: 3 },
+        'heal_pool': { cost: 3, resource: 'diamond', prop: 'healPool', max: 3 }
     };
 
     const upgrade = upgradeCosts[upgradeType];

@@ -41,8 +41,8 @@
     // Limb phase from distance travelled, not wall-clock: at real walk
     // 4.317 b/s this is ~8.2 rad/s, sprint 6.0 ~11.4 (old fixed 13.5 x
     // speed-scale flailed at ~19 rad/s sprinting).
-    if (moving) b.phase += dt * speed * 1.9;
-    b.blend = lerp(b.blend, moving ? 1 : 0, 1 - Math.exp(-dt * 10));
+    if (moving) b.phase += dt * speed * 1.75; // calmer stride cadence
+    b.blend = lerp(b.blend, moving ? 1 : 0, 1 - Math.exp(-dt * 7)); // smoother walk start/stop
     var ph = b.phase, bl = b.blend;
     var strafe = clamp(st.strafe || 0, -1, 1), fwd = clamp(st.forward == null ? 1 : st.forward, -1, 1);
     var sideAmt = Math.abs(strafe) * (1 - Math.abs(fwd)); // pure A/D
@@ -141,7 +141,7 @@
     }
 
     // apply with smoothing (attacks/flinch/emotes snap, locomotion glides)
-    var k = direct ? 1 : 1 - Math.exp(-dt * 16);
+    var k = direct ? 1 - Math.exp(-dt * 26) : 1 - Math.exp(-dt * 13); // v1.5.1 eased attack/flinch, no snap
     function rot(obj, axis, target) {
       if (obj) obj.rotation[axis] = lerp(obj.rotation[axis], target, k);
     }

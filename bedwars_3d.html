@@ -1250,7 +1250,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.5.0 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.5.1 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1806,6 +1806,7 @@ function handleCoreWebSocketMessage(data) {
         else if (data.upgradeType === 'protection') player.protection = data.newLevel;
         else if (data.upgradeType === 'sharpness') player.sharpness = data.newLevel;
         else if (data.upgradeType === 'haste') player.hasteLevel = data.newLevel;
+        else if (data.upgradeType === 'heal_pool') player.healPool = data.newLevel;
         updateHUD();
         showToast(`${data.upgradeType.toUpperCase()} upgraded to level ${data.newLevel}!`);
       }
@@ -1953,7 +1954,7 @@ function handleRemoteGameAction(data) {
       // Show hit effect on remote player
       if (data.data && data.data.targetId === myPlayerId) {
         // We were hit!
-        player.hp -= data.data.damage || 20;
+        player.hp -= data.data.damage || 20; markCombat();
         player.hitRecoil = 0.12;
         sfx.playHurt();
         if (window.__qol && remotePlayer.mesh) window.__qol.hurtFrom(remotePlayer.mesh.position);
@@ -1962,6 +1963,9 @@ function handleRemoteGameAction(data) {
       }
       break;
 
+    case 'BLOCK_SYNC':
+      if (Array.isArray(data.blocks)) data.blocks.forEach(b => setBlock(b.gx, b.gy, b.gz, b.blockType, false));
+      break;
     case 'PLACE_BLOCK':
       if (data.data) {
         setBlock(data.data.gx, data.data.gy, data.data.gz, data.data.blockType, false);
@@ -2687,15 +2691,32 @@ function consumeAttack(slot) {
   const dur = weaponCooldownSec(slot);
   player.__atkCdDur = dur;
   player.__atkCdUntil = performance.now() / 1000 + dur;
-  return 0.2 + 0.8 * charge * charge; // Minecraft damage scale
+  return charge >= 0.999 ? 1 : charge * charge * 0.35; // spam = weak (max 35% at near-full, ~0 instant re-click); full only charged
 }
 function updateAttackCdBar() {
   const bar = document.getElementById('attackCd'); if (!bar) return;
   let charge = attackCharge();
   if (typeof bowDraw !== 'undefined' && bowDraw.active) charge = bowChargePower(bowDraw.kind === 'crossbow' ? bowDraw.t * 1.5 : bowDraw.t);
-  const show = gameRunning && !player.dead && charge < 0.999;
+  const show = gameRunning && !player.dead && !inLobbyOrMenu(); // always visible in match so cooldown reads clearly
   bar.style.opacity = show ? '1' : '0';
-  if (show) document.getElementById('attackCdFill').style.width = Math.round(charge * 100) + '%';
+  if (show) { const f=document.getElementById('attackCdFill'); f.style.width = Math.round(charge * 100) + '%'; f.style.background = charge >= 0.999 ? '#4ade80' : '#f8fafc'; }
+}
+// v1.5.1 healing: NO regen in combat. Heal only after 10s since last
+// damage taken OR dealt. Heal Pool upgrade: at own base, 5s delay + faster.
+function markCombat(who) { (who||player).__lastCombatAt = performance.now()/1000; }
+function updateRegen(dt) {
+  // v1.5.1 death failsafe: void or 0 HP ALWAYS dies+respawns, any path.
+  if (gameRunning && !player.dead && (player.hp <= 0 || player.pos.y < VOID_Y)) { handlePlayerDeath(); return; }
+  if (!gameRunning || player.dead || player.hp >= player.maxHp) return;
+  const now = performance.now()/1000;
+  const pool = player.healPool || 0;
+  const baseZ = (typeof myTeam !== 'undefined' && myTeam === 'red') ? -60.5 : 60.5;
+  const atBase = pool > 0 && Math.hypot(player.pos.x - 0.5, player.pos.z - baseZ) < 16;
+  const delay = atBase ? 5 : 10;
+  if (now - (player.__lastCombatAt || 0) < delay) return;
+  const rate = atBase ? 4 + 6 * pool : 4; // HP/s on 200 scale
+  player.hp = Math.min(player.maxHp, player.hp + rate * dt);
+  if ((player.__regenHudT = (player.__regenHudT||0) + dt) > 0.25) { player.__regenHudT = 0; updateHUD(); }
 }
 function swordDamage(tier, sharpness) {
   return (SWORD_DAMAGE[tier] || SWORD_DAMAGE[1]) + (sharpness || 0) * 12;
@@ -2748,7 +2769,8 @@ const player = {
     { name: 'Pickaxe', type: 'tool', toolType: 'pickaxe', tier: 1, count: 1 },
     { name: 'Shears', type: 'tool', toolType: 'shears', tier: 1, count: 1 },
     { name: 'G-Apple', type: 'consume', count: 1 },
-    null, null, null, null
+    null, null, null, null,
+    ...Array(18).fill(null) // backpack slots 9-26 (inventory screen ` / Tab)
   ]
 };
 
@@ -3299,7 +3321,9 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
   const darkMat = phongMat(0x161c28, 18);           // coat lining / gloves / boots
   const pantsMat = phongMat(0x232c42, 12);
   const shoeMat = phongMat(0x1a1f2a, 26);
-  const hairMat = phongMat(0x1d130c, 20);
+  const hairMat = phongMat(0xb91c1c, 22); // Aniz avatar: red messy hair
+  const capMat = phongMat(0x111318, 18); // backwards black cap
+  const jacketMat = phongMat(0x171a21, 16); // black coat, team/red shoulders
   const accentMat = phongMat(0xe8edf4, 24);
 
   /* ---- legs: hip pivot y .90, thigh+shin+boot ---- */
@@ -3317,9 +3341,9 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
 
   /* ---- torso: broad chest tapering to waist, long coat ---- */
   const torso = new THREE.Group(); torso.position.set(0, 0.90, 0); group.add(torso);
-  sm(rboxGeo(0.64, 0.52, 0.36, 0.03), shirtMat, 0, 0.30, 0, torso);                      // blocky chest
-  sm(rboxGeo(0.52, 0.22, 0.31, 0.03), shirtMat, 0, 0.02, 0, torso);                       // waist
-  sm(rboxGeo(0.66, 0.16, 0.38, 0.06), darkMat, 0, 0.52, 0, torso);                       // shoulder yoke
+  sm(rboxGeo(0.62, 0.52, 0.35, 0.02), jacketMat, 0, 0.30, 0, torso); // clean blocky black jacket
+  sm(rboxGeo(0.54, 0.22, 0.32, 0.02), jacketMat, 0, 0.02, 0, torso); // waist
+  sm(rboxGeo(0.66, 0.15, 0.38, 0.03), shirtMat, 0, 0.52, 0, torso); // team-colour shoulders (red/blue reads instantly)
   [-1, 1].forEach(side => {                                                                // coat tails
     const tail = sm(rboxGeo(0.27, 0.52, 0.06, 0.03), shirtMat, 0.16 * side, -0.18, 0.17, torso);
     tail.rotation.x = 0.10; tail.rotation.z = -0.05 * side;
@@ -3340,12 +3364,12 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
   /* ---- arms: shoulder pivot, sleeve + forearm + glove ---- */
   function makeArm(side) {
     const arm = new THREE.Group(); arm.position.set(0.40 * side, 1.40, 0); group.add(arm);
-    const pad = sm(rboxGeo(0.26, 0.18, 0.3, 0.04), shirtMat, 0.03 * side, 0.03, 0, arm); // blocky pauldron
+    const pad = sm(rboxGeo(0.25, 0.17, 0.29, 0.02), shirtMat, 0.03 * side, 0.03, 0, arm); // team shoulder
     pad.scale.set(1.05, 0.85, 1.05);                                                       // shoulder pad
-    sm(rboxGeo(0.19, 0.36, 0.2, 0.03), shirtMat, 0.015 * side, -0.20, 0, arm); // blocky upper arm
+    sm(rboxGeo(0.19, 0.36, 0.2, 0.02), jacketMat, 0.015 * side, -0.20, 0, arm); // jacket sleeve
     sm(rboxGeo(0.16, 0.3, 0.17, 0.03), skinMat, 0.015 * side, -0.50, 0, arm);   // blocky forearm
     sm(rboxGeo(0.18, 0.1, 0.19, 0.02), darkMat, 0.015 * side, -0.62, 0, arm);   // glove cuff
-    const hand = sm(rboxGeo(0.15, 0.19, 0.16, 0.05), darkMat, 0.015 * side, -0.74, -0.01, arm);   // glove
+    const hand = sm(rboxGeo(0.16, 0.19, 0.17, 0.02), skinMat, 0.015 * side, -0.74, -0.01, arm); // clean blocky hand
     hand.rotation.x = -0.15;
     return arm;
   }
@@ -3354,10 +3378,12 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
   /* ---- head: smaller, defined jaw, sharp brows, swept hair ---- */
   const head = new THREE.Group(); head.position.set(0, 1.50, 0); group.add(head);
   sm(new THREE.CylinderGeometry(0.09, 0.11, 0.14, 12), skinMat, 0, -0.03, 0, head);       // neck
-  sm(rboxGeo(0.44, 0.46, 0.44, 0.03), skinMat, 0, 0.22, 0, head);                         // blocky skull
-  sm(rboxGeo(0.34, 0.16, 0.36, 0.06), skinMat, 0, 0.02, -0.02, head);                     // jaw
+  sm(rboxGeo(0.48, 0.46, 0.46, 0.02), skinMat, 0, 0.22, 0, head); // Roblox cube head
+  sm(rboxGeo(0.40, 0.12, 0.40, 0.02), skinMat, 0, 0.01, -0.01, head); // clean jaw
   [-1, 1].forEach(side => sm(rboxGeo(0.05, 0.13, 0.1, 0.02), skinMat, 0.22 * side, 0.2, 0, head)); // ears
-  sm(rboxGeo(0.48, 0.16, 0.48, 0.03), hairMat, 0, 0.47, 0.01, head); // blocky hair cap
+  sm(rboxGeo(0.50, 0.15, 0.50, 0.02), hairMat, 0, 0.46, 0.01, head); // red messy hair top
+  sm(rboxGeo(0.46, 0.13, 0.46, 0.02), capMat, 0, 0.55, 0.03, head); // backwards black cap crown
+  sm(rboxGeo(0.34, 0.045, 0.24, 0.02), capMat, 0, 0.50, 0.34, head); // cap brim at BACK
   sm(rboxGeo(0.48, 0.3, 0.1, 0.02), hairMat, 0, 0.32, 0.2, head);
   sm(rboxGeo(0.44, 0.3, 0.08, 0.04), hairMat, 0, 0.3, 0.2, head);                         // back hair
   [-0.15, -0.05, 0.06, 0.16].forEach((x, i) => {                                          // swept spikes
@@ -3368,17 +3394,18 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
   fringe.rotation.z = -0.14;
   const whiteMat = phongMat(0xf4f6f8, 30);
   [-0.105, 0.105].forEach((x, i) => {
-    const eye = sm(new THREE.SphereGeometry(0.042, 12, 10), whiteMat, x, 0.24, -0.205, head);
-    eye.scale.set(1.25, 0.72, 0.45);                                                       // narrow eyes
+    const eye = sm(rboxGeo(0.075, 0.11, 0.02, 0.01), whiteMat, x, 0.24, -0.235, head); // clean Roblox eye
+    eye.scale.set(1,1,1);
     const iris = sm(new THREE.SphereGeometry(0.024, 10, 8),
-      phongMat(i === 0 ? 0x9aa5b1 : 0xdc2626, 50), x, 0.24, -0.228, head);                // grey/red heterochromia
+      phongMat(i === 0 ? 0x9aa5b1 : 0xdc2626, 50), x, 0.24, -0.25, head); // grey/red heterochromia
     iris.scale.set(1, 1, 0.5);
-    const brow = sm(rboxGeo(0.13, 0.032, 0.03, 0.012), hairMat, x, 0.325, -0.215, head);  // sharp angled brows
-    brow.rotation.z = x < 0 ? 0.32 : -0.32;
+    const brow = sm(rboxGeo(0.12, 0.03, 0.02, 0.01), capMat, x, 0.335, -0.24, head); // clean brows
+    brow.rotation.z = x < 0 ? 0.18 : -0.18;
   });
   const nose = sm(new THREE.ConeGeometry(0.04, 0.13, 8), phongMat(0xb57a48, 12), 0, 0.15, -0.23, head);
   nose.rotation.x = Math.PI / 2 + 0.35;
-  sm(rboxGeo(0.13, 0.028, 0.025, 0.01), phongMat(0x7c3f24, 14), 0, 0.045, -0.2, head);    // flat mouth line
+  sm(rboxGeo(0.11, 0.025, 0.02, 0.01), phongMat(0x5b3423, 14), 0, 0.055, -0.235, head); // smile
+  [-1,1].forEach(sd=>{ const mc=sm(rboxGeo(0.05,0.025,0.02,0.01),phongMat(0x5b3423,14),0.07*sd,0.075,-0.235,head); mc.rotation.z=0.6*sd; });
   if (headbandColor) {
     const band = sm(new THREE.TorusGeometry(0.245, 0.045, 10, 24), phongMat(headbandColor, 18), 0, 0.38, 0, head);
     band.rotation.x = Math.PI / 2 - 0.16; band.scale.set(1, 1, 1.1);
@@ -3493,7 +3520,7 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
   group.castShadow = true;
   group.userData.mats = { skinMat, shirtMat, pantsMat, shoeMat, hairMat, accentMat, darkMat };
   group.userData.headY = 1.72;
-  group.userData.charVersion = '1.4-mature';
+  group.userData.charVersion = '1.5.1-roblox-clean';
   return { group, head, torso, leftArm, rightArm, leftLeg, rightLeg, equipArmor, facing: 0 };
 }
 
@@ -4210,22 +4237,16 @@ function buildAxeMesh(tier = 1) {
   });
   const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), phongMat(iron ? 0xf5c542 : 0x6e451f, 60));
   pommel.position.y = -0.13; axe.add(pommel);
-  const hs = new THREE.Shape();
-  hs.moveTo(-0.1, 0.52);
-  hs.quadraticCurveTo(0.12, 0.58, 0.34, 0.72);
-  hs.quadraticCurveTo(0.52, 0.84, 0.5, 0.58);
-  hs.quadraticCurveTo(0.48, 0.3, 0.3, 0.2);
-  hs.quadraticCurveTo(0.12, 0.12, -0.1, 0.18);
-  hs.quadraticCurveTo(-0.16, 0.35, -0.1, 0.52);
-  const headGeo = new THREE.ExtrudeGeometry(hs, { depth: 0.075, bevelEnabled: true,
-    bevelThickness: 0.028, bevelSize: 0.026, bevelSegments: 3, curveSegments: 14 });
-  headGeo.translate(0, 0, -0.0375);
-  const head = new THREE.Mesh(headGeo, phongMat(iron ? 0xc9d4e2 : 0x92400e, iron ? 88 : 34));
-  axe.add(head);
-  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.026, 8, 24, Math.PI * 0.72),
-    phongMat(iron ? 0x9be7f5 : 0xf59e0b, 90, iron ? 0x155e6b : 0x7a3c00, 0.45));
-  edge.position.set(0.2, 0.46, 0); edge.rotation.z = -Math.PI * 0.36; edge.scale.set(1, 1.08, 0.55);
-  axe.add(edge);
+  // v1.5.1 clean blocky axe head: big wedge blade + bright edge + back spike
+  const headMat = phongMat(iron ? 0xc9d4e2 : 0xb08954, iron ? 85 : 30);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.52, 0.07), headMat);
+  blade.position.set(0.20, 0.58, 0); blade.rotation.z = -0.18; axe.add(blade);
+  const edgeM = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.56, 0.045), phongMat(iron ? 0xeaf6ff : 0xd9c39a, 90));
+  edgeM.position.set(0.385, 0.55, 0); edgeM.rotation.z = -0.18; axe.add(edgeM);
+  const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.30, 0.10), headMat);
+  cheek.position.set(0.02, 0.58, 0); axe.add(cheek);
+  const spike = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.30, 4), headMat);
+  spike.scale.z = 0.5; spike.rotation.z = Math.PI/2; spike.position.set(-0.20, 0.62, 0); axe.add(spike);
   const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 14),
     phongMat(iron ? 0xf5c542 : 0x6e451f, 65));
   eye.position.y = 0.36; eye.rotation.x = Math.PI / 2; axe.add(eye);
@@ -4333,8 +4354,13 @@ function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swo
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.05,6),
         new THREE.MeshLambertMaterial({ color: 0xa9743f }));
       shaft.position.y = 0.35; utilModel.add(shaft);
-      if (slot.util === 'spear') { const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.28,6), mat);
-        tip.position.y = 1.0; utilModel.add(tip); }
+      if (slot.util === 'spear') { // proper spear: leaf blade + gold collar + red wrap, not a stick
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.09,0.42,4), phongMat(0xe8eef5,85));
+        blade.scale.z = 0.35; blade.position.y = 1.08; utilModel.add(blade);
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.09,8), phongMat(0xf5c542,70));
+        collar.position.y = 0.86; utilModel.add(collar);
+        [-0.05,0.12,0.29].forEach(y=>{ const w=new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.042,0.07,8),phongMat(0xb91c1c,20)); w.position.y=y; utilModel.add(w); });
+      }
     } else if (slot.util === 'tnt') {
       const tntM = buildTntModel(0.44); tntM.position.y = 0.2; tntM.rotation.y = 0.5; utilModel.add(tntM);
     } else if (slot.util === 'sponge' || slot.util === 'popup_tower') {
@@ -4425,6 +4451,7 @@ function updateInHandItem() {
   if (showHands) buildHeldItem(inHandGroup, slot || null, player.swordTier, null, true);
   clearGroupObj(heldItem3P);
   if (showHands && slot) buildHeldItem(heldItem3P, slot);
+  inHandGroup.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.renderOrder = 999; if (o.material) { o.material = o.material.clone(); o.material.depthTest = false; o.material.depthWrite = false; } } });
   inHandGroup.visible = showHands && cameraMode === 0;
   heldItem3P.visible = showHands && !!slot && cameraMode !== 0;
   syncHeldItemRoot();
@@ -4583,9 +4610,7 @@ document.addEventListener('keydown', e => {
     const idx = carried[parseInt(e.key) - 1];
     if (idx !== undefined) selectHotbarSlot(idx);
   }
-  if (e.code === 'KeyQ') {
-    selectHotbarSlot(-1); // put the held item away
-  }
+  if (e.code === 'KeyQ') { dropHeldItem(); } // Q drops held item (pickup by walking over)
   if (e.code === 'KeyR') {
     const slot = player.inventory[player.selectedSlot];
     if (slot && slot.type === 'weapon' && player.inspectTimer <= 0) {
@@ -4821,6 +4846,18 @@ function doSwingAttack() {
   const slot = player.inventory[player.selectedSlot];
   const isSword = slot && slot.type === 'weapon';
   const charge = attackCharge();
+  // v1.5.1 HARD cooldown gate (Aniz: spam click did everything): while the
+  // bar is refilling, clicks do NOT swing/damage/sound at all. Only mining
+  // a block/bed may start (continuous, progress-based, not click damage).
+  // Holding M1 fires again the moment charge hits full (loop below).
+  if (charge < 0.999) {
+    const h = getRaycastHit();
+    const miningHit = h && (h.block || (bot.bedAlive && bedMeshFor(enemyTeam()) && entityHit(bedMeshFor(enemyTeam()), h)));
+    if (miningHit && !(slot && slot.type === 'utility' && (slot.util === 'spear' || slot.util === 'kb_stick'))) {
+      tryAttackOrStartMine(); return;
+    }
+    updateAttackCdBar(); return;
+  }
   const isCrit = !player.onGround && player.vel.y < -0.2 && charge > 0.85;
   if (isSword && charge > 0.35) {
     player.swingCombo = isCrit ? 2 : (player.swingCombo + 1) % 3;
@@ -4984,7 +5021,7 @@ function tryAttackOrStartMine() {
 
     let pRed = bot.armorTier === 1 ? 0.2 : (bot.armorTier === 2 ? 0.4 : (bot.armorTier === 3 ? 0.6 : 0));
     const finalDmg = Math.round(dmg * (1 - pRed));
-    bot.hp -= finalDmg;
+    bot.hp -= finalDmg; markCombat(); markCombat(bot);
     bot.hitFlash = 0.2;
     player.hitRecoil = 0.12;
     sfx.playHit();
@@ -5025,7 +5062,8 @@ function tryAttackOrStartMine() {
     });
   }
 
-  // 2. Start Mining
+  // 2. Start Mining (re-clicking same target keeps progress: no spam reset)
+  const _prevTarget = miningTarget, _prevProg = miningProgress;
   isMining = true;
   miningProgress = 0;
   document.getElementById('breakProgress').style.display = 'block';
@@ -5050,6 +5088,7 @@ function tryAttackOrStartMine() {
   // walk 5900 worldBlocks looking for a matching mesh.
   if (hit.block) {
     miningTarget = { gx: hit.block.gx, gy: hit.block.gy, gz: hit.block.gz, isBed: false, type: hit.block.type, isProtected: hit.block.isProtected };
+    if (_prevTarget && !_prevTarget.isBed && _prevTarget.gx === miningTarget.gx && _prevTarget.gy === miningTarget.gy && _prevTarget.gz === miningTarget.gz) miningProgress = _prevProg;
   }
 }
 
@@ -5057,8 +5096,8 @@ function tryAttackOrStartMine() {
 
 /* ===== TNT / bow / arrow models + effects (original assets) ===== */
 function buildTntModel(size) {
-  const side = new THREE.MeshLambertMaterial({ map: texTntSide });
-  const top = new THREE.MeshLambertMaterial({ map: texTntTop });
+  const side = new THREE.MeshPhongMaterial({ map: texTntSide, emissive: 0x000000 });
+  const top = new THREE.MeshPhongMaterial({ map: texTntTop, emissive: 0x000000 });
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), [side, side, top, top, side, side]);
   g.add(box);
@@ -5066,22 +5105,22 @@ function buildTntModel(size) {
   const fuse = new THREE.Mesh(new THREE.CylinderGeometry(size*0.035, size*0.05, size*0.3, 5),
     new THREE.MeshLambertMaterial({ color: 0x44403c }));
   fuse.position.y = size * 0.62; fuse.rotation.z = 0.35; g.add(fuse);
-  g.userData.box = box;
+  box.frustumCulled = false; g.userData.box = box;
   return g;
 }
 function buildArrowModel(len) {
   len = len || 0.78;
-  const g = new THREE.Group(); // +Z = tip direction
+  const g = new THREE.Group(); // -Z = tip direction (lookAt forward; was inverted)
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 6),
     new THREE.MeshLambertMaterial({ color: 0xb08954 }));
   shaft.rotation.x = Math.PI/2; g.add(shaft);
   const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 4),
     new THREE.MeshLambertMaterial({ color: 0xd7dee8 }));
-  tip.scale.z = 0.45; tip.rotation.x = Math.PI/2; tip.position.z = len/2 + 0.07; g.add(tip);
+  tip.scale.z = 0.45; tip.rotation.x = -Math.PI/2; tip.position.z = -len/2 - 0.07; g.add(tip);
   const finMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
   for (let i=0;i<3;i++) {
     const fin = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.11, 0.18), finMat);
-    fin.position.z = -len/2 + 0.09;
+    fin.position.z = len/2 - 0.09;
     const holder = new THREE.Group(); holder.rotation.z = i * Math.PI*2/3;
     fin.position.y = 0.05; holder.add(fin); g.add(holder);
   }
@@ -5090,7 +5129,7 @@ function buildArrowModel(len) {
 function buildBowModel(isCrossbow) {
   // Bow in XY plane, grip at origin, limbs curve toward -Z (string side +Z back)
   const g = new THREE.Group();
-  const wood = new THREE.MeshLambertMaterial({ color: isCrossbow ? 0x6b4423 : 0x8a5a33 });
+  const wood = phongMat(isCrossbow ? 0x6b4423 : 0x9a6a35, 28); const goldTrim = phongMat(0xf5c542, 70); const wrapMat = phongMat(0x3a2a1c, 14);
   const darkWood = new THREE.MeshLambertMaterial({ color: 0x5f3d22 });
   const limbs = [];
   if (isCrossbow) {
@@ -5103,15 +5142,17 @@ function buildBowModel(isCrossbow) {
       g.add(limb); limbs.push(limb);
     });
   } else {
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.09), darkWood);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.32, 0.095), darkWood);
     g.add(grip);
+    [-0.09,0,0.09].forEach(y=>{ const wrap=new THREE.Mesh(new THREE.BoxGeometry(0.085,0.045,0.105),wrapMat); wrap.position.y=y; g.add(wrap); }); // leather grip wraps
+    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.045),phongMat(0x38bdf8,80,0x0c4a6e,0.6)); gem.position.set(0,0,-0.07); g.add(gem);
     [-1,1].forEach(sd => { // sd=+1 top limb, -1 bottom
       const limb = new THREE.Group();
       let px = 0, py = 0.12 * sd, pz = 0, ang = 0;
       const segs = [[0.34,0.05],[0.32,0.14],[0.26,0.28]]; // length, extra curve
       segs.forEach(([len, curve], i) => {
         ang += curve;
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.055 - i*0.01, len, 0.045), wood);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.06 - i*0.012, len, 0.05), i===2 ? goldTrim : wood); // gold-tipped limbs
         const dy = Math.cos(ang) * len/2, dz = -Math.sin(ang) * len/2;
         seg.position.set(px, py + dy * sd, pz + dz);
         seg.rotation.x = ang * sd;
@@ -5126,7 +5167,7 @@ function buildBowModel(isCrossbow) {
   const stringMat = new THREE.MeshBasicMaterial({ color: 0xe7e5e4 });
   const mkString = () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,1,4), stringMat); g.add(m); return m; };
   const arrow = buildArrowModel(0.85);
-  arrow.rotation.y = Math.PI; // tip toward -Z (away from archer)
+  arrow.rotation.y = 0; // model tip already -Z (away from archer)
   arrow.visible = false; g.add(arrow);
   g.userData.bow = { group: g, limbs, stringA: mkString(), stringB: mkString(), arrow, isCrossbow: !!isCrossbow, draw: 0 };
   setBowDraw(g.userData.bow, 0, false);
@@ -5168,6 +5209,7 @@ function bowChargePower(holdSec) {
 }
 const bowDraw = { active: false, t: 0, kind: 'bow' };
 function startBowDraw(kind) {
+  if (attackCharge() < 0.999) { updateAttackCdBar(); return false; } // bow obeys cooldown too
   const arrows = player.inventory.find(s2 => s2 && s2.util === 'arrows');
   if (!arrows || arrows.count <= 0) { showToast('🏹 No arrows! Buy Arrows in shop'); return false; }
   bowDraw.active = true; bowDraw.t = 0; bowDraw.kind = kind;
@@ -5249,7 +5291,7 @@ function explodeAt(pos, radius, dmg, kb) {
       const dir = e.pos.clone().sub(pos).setY(0.6).normalize();
       e.vel.add(dir.multiplyScalar(kb * f)); e.vel.y += 6 * f;
       if (isBotE) { bot.hp -= dmg * f; if (bot.hp <= 0) handleBotDeath(); }
-      else { player.hp -= dmg * f * 0.6; if (window.__qol) window.__qol.hurtFrom(pos); } } };
+      else { player.hp -= dmg * f * 0.6; markCombat(); updateHUD(); if (window.__qol) window.__qol.hurtFrom(pos); if (player.hp <= 0) handlePlayerDeath(); } } };
   hurt(player, false); if (bot && !isMultiplayer) hurt(bot, true);
   if (isMultiplayer && wsConnected) sendGameAction('UTILITY_USE', { util: 'explode', x: pos.x, y: pos.y, z: pos.z });
 }
@@ -5258,6 +5300,7 @@ function launchProjectile(kind, speed, color, size, opts) {
   opts = opts || {};
   let m;
   if (kind === 'arrow' || kind === 'bolt') m = buildArrowModel(kind === 'bolt' ? 0.62 : 0.85);
+  else if (kind === 'spear') { m = new THREE.Group(); const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.15,6),new THREE.MeshLambertMaterial({color:0xa9743f})); sh.rotation.x=Math.PI/2; m.add(sh); const bl=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.42,4),phongMat(0xe8eef5,85)); bl.scale.z=0.35; bl.rotation.x=-Math.PI/2; bl.position.z=-0.78; m.add(bl); const co=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.09,8),phongMat(0xf5c542,70)); co.rotation.x=Math.PI/2; co.position.z=-0.55; m.add(co); }
   else if (kind === 'spear') { m = new THREE.Group();
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(size*0.35, size*0.35, 1.15, 6),
       new THREE.MeshBasicMaterial({ color: 0x92400e }));
@@ -5296,8 +5339,9 @@ function useUtilityItem(slot) {
       showToast('🔱 Spear thrown!'); return; }
     case 'jump_potion': player.jumpBoostUntil = now + 45000; showToast('🧪 Jump boost 45s!'); break;
     case 'speed_potion': player.speedBoostUntil = now + 45000; showToast('⚡ Speed boost 45s!'); break;
-    case 'tnt': { const hit = getRaycastHit(); if (!hit) { showToast('Aim at a block to place TNT'); return; }
-      const pos = new THREE.Vector3(hit.gx + 0.5, hit.gy + 1.5, hit.gz + 0.5);
+    case 'tnt': { const hit = getRaycastHit(); if (!hit || !hit.block) { showToast('Aim at a block to place TNT'); return; }
+      // v1.5.1 fix: voxel hit is hit.block{gx,gy,gz} (hit.gx was NaN -> invisible TNT)
+      const pos = new THREE.Vector3(hit.block.gx + 0.5, hit.block.gy + 1.5, hit.block.gz + 0.5);
       const m = buildTntModel(0.95);
       m.position.copy(pos); scene.add(m);
       // Minecraft primed TNT: ~4s fuse, flashes white faster and faster, swells
@@ -5347,8 +5391,23 @@ function updateUtility(dt) {
       if (pr.trailT > 0.03) { pr.trailT = 0;
         spawnFxSprite(pr.mesh.position.clone(), pr.power >= 0.99 ? 0xfde68a : 0xe7e5e4, 0.05, 0.28, 0.25, 0.55); } }
     const p = pr.mesh.position;
-    if (pr.kind === 'bridge_egg') { const gx = Math.floor(p.x), gy = Math.floor(p.y) - 1, gz = Math.floor(p.z);
-      if (getBlock(gx, gy, gz) === BlockType.AIR) setBlock(gx, gy, gz, BlockType.BLUE_WOOL, false); }
+    if (pr.kind === 'bridge_egg') { // v1.5.1: 3-wide team-wool bridge, gap-filled along trajectory
+      const wool = (typeof myTeam !== 'undefined' && myTeam === 'red') ? BlockType.RED_WOOL : BlockType.BLUE_WOOL;
+      const from = pr.__lastPos || p; const steps = Math.max(1, Math.ceil(from.distanceTo(p) * 2));
+      const horiz = Math.hypot(pr.vel.x, pr.vel.z) || 1;
+      const px = -pr.vel.z / horiz, pz = pr.vel.x / horiz; // perpendicular
+      for (let si = 0; si <= steps; si++) {
+        const q = from.clone().lerp(p, si / steps);
+        for (const off of [-1, 0, 1]) {
+          const gx = Math.floor(q.x + px * off), gy = Math.floor(q.y) - 1, gz = Math.floor(q.z + pz * off);
+          if (getBlock(gx, gy, gz) === BlockType.AIR) {
+            setBlock(gx, gy, gz, wool, false);
+            if (isMultiplayer && wsConnected) sendGameAction('PLACE_BLOCK', { gx, gy, gz, blockType: wool });
+          }
+        }
+      }
+      pr.__lastPos = p.clone();
+    }
     let hitBlock = getBlock(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) !== BlockType.AIR;
     let hitBot = bot && !bot.dead && !isMultiplayer && p.distanceTo(bot.pos.clone().add(new THREE.Vector3(0,1,0))) < 1.1;
     if (pr.life <= 0 || hitBlock || hitBot || p.y < -20) {
@@ -5368,6 +5427,11 @@ function updateUtility(dt) {
         if (bot.hp <= 0) handleBotDeath(); }
       else if ((pr.kind === 'arrow' || pr.kind === 'bolt') && hitBlock) {
         spawnBreakParticles(p.clone(), 0xd6c9a8, 6); sfx.playArrowHit(); }
+      if (pr.kind === 'spear' && hitBlock && !hitBot) { // sticks in block, walk over to pick back up
+        window.__stuckSpears = window.__stuckSpears || [];
+        pr.mesh.position.addScaledVector(pr.vel.clone().normalize(), -0.25);
+        window.__stuckSpears.push(pr.mesh); projectiles.splice(i, 1); continue;
+      }
       scene.remove(pr.mesh); projectiles.splice(i, 1);
     } }
   for (let i = activeTnts.length - 1; i >= 0; i--) { const t = activeTnts[i];
@@ -5780,7 +5844,9 @@ function updatePlayer(dt) {
   // while held for bunny-hop every jump is full height)
   const jumpCut = !jumpHeld && player.vel.y > 2.5;
   player.vel.y -= GRAVITY * (player.vel.y < 0 ? 1.35 : (jumpCut ? 2.1 : 1)) * dt;
-  player.__fallSpeed = Math.max(0, -player.vel.y);
+  player.__fallSpeed = player.onGround ? 0 : Math.max(0, -player.vel.y);
+  if (!player.onGround && player.vel.y < 0) player.__fallPeakY = Math.max(player.__fallPeakY ?? player.pos.y, player.pos.y);
+  if (player.onGround) player.__fallPeakY = player.pos.y;
 
   // Minecraft AABB Move
   const dx = player.vel.x * dt;
@@ -5799,7 +5865,8 @@ function updatePlayer(dt) {
 
   // Dynamic Sprint FOV
   const baseFov = window.__qol ? window.__qol.settings.fov : 70;
-  const targetFov = player.isSprinting && Math.hypot(player.vel.x, player.vel.z) > 4 ? baseFov + 6 : baseFov;
+  const bowZoom = (typeof bowDraw !== 'undefined' && bowDraw.active) ? bowChargePower(bowDraw.kind === 'crossbow' ? bowDraw.t * 1.5 : bowDraw.t) * 14 : 0; // draw = zoom in
+  const targetFov = (player.isSprinting && Math.hypot(player.vel.x, player.vel.z) > 4 ? baseFov + 6 : baseFov) - bowZoom;
   if (Math.abs(camera.fov - targetFov) > 0.1) {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-dt * 10));
     camera.updateProjectionMatrix();
@@ -5852,13 +5919,14 @@ function updatePlayer(dt) {
 
   // Landing bounce detection
   if (!player.wasOnGround && player.onGround) {
-    // Fall damage (200 HP scale): safe up to ~12 blocks/s impact (~3-4 block
-    // drop), then 4 HP per extra block/s, capped 120. Void death unchanged.
+    // Fall damage v1.5.1 height-based (Aniz: 1 block damaged): SAFE <=8 blocks,
+    // then gentle 4 HP per extra block, cap 80. Height from fall peak, not stale speed.
+    const _fallH = Math.max(0, (player.__fallPeakY ?? player.pos.y) - player.pos.y);
     const _fs = player.__fallSpeed || 0;
-    if (gameRunning && !player.dead && _fs > 12) {
-      const _fd = Math.min(120, Math.round((_fs - 12) * 4));
+    if (gameRunning && !player.dead && _fallH > 8) {
+      const _fd = Math.min(80, Math.round((_fallH - 8) * 4));
       if (_fd > 0) {
-        player.hp -= _fd; player.hitRecoil = 0.15; sfx.playHurt();
+        player.hp -= _fd; markCombat(); player.hitRecoil = 0.15; sfx.playHurt();
         showToast('Fall damage -' + _fd + ' HP');
         if (window.__qol) window.__qol.hit('hit', _fd);
         updateHUD();
@@ -5914,9 +5982,9 @@ function updatePlayer(dt) {
   // filling the right half of the screen.
   // Minecraft 1P viewmodel: lower-right, angled inward toward crosshair,
   // rotating around the GRIP (group origin = handle) on swing/mine.
-  let basePosX = 0.52 + (player.swayX || 0);
-  let basePosY = -0.50 + (player.swayY || 0) - (player.landDip || 0);
-  let basePosZ = -0.92; // further + lower-right: sword must not eat the screen (Aniz)
+  let basePosX = 0.50 + (player.swayX || 0);
+  let basePosY = -0.46 + (player.swayY || 0) - (player.landDip || 0);
+  let basePosZ = -0.85; // lower-right, clearly visible, not eating screen (Aniz v1.5.1)
 
   let baseRotX = 0.05;
   let baseRotY = -0.25;
@@ -6084,7 +6152,7 @@ function updatePlayer(dt) {
 
   inHandGroup.position.set(basePosX, basePosY, basePosZ);
   inHandGroup.rotation.set(baseRotX, baseRotY, baseRotZ);
-  inHandGroup.scale.setScalar(0.42); // Minecraft-like small 1P held item
+  inHandGroup.scale.setScalar(0.68); // v1.5.1: moderate - between 0.42 invisible and screen-eating (Aniz)
   animateHeldWrist(heldItem3P, playerModel && playerModel.rightArm, dt);
 
   // Update 3D crescent sword slash trail
@@ -6105,8 +6173,7 @@ function updatePlayer(dt) {
 // You respawn with ONLY the starter Wood Sword. Armour tier and team
 // upgrades (sharpness/protection/forge) are kept, like Hypixel Bed Wars.
 function resetInventoryOnDeath(p) {
-  p.inventory = [{ name: 'Wood Sword', type: 'weapon', tier: 1, count: 1 },
-    null, null, null, null, null, null, null, null];
+  p.inventory = [{ name: 'Wood Sword', type: 'weapon', tier: 1, count: 1 }, ...Array(26).fill(null)]; // 9 hotbar + 18 backpack
   p.swordTier = 1;
   p.iron = 0; p.gold = 0; p.diamond = 0; p.emerald = 0;
   p.selectedSlot = 0;
@@ -6210,7 +6277,7 @@ function updateBot(dt) {
         let pArmor = [0, 0.2, 0.4, 0.6][player.armorTier] || 0;
         let finalDmg = Math.round(dmg * (1 - pArmor) * (0.9 + diff * 0.07));
         if (player.isBlocking) finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
-        player.hp -= finalDmg; player.hitRecoil = 0.16;
+        player.hp -= finalDmg; markCombat(); player.hitRecoil = 0.16;
         sfx.playHurt(); sfx.playHit();
         if (window.__qol) window.__qol.hurtFrom(bot.pos);   // red arc = where it came from
         if (typeof triggerShake === 'function') triggerShake(0.14, 0.14);
@@ -7829,6 +7896,7 @@ function animate(now) {
       updateEnemyBaseRow();
 
       updatePlayer(dt);
+      updateRegen(dt);
 
       // In multiplayer, don't run bot AI - the other player is the opponent
       if (!isMultiplayer) {
@@ -7935,6 +8003,68 @@ requestAnimationFrame(animate);
 <script src="graphics.js"></script>
 <script src="animations.js"></script>
 <script src="qol.js"></script>
+
+<script>
+/* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.
+   Click backpack item = swap with selected hotbar slot; click hotbar = equip;
+   right-click any slot = drop. Q drops held. Dropped/stuck spear pickup on walk-over. */
+(function(){
+  window.__droppedItems = window.__droppedItems || [];
+  var open=false, el=null;
+  function ensure(){ if(el) return el;
+    el=document.createElement('div'); el.id='bwInventory';
+    el.style.cssText='position:fixed;inset:0;z-index:99990;display:none;align-items:center;justify-content:center;background:rgba(3,6,14,.72)';
+    el.innerHTML='<div style="background:#101827;border:2px solid #334155;border-radius:14px;padding:18px;color:#e2e8f0;font-family:system-ui;max-width:560px;width:92vw">'
+      +'<div style="font-weight:900;font-size:18px;margin-bottom:4px">🎒 Inventory</div>'
+      +'<div style="font-size:12px;opacity:.8;margin-bottom:12px">Click backpack item to swap into selected hotbar slot · click hotbar to equip · right-click to drop · ` / Tab / Esc close</div>'
+      +'<div id="bwInvGrid" style="display:grid;grid-template-columns:repeat(9,1fr);gap:6px"></div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click',function(e){ if(e.target===el) toggle(false); });
+    return el;
+  }
+  function render(){ ensure(); var g=document.getElementById('bwInvGrid'); g.innerHTML='';
+    player.inventory.forEach(function(item,i){
+      var d=document.createElement('button');
+      d.style.cssText='min-height:54px;border-radius:8px;border:2px solid '+(i===player.selectedSlot?'#facc15':(i<9?'#475569':'#263449'))+';background:'+(i<9?'#1e293b':'#0f172a')+';color:#e2e8f0;cursor:pointer;font-size:11px;padding:4px';
+      d.textContent=item?(item.name+(item.count>1?' x'+item.count:'')):(i<9?String(i+1):'·');
+      d.title=item?item.name:'empty';
+      d.onclick=function(){ if(i<9){ selectHotbarSlot(i); } else { var sel=player.selectedSlot<0?0:player.selectedSlot;
+        var tmp=player.inventory[sel]; player.inventory[sel]=player.inventory[i]; player.inventory[i]=tmp;
+        selectHotbarSlot(sel); } updateHUD(); updateInHandItem(); render(); };
+      d.oncontextmenu=function(e){ e.preventDefault(); dropSlot(i); render(); };
+      g.appendChild(d);
+    });
+  }
+  function toggle(force){ ensure(); open=(force!==undefined?force:!open);
+    el.style.display=open?'flex':'none'; if(open){ render(); document.exitPointerLock&&document.exitPointerLock(); } }
+  window.__bwInventory={toggle:toggle,render:render,get open(){return open}};
+  document.addEventListener('keydown',function(e){
+    if(e.code==='Backquote'||e.code==='Tab'){ if(typeof gameRunning!=='undefined'&&gameRunning){ e.preventDefault(); toggle(); } }
+    else if(e.code==='Escape'&&open) toggle(false);
+  },true);
+  window.dropSlot=function(i){ var item=player.inventory[i]; if(!item) return;
+    player.inventory[i]=null;
+    var m=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.32,0.32),new THREE.MeshLambertMaterial({color:0xf5c542}));
+    m.position.copy(player.pos).add(new THREE.Vector3(0,0.6,0)); scene.add(m);
+    window.__droppedItems.push({item:item,mesh:m,t:0});
+    if(i===player.selectedSlot) updateInHandItem(); updateHUD(); showToast('Dropped '+item.name); };
+  window.dropHeldItem=function(){ if(player.selectedSlot>=0) dropSlot(player.selectedSlot); };
+  setInterval(function(){ if(typeof gameRunning==='undefined'||!gameRunning||player.dead) return;
+    // dropped item pickup
+    for(var i=window.__droppedItems.length-1;i>=0;i--){ var d=window.__droppedItems[i]; d.t+=0.2;
+      d.mesh.rotation.y+=0.2; if(d.t>0.8&&d.mesh.position.distanceTo(player.pos)<1.6){
+        var free=player.inventory.findIndex(function(x){return !x});
+        if(free>=0){ player.inventory[free]=d.item; scene.remove(d.mesh); window.__droppedItems.splice(i,1);
+          updateHUD(); showToast('Picked up '+d.item.name); } } }
+    // stuck spear pickup
+    var ss=window.__stuckSpears||[];
+    for(var j=ss.length-1;j>=0;j--){ if(ss[j].position.distanceTo(player.pos.clone().add(new THREE.Vector3(0,1,0)))<1.8){
+      var f2=player.inventory.findIndex(function(x){return !x});
+      if(f2>=0){ player.inventory[f2]={name:'Spear',type:'utility',util:'spear',count:1};
+        scene.remove(ss[j]); ss.splice(j,1); updateHUD(); showToast('🔱 Spear picked up!'); } } }
+  },200);
+})();
+</script>
 <script>
 /* v1.4.9 hub-button safety net: delegated clicks, so CREATE/JOIN can never
    be dead even if hub init was interrupted. Normal handlers run first;

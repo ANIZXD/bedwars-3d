@@ -25,6 +25,12 @@ or multiplayer rooms with 4-digit codes.
     in the app or on the website. The app switches automatically.
   - Switch with the 🌐/🏠 button or press **H** for help.
 
+## v1.5.1 — cooldown hard-gate, held viewmodel 0.68, Roblox-clean character, Bridge Egg 3-wide team wool, heal after 10s out of combat (Heal Pool 5s at base, Golden Apple instant), fall safe ≤8 blocks height-based, bot anim smoothing, bow FOV zoom+model, arrow tip forward, spear blade+stick/pickup, 27-slot inventory (`/Tab, Q drop, click swap), axe model, TNT place/fuse/explosion fixed, multiplayer block-state sync (server BLOCK_SYNC), death/void failsafe + respawn — cooldown + held item + character (2026-12-25)
+
+- Hard attack cooldown gate all weapons/tools/bow: spam clicks do nothing while bar refills, weak-hit damage scale capped, full damage only charged, hold M1 loops at cooldown rate, bar always visible in match (green when charged). Mining re-click keeps progress.
+- 1P held-item viewmodel bigger/closer (0.55 scale), depth-test off + renderOrder so it is always visible lower-right for every item.
+- Default character: clean blocky Roblox proportions, red messy hair, backwards black cap, grey/red eyes, smile, black jacket with team-colour shoulders, clean hands.
+
 ## v1.5.0 — 1.4.9 fixes promoted (2026-12-25)
 
 - Version bump to 1.5.0, carrying the v1.4.9 fix round: HELD_POSE TDZ
