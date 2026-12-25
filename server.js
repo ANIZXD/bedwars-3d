@@ -1140,7 +1140,7 @@ wss.on('connection', (ws, req) => {
                     handleKnockback(ws, data);
                     break;
                 case 'PING':
-                    ws.send(JSON.stringify({ type: 'PONG' }));
+                    ws.send(JSON.stringify({ type: 'PONG', t: typeof data.t === 'number' ? data.t : null })); // echo client stamp for ping
                     break;
                 case 'LEAVE_ROOM':
                     handleLeaveRoom(ws, data);

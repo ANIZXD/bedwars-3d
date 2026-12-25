@@ -23,11 +23,16 @@
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // v1.4.7: user brightness (default 80% — lighting/glow reduced again)
   function brightness() {
-    try { var v = parseFloat(localStorage.getItem('bwBrightness')); return (v >= 0.5 && v <= 1.3) ? v : 0.8; }
-    catch (e) { return 0.85; }
+    // v1.4.9: safe floor. Old default 0.8 x exposure 0.82 + dim lights read
+    // as a black screen on join; migrate too-dark saved values up.
+    try { var v = parseFloat(localStorage.getItem('bwBrightness'));
+      if (v >= 0.7 && v <= 1.3) return v;
+      if (v >= 0.5 && v < 0.7) { localStorage.setItem('bwBrightness', '0.95'); return 0.95; }
+      return 0.95; }
+    catch (e) { return 0.95; }
   }
   var BRIGHT = brightness();
-  renderer.toneMappingExposure = 0.82 * BRIGHT;
+  renderer.toneMappingExposure = 1.02 * BRIGHT;
   renderer.outputEncoding = THREE.sRGBEncoding;
   // DOM HUD is not tone-mapped, so UI colours stay readable by construction.
 
@@ -336,7 +341,7 @@
   /* ---------- apply + react to QUALITY changes ---------- */
   function applyAll() {
     applyShadows(); buildFog(); dressMaterials(); dressCrystals();
-    renderer.toneMappingExposure = (Q >= 2 ? 0.90 : (Q === 1 ? 0.86 : 0.82)) * BRIGHT; // v1.4.7 less lighting
+    renderer.toneMappingExposure = (Q >= 2 ? 1.10 : (Q === 1 ? 1.06 : 1.02)) * BRIGHT; // v1.4.9 safe brightness floor
   }
   applyAll();
   var dressTimer = 0, frame = 0;
@@ -363,7 +368,7 @@
   window.__bwGraphics = {
     get quality() { return Q; },
     setQuality: function (q) { Q = Math.min(2, Math.max(0, q | 0)); applyAll(); },
-    setBrightness: function (v) { BRIGHT = Math.min(1.3, Math.max(0.5, +v || 0.8));
+    setBrightness: function (v) { BRIGHT = Math.min(1.3, Math.max(0.7, +v || 0.95));
       try { localStorage.setItem('bwBrightness', String(BRIGHT)); } catch (e) {} applyAll(); },
     get brightness() { return BRIGHT; },
     features: 'ACES+sRGB, procedural noise normal/roughness/AO, PCFSoft shadows, ' +

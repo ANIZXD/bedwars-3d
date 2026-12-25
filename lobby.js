@@ -562,7 +562,8 @@
       }
     });
 
-    var inMenu = typeof gameRunning !== 'undefined' && !gameRunning && !lobbyActive && !countdownActive && !preview;
+    var ovEl = document.getElementById('overlay');
+    var inMenu = typeof gameRunning !== 'undefined' && !gameRunning && !lobbyActive && !countdownActive && !preview && (!ovEl || ovEl.style.display !== 'none'); // v1.4.9: never menu-orbit during match countdown (black join)
     if (inMenu && typeof camera !== 'undefined') {
       // slow orbit around lobby island behind the hub menu
       var ang = t * 0.07;

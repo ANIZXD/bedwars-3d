@@ -1,15 +1,45 @@
 {
-  "name": "bedwars-3d",
-  "version": "1.0.0",
-  "description": "Bed Wars 3D - multiplayer voxel game (three.js client + ws relay server)",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
+  "author": "Aniz",
+  "build": {
+    "appId": "com.anizxd.bedwars3d",
+    "copyright": "Copyright \u00a9 2026 Aniz (ANIZXD)",
+    "files": [
+      "app/**",
+      "game/**",
+      "vendor/**",
+      "package.json"
+    ],
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "oneClick": false
+    },
+    "productName": "Bed Wars 3D",
+    "win": {
+      "target": "nsis"
+    }
+  },
+  "dependencies": {
+    "electron": "45.8.2",
+    "ws": "^8.14.2"
+  },
+  "description": "Bed Wars 3D by Aniz \u2014 voxel Bed Wars game: practice vs bot + multiplayer rooms.",
+  "devDependencies": {
+    "electron-builder": "^26.18.0"
   },
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {
-    "ws": "^8.14.2"
-  }
+  "license": "UNLICENSED",
+  "main": "app/main.cjs",
+  "name": "bedwars-3d",
+  "private": true,
+  "scripts": {
+    "app": "electron app/main.cjs",
+    "check": "node scripts/check.mjs",
+    "dist:win": "electron-builder --win",
+    "start": "node game/server.js",
+    "test": "node --test tests/smoke.test.mjs"
+  },
+  "version": "1.4.9"
 }

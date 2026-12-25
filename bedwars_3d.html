@@ -1062,6 +1062,9 @@
 .section-title{letter-spacing:.22em;color:#7dd3fc}
 
 /* v1.4.8 lobby fit (Aniz): no whole-page scroll, compact panels, chat on right */
+#overlayBg,#particleCanvas{pointer-events:none!important}
+#overlayContent{pointer-events:auto}
+#overlayContent button,#overlayContent input,#overlayContent select{pointer-events:auto;position:relative;z-index:3}
 #overlay{overflow:hidden}
 #overlayContent{height:100dvh;max-height:100dvh;width:min(980px,100vw);max-width:980px;padding:14px 18px;gap:10px;justify-content:center;margin:0 auto}
 .hub-view{gap:10px;max-height:100%;min-height:0}
@@ -1245,7 +1248,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">v1.4.8 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">v1.4.9 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1296,9 +1299,9 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
                style="width: 100%; accent-color: #3b82f6; cursor: pointer;">
         <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #cbd5e1; margin: 12px 0 8px;">
           <span>Brightness</span>
-          <span id="brightValue" style="color: #60a5fa; font-weight: bold;">80%</span>
+          <span id="brightValue" style="color: #60a5fa; font-weight: bold;">95%</span>
         </div>
-        <input id="brightSlider" type="range" min="0.5" max="1.3" step="0.05" value="0.8"
+        <input id="brightSlider" type="range" min="0.7" max="1.3" step="0.05" value="0.95"
                aria-label="Game brightness"
                style="width: 100%; accent-color: #3b82f6; cursor: pointer;">
       </div>
@@ -1700,6 +1703,12 @@ function handleCoreWebSocketMessage(data) {
       break;
     }
 
+    case 'PONG': {
+      const ping = Math.max(1, Math.round(performance.now() - (data.t || lastPingTime || performance.now())));
+      if (typeof updateServerPing === 'function') updateServerPing(ping);
+      else { window.__bwPing = ping; const el = document.getElementById('serverPing'); if (el) el.textContent = ping + 'ms'; }
+      break;
+    }
     case 'PLAYER_UPDATE':
       handleRemotePlayerUpdate(data);
       break;
@@ -2036,7 +2045,16 @@ function startMultiplayerGame(mapTheme) {
   updateHUD();
   updateScoreboardNames();
   if (typeof showMatchChat === 'function') showMatchChat(true);
-  canvas.requestPointerLock();
+  // v1.4.9 black-join fix: put camera at spawn immediately (countdown wrapper
+  // pauses gameRunning, so updatePlayer may not run for 5s and the menu-orbit
+  // camera at the lobby island left a black/void frame).
+  try { camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
+    camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = 0; } catch (e) {}
+  if (window.__bwGraphics && window.__bwGraphics.setBrightness) {
+    let bv = 0.95; try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.7 && sv <= 1.3) bv = sv; } catch (e) {}
+    window.__bwGraphics.setBrightness(bv);
+  }
+  try { canvas.requestPointerLock(); } catch (e) {}
   showToast('MATCH STARTED! GATHER RESOURCES & DEFEND YOUR BED!');
   setTimeout(() => { try { sendPlayerUpdate(); } catch (e) {} }, 300);
 }
@@ -2822,16 +2840,16 @@ renderer.shadowMap.enabled = false; // DISABLED shadows - causes lag
 })();
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x6f9be8); // Minecraft blue sky
+scene.background = new THREE.Color(0x87b5f0); // Minecraft blue sky (v1.4.9 brighter, never black)
 scene.fog = new THREE.FogExp2(0x6f9be8, RENDER_DISTS[renderDistIndex]); // Start at High so the ±45 map (both beds + middle) is visible
 
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, RENDER_FARS[renderDistIndex]); // far plane follows render distance
 camera.rotation.order = 'YXZ';
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.72); // v1.4.9 safe floor vs black join
 scene.add(ambientLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff8e7, 0.55);
+const sunLight = new THREE.DirectionalLight(0xfff8e7, 0.9);
 sunLight.position.set(40, 80, 30);
 scene.add(sunLight);
 
@@ -4442,8 +4460,8 @@ try {
   const bSlider = document.getElementById('brightSlider');
   const bLabel = document.getElementById('brightValue');
   if (bSlider && bLabel) {
-    let bright = 0.8; // v1.4.7 default lower (too much lighting)
-    try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.5 && sv <= 1.3) bright = sv; } catch (e) {}
+    let bright = 0.95; // v1.4.9 safe default (0.8+low exposure read as black on join)
+    try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.7 && sv <= 1.3) bright = sv; else if (sv >= 0.5 && sv < 0.7) bright = 0.95; } catch (e) {} // v1.4.9: old too-dark saved value migrated
     bSlider.value = bright;
     bLabel.textContent = Math.round(bright * 100) + '%';
     bSlider.addEventListener('input', () => {
@@ -6927,15 +6945,18 @@ function showMainHub() {
   if (mainNameInput && joinNameInput) joinNameInput.value = mainNameInput.value;
 }
 
+function sendPing() {
+  if (wsConnected && ws && ws.readyState === WebSocket.OPEN) {
+    lastPingTime = performance.now();
+    try { ws.send(JSON.stringify({ type: 'PING', t: lastPingTime })); } catch (e) {}
+  }
+}
 function startPingInterval() {
   if (pingInterval) clearInterval(pingInterval);
-  pingInterval = setInterval(() => {
-    if (wsConnected && ws) {
-      lastPingTime = performance.now();
-      ws.send(JSON.stringify({ type: 'PING' }));
-    }
-  }, 5000);
+  sendPing(); // v1.4.9: show ping immediately, not after first 5s tick
+  pingInterval = setInterval(sendPing, 2000);
 }
+window.__bwSendPing = sendPing;
 
 function updateConnectionStatus(status) {
   const el = document.getElementById('connectionStatus');
@@ -6949,8 +6970,10 @@ function updateConnectionStatus(status) {
 }
 
 function updateServerPing(ping) {
+  window.__bwPing = ping;
   const el = document.getElementById('serverPing');
-  if (el) el.textContent = `${ping}ms`;
+  if (el) { el.textContent = ping == null ? '--ms' : `${ping}ms`;
+    el.style.color = ping == null ? '#facc15' : (ping < 90 ? '#4ade80' : (ping < 200 ? '#facc15' : '#f87171')); }
 }
 
 // Create room
@@ -7484,7 +7507,9 @@ function handleWebSocketMessage(data) {
 // (socket handlers live in connectWebSocket — overwriting ws.onopen here orphaned reconnects)
 
 // Initialize hub UI when DOM ready - MORE ROBUST VERSION
+let __hubInitDone = false;
 function initializeHubUI() {
+  if (__hubInitDone) return; __hubInitDone = true;
   console.log('[HUB] Initializing hub UI...');
 
   // Main hub buttons - check they exist first
@@ -7496,18 +7521,8 @@ function initializeHubUI() {
   if (!joinLobbyBtn) console.error('[HUB] joinLobbyBtn NOT FOUND!');
   if (!localPlayBtn) console.error('[HUB] localPlayBtn NOT FOUND!');
 
-  if (createLobbyBtn) {
-    createLobbyBtn.onclick = () => {
-      console.log('[HUB] Create Lobby clicked');
-      showHubView('createRoomView');
-    };
-  }
-  if (joinLobbyBtn) {
-    joinLobbyBtn.onclick = () => {
-      console.log('[HUB] Join Lobby clicked');
-      showHubView('joinRoomView');
-    };
-  }
+  if (createLobbyBtn) createLobbyBtn.addEventListener('click', () => showHubView('createRoomView'));
+  if (joinLobbyBtn) joinLobbyBtn.addEventListener('click', () => showHubView('joinRoomView'));
   if (localPlayBtn) {
     localPlayBtn.onclick = () => {
       console.log('[HUB] Local Play clicked');
@@ -7535,11 +7550,11 @@ function initializeHubUI() {
 
   // Confirm create room
   const confirmCreateBtn = document.getElementById('confirmCreateBtn');
-  if (confirmCreateBtn) confirmCreateBtn.onclick = createRoom;
+  if (confirmCreateBtn) confirmCreateBtn.addEventListener('click', createRoom);
 
   // Confirm join room
   const confirmJoinBtn = document.getElementById('confirmJoinBtn');
-  if (confirmJoinBtn) confirmJoinBtn.onclick = joinRoom;
+  if (confirmJoinBtn) confirmJoinBtn.addEventListener('click', joinRoom);
 
   // Start match from lobby
   const startMatchBtn = document.getElementById('startMatchBtn');
@@ -7619,12 +7634,11 @@ function initializeHubUI() {
   console.log('[HUB] Hub UI initialized successfully!');
 }
 
-// Call on DOM ready
+// v1.4.9: bind NOW (script is after the hub DOM) + on DOMContentLoaded as
+// backstop. Relying only on DOMContentLoaded left buttons dead if anything
+// delayed/ate that event; guard above prevents double-binding.
+initializeHubUI();
 document.addEventListener('DOMContentLoaded', initializeHubUI);
-// Also call immediately if DOM already loaded
-if (document.readyState !== 'loading') {
-  initializeHubUI();
-}
 
 // Also sync name input from main hub to other views.
 // Only overwrite an input when it is NOT focused, so typing in the
@@ -7710,7 +7724,7 @@ function animate(now) {
   if (window.__bwPerf.mode !== window.__bwPerf._lastMode) {
     window.__bwPerf._lastMode = window.__bwPerf.mode;
     // Menu: don't render the whole match map behind the hub (big FPS win).
-    const showWorld = window.__bwPerf.mode !== 'menu';
+    const showWorld = window.__bwPerf.mode !== 'menu' || document.getElementById('overlay').style.display === 'none'; // v1.4.9 countdown
     // v1.4.1 culling fix: NEVER frustum-cull block instancers. Their bounds
     // are the single origin cube, not all instances, so culling deleted the
     // whole island type whenever the origin left the screen (map vanished
@@ -7862,5 +7876,20 @@ requestAnimationFrame(animate);
 <script src="graphics.js"></script>
 <script src="animations.js"></script>
 <script src="qol.js"></script>
+<script>
+/* v1.4.9 hub-button safety net: delegated clicks, so CREATE/JOIN can never
+   be dead even if hub init was interrupted. Normal handlers run first;
+   this only acts when the view did not change. */
+document.addEventListener('click', function (e) {
+  var t = e.target && e.target.closest ? e.target.closest('#createLobbyBtn,#joinLobbyBtn,#confirmCreateBtn,#confirmJoinBtn,#backFromCreateBtn,#backFromJoinBtn') : null;
+  if (!t) return;
+  setTimeout(function () {
+    var view = document.body.getAttribute('data-hub-view');
+    if (t.id === 'createLobbyBtn' && view !== 'createRoomView' && typeof showHubView === 'function') showHubView('createRoomView');
+    else if (t.id === 'joinLobbyBtn' && view !== 'joinRoomView' && typeof showHubView === 'function') showHubView('joinRoomView');
+    else if ((t.id === 'backFromCreateBtn' || t.id === 'backFromJoinBtn') && view !== 'hubView' && typeof showMainHub === 'function') showMainHub();
+  }, 60);
+}, true);
+</script>
 </body>
 </html>

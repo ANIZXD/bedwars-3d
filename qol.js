@@ -6,7 +6,7 @@
    script patches; this file owns DOM/HUD + feedback. */
 (function () {
   'use strict';
-  var S = { fov: 70, volume: 1, brightness: 0.8, guide: false, shake: true, bob: true, dmgNums: true,
+  var S = { fov: 70, volume: 1, brightness: 0.95, guide: false, shake: true, bob: true, dmgNums: true,
             crosshair: 'plus', mobileScale: 1, mobileOpacity: 0.85, minimap: true, attackBar: true };
   try { Object.assign(S, JSON.parse(localStorage.getItem('bwQol') || '{}')); } catch (e) {}
   function save() { try { localStorage.setItem('bwQol', JSON.stringify(S)); } catch (e) {} }
@@ -146,7 +146,7 @@
       row('Mouse sensitivity', '<input type="range" id="qSens" min="0.3" max="3" step="0.1">') +
       row('Field of view', '<input type="range" id="qFov" min="60" max="95" step="1">') +
       row('Volume', '<input type="range" id="qVol" min="0" max="1" step="0.05">') +
-      row('Brightness', '<input type="range" id="qBright" min="0.5" max="1.3" step="0.05">') +
+      row('Brightness', '<input type="range" id="qBright" min="0.7" max="1.3" step="0.05">') +
       row('Graphics quality', '<select id="qQual"><option value="0">Low</option><option value="1">Balanced</option><option value="2">High</option></select>') +
       row('Screen shake', '<input type="checkbox" id="qShake">') +
       row('Head bob', '<input type="checkbox" id="qBob">') +
@@ -161,7 +161,7 @@
     var $ = function (id) { return settingsEl.querySelector('#' + id); };
     $('qSens').value = (typeof lookSensMult !== 'undefined' ? lookSensMult : 1);
     $('qFov').value = S.fov; $('qVol').value = S.volume;
-    try { var bv = parseFloat(localStorage.getItem('bwBrightness')); if (bv >= 0.5 && bv <= 1.3) S.brightness = bv; } catch (e) {}
+    try { var bv = parseFloat(localStorage.getItem('bwBrightness')); if (bv >= 0.7 && bv <= 1.3) S.brightness = bv; else S.brightness = 0.95; } catch (e) {}
     $('qBright').value = S.brightness;
     $('qQual').value = localStorage.getItem('bwQuality') || '1';
     $('qShake').checked = S.shake; $('qBob').checked = S.bob;
