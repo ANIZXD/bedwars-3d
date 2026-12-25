@@ -25,6 +25,25 @@ or multiplayer rooms with 4-digit codes.
     in the app or on the website. The app switches automatically.
   - Switch with the 🌐/🏠 button or press **H** for help.
 
+## v1.5.3 — same room = same game (2026-12-25)
+
+- ROOT CAUSE (Aniz: "even if we start in same room we wont be in same
+  game"): the red seat started with iron 0 on the server while the client
+  sets iron 4 for both teams, so every position update counted as a cheat
+  strike and the server closed red's socket after 20 updates (~1s into the
+  match). The auto-reconnect then landed in no room while the client still
+  showed the match — two separate games.
+- Both teams start iron 4; server-owned fields reported by the client
+  (resources/kills/inventory names) are ignored silently, never punished.
+- Seat reclaim: a dropped socket holds your seat 90s; reconnect rejoins
+  the same room/team/match (rejoin token), replays countdown/match start
+  and syncs blocks placed while you were gone.
+- BLOCK_SYNC + UTILITY_USE client handlers wired (were dropped);
+  remote player team fixed (was "(undefined)"); PLAYER_JOINED no longer
+  corrupts the lobby roster; in-room errors no longer kick you to the hub;
+  double create/join clicks are safe; joining a started match is refused
+  with a clear message; host start requires both players connected.
+
 ## v1.5.2 — sword 1 click = 1 swing/hit, knight = lobby skin (2026-12-25)
 
 - Sword (all melee): 1 click = 1 swing/hit. Holding M1 no longer

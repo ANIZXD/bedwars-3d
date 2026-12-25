@@ -1250,7 +1250,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.5.2 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.5.3 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1584,6 +1584,7 @@ let wsConnected = false;
 let myPlayerId = null;
 let myRoomCode = null;
 let myTeam = null;
+let myRejoinToken = null; // v1.5.3 seat reclaim after a dropped socket
 // Bed ownership (v1.4.3 fix): player.bedAlive ALWAYS means "MY team's bed",
 // bot.bedAlive ALWAYS means "the ENEMY team's bed" (the bot in single player,
 // the other team in multiplayer). A destroyed bed is attributed to the team
@@ -1650,7 +1651,12 @@ function connectWebSocket() {
       if (typeof updateConnectionStatus === 'function') updateConnectionStatus('connected');
       try { showToast('Connected to server!'); } catch (e) {} // toast state lives in later script
       if (typeof startPingInterval === 'function') startPingInterval();
-      if (pendingRoomAction) {
+      if (myRoomCode && myPlayerId && myRejoinToken) {
+        // Reconnected socket is in NO room server-side until we reclaim the
+        // seat; without this the match silently splits into two games.
+        sendWS('REJOIN_ROOM', { roomCode: myRoomCode, playerId: myPlayerId, rejoinToken: myRejoinToken });
+        showToast('🔄 Rejoining your room ' + myRoomCode + '...');
+      } else if (pendingRoomAction) {
         const a = pendingRoomAction; pendingRoomAction = null; clearTimeout(window.__pendingRoomTimer);
         showToast('🌐 Online! ' + (a === 'create' ? 'Creating your room...' : 'Joining room...'));
         setTimeout(() => a === 'create' ? createRoom() : joinRoom(), 350);
@@ -1666,9 +1672,13 @@ function connectWebSocket() {
       wsConnected = false;
       if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
       if (wsIntentionalClose) { wsIntentionalClose = false; return; }
-      showToast('Disconnected from server');
+      showToast(myRoomCode ? '⚠️ Connection dropped — reconnecting to your room...' : 'Disconnected from server');
       setTimeout(connectWebSocket, 3000);
     };
+    if (!window.__bwVisReconnect) { window.__bwVisReconnect = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && myRoomCode && (!ws || ws.readyState > 1)) connectWebSocket();
+      }); }
     sock.onerror = () => {
       if (gen !== wsGeneration) return;
       if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
@@ -1737,6 +1747,18 @@ function handleCoreWebSocketMessage(data) {
 
     case 'GAME_ACTION':
       handleRemoteGameAction(data);
+      break;
+
+    case 'BLOCK_SYNC': // v1.5.3: was only inside handleRemoteGameAction (unreachable) -> late-join towers never applied
+      if (Array.isArray(data.blocks)) data.blocks.forEach(b => setBlock(b.gx, b.gy, b.gz, b.blockType, false));
+      break;
+
+    case 'UTILITY_USE': // v1.5.3: server broadcasts this top-level; was dropped
+      if (data.playerId !== myPlayerId) showToast(`💥 Enemy used ${(data.util || 'utility').replace(/_/g, ' ')}!`);
+      break;
+
+    case 'PLAYER_DISCONNECTED':
+      showToast(`⚠️ ${data.playerName || 'Opponent'} disconnected — seat held, waiting for rejoin...`);
       break;
 
     case 'GAME_STARTING':
@@ -1869,7 +1891,7 @@ function handleRemotePlayerUpdate(data) {
   if (!remotePlayer) {
     // Create new remote player mesh
     const colors = { 'blue': 0x0284c7, 'red': 0xdc2626 };
-    const teamColor = colors[playerState.team] || 0xc68642;
+    const teamColor = colors[playerState.team || data.team] || 0xc68642;
     const mesh = buildKnightMesh(teamColor, buildSteveMesh(teamColor));
     scene.add(mesh.group);
 
@@ -1886,7 +1908,7 @@ function handleRemotePlayerUpdate(data) {
       marker: marker,
       held: makeHeldItemHolder(),
       playerName: data.playerName || 'Player',
-      team: playerState.team,
+      team: playerState.team || data.team,
       hp: playerState.hp
     };
     remotePlayers.set(data.playerId, remotePlayer);
@@ -2054,6 +2076,16 @@ function startMultiplayerGame(mapTheme) {
   player.finalKills = 0;
   player.swordTier = 1;
   player.armorTier = 0;
+  // Starter kit matches server seat (team wool; both teams iron 4).
+  player.inventory = [
+    { name: 'Wood Sword', type: 'weapon', tier: 1, count: 1 },
+    { name: 'Wool', type: 'block', blockType: myTeam === 'red' ? BlockType.RED_WOOL : BlockType.BLUE_WOOL, count: 32 },
+    { name: 'Pickaxe', type: 'tool', toolType: 'pickaxe', tier: 1, count: 1 },
+    { name: 'Shears', type: 'tool', toolType: 'shears', tier: 1, count: 1 },
+    { name: 'G-Apple', type: 'consume', count: 1 },
+    null, null, null, null, ...Array(18).fill(null)
+  ];
+  player.selectedSlot = 0;
   if (playerModel && playerModel.equipArmor) playerModel.equipArmor(0); // match: base avatar, no lobby knight
   player.sharpness = 0;
   player.protection = 0;
@@ -7144,6 +7176,7 @@ function ensureOnlineForRooms(action) {
   return false;
 }
 function createRoom() {
+  if (myRoomCode && myPlayerId) { showLobbyHub({ players: lobbyPlayerList }); return; } // already seated: double-click must not error-kick us to hub
   if (!ensureOnlineForRooms('create')) return;
   const nameInput = document.getElementById('createPlayerNameInput');
   const mapSelect = document.querySelector('#createRoomView #mapSelect') || document.getElementById('mapSelect');
@@ -7177,6 +7210,7 @@ function joinRoom() {
   const inputCode = codeInput.value.trim().toUpperCase();
   playerName = nameInput.value.trim() || "Player 2";
 
+  if (myRoomCode && myPlayerId) { showLobbyHub({ players: lobbyPlayerList }); return; }
   if (!inputCode || inputCode.length !== 4) {
     showToast("Please enter a valid 4-digit room code!");
     codeInput.focus();
@@ -7209,20 +7243,43 @@ function handleLobbyResponse(data) {
     myRoomCode = data.roomCode;
     myTeam = data.team;
     myPlayerName = data.playerName;
+    myRejoinToken = data.rejoinToken || myRejoinToken;
     isHost = true;
+    isMultiplayer = true;
     showLobbyHub(data);
   } else if (data.type === 'ROOM_JOINED') {
     myPlayerId = data.playerId;
     myRoomCode = data.roomCode;
     myTeam = data.team;
     myPlayerName = data.playerName;
+    myRejoinToken = data.rejoinToken || myRejoinToken;
     currentMapTheme = data.mapTheme || 'amazon';
     isHost = false;
+    isMultiplayer = true;
     showLobbyHub(data);
+  } else if (data.type === 'ROOM_REJOINED') {
+    myPlayerId = data.playerId;
+    myRoomCode = data.roomCode;
+    myTeam = data.team;
+    myPlayerName = data.playerName;
+    myRejoinToken = data.rejoinToken || myRejoinToken;
+    currentMapTheme = data.mapTheme || currentMapTheme;
+    isHost = !!data.isHost;
+    isMultiplayer = true;
+    lobbyPlayerList = (data.players || []).map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team }));
+    updateScoreboardNames(lobbyPlayerList);
+    showToast('✅ Back in room ' + myRoomCode + ' (' + myTeam.toUpperCase() + ')');
+    if (data.phase === 'lobby' && !gameRunning) showLobbyHub(data);
+    // countdown/active: server replays GAME_STARTING/GAME_STARTED next.
   } else if (data.type === 'ERROR') {
     showToast(`Error: ${data.message}`);
-    // Go back to main hub on error
-    showMainHub();
+    if (data.code === 'ROOM_EXPIRED') {
+      myRoomCode = null; myPlayerId = null; myTeam = null; myRejoinToken = null;
+      isHost = false; isMultiplayer = false; gameRunning = false;
+      showMainHub();
+    } else if (!myRoomCode) {
+      showMainHub(); // create/join failed: back to hub. In-room errors stay put.
+    }
   }
 }
 
@@ -7322,6 +7379,7 @@ function updateScoreboardNames(roster) {
   if (r) r.textContent = 'Red' + (names.red ? ' · ' + names.red : '') + (ownTeam() === 'red' ? ' (You)' : '') + ':';
 }
 function updateLobbyPlayers(players) {
+  players = (players || []).filter(p => p && typeof p === 'object' && p.playerName);
   lobbyPlayers = players.map(p => p.playerName);
   lobbyPlayerList = players.map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team }));
   // If we're in lobby hub, update UI
@@ -7401,6 +7459,7 @@ function leaveLobby() {
   myRoomCode = null;
   myPlayerId = null;
   myTeam = null;
+  myRejoinToken = null;
   isHost = false;
   isMultiplayer = false;
   showMainHub();
@@ -7454,7 +7513,12 @@ function handleGameStarted(data) {
 
 // Handle PLAYER_JOINED in lobby — add the newcomer to the live roster
 function handlePlayerJoinedLobby(data) {
-  if (currentHubView !== 'lobbyHubView') return;
+  if (currentHubView !== 'lobbyHubView') {
+    if (!lobbyPlayerList.some(p => p.playerId === data.playerId))
+      lobbyPlayerList.push({ playerId: data.playerId, playerName: data.playerName, team: data.team });
+    updateScoreboardNames(lobbyPlayerList);
+    return;
+  }
   const entry = { playerId: data.playerId, playerName: data.playerName, team: data.team };
   if (!lobbyPlayerList.some(p => p.playerId === data.playerId)) {
     lobbyPlayerList.push(entry);
@@ -7467,7 +7531,8 @@ function handlePlayerJoinedLobby(data) {
 
 // Handle PLAYER_LEFT in lobby — remove them from the live roster
 function handlePlayerLeftLobby(data) {
-  if (currentHubView !== 'lobbyHubView') return;
+  lobbyPlayerList = lobbyPlayerList.filter(p => p.playerId !== data.playerId);
+  if (currentHubView !== 'lobbyHubView') { updateScoreboardNames(lobbyPlayerList); return; }
   lobbyPlayerList = lobbyPlayerList.filter(p => p.playerId !== data.playerId);
   updateLobbyPlayersUI(lobbyPlayerList);
   updateWaitingStatus(lobbyPlayerList);
@@ -7629,6 +7694,7 @@ function handleWebSocketMessage(data) {
   switch (data.type) {
     case 'ROOM_CREATED':
     case 'ROOM_JOINED':
+    case 'ROOM_REJOINED':
     case 'ERROR':
       handleLobbyResponse(data);
       return;
@@ -7639,12 +7705,14 @@ function handleWebSocketMessage(data) {
       handleGameStarted(data);
       return;
     case 'PLAYER_JOINED':
+      // v1.5.3: do NOT fall through to the core handler — it rebuilt the
+      // roster from DOM text and corrupted lobbyPlayerList (undefined names).
       handlePlayerJoinedLobby(data);
-      // Fall through to original for game sync
-      break;
+      if (data.rejoined) showToast(`✅ ${data.playerName} rejoined!`);
+      return;
     case 'PLAYER_LEFT':
       handlePlayerLeftLobby(data);
-      break;
+      break; // core handler removes the remote mesh
     case 'CHAT_MESSAGE':
       handleLobbyChatMessage(data);
       return;

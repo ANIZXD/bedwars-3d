@@ -279,21 +279,29 @@ function applyPlayerUpdate(player, data, ws) {
     if (data.placeTimer !== undefined) player.placeTimer = num(data.placeTimer, 0, 2, 0);
     if (data.hitRecoil !== undefined) player.hitRecoil = num(data.hitRecoil, 0, 2, 0);
 
-    // bedAlive is server-owned: reporting it false used to end a match early.
-    for (const key of SERVER_OWNED) {
-        if (data[key] !== undefined && num(data[key], -Infinity, Infinity, 0) > player[key]) {
-            strike(ws, `tried to raise ${key} to ${data[key]}`);
-            break;
-        }
-    }
-
+    // v1.5.3: server-owned fields reported by the client are IGNORED, never
+    // punished. The client legitimately desyncs here (starter iron, local
+    // kill counter, shop item display names vs server ids); striking those
+    // closed the socket after 20 position updates and split the match.
+    // Server values only change via pickups/purchases/upgrades above.
     if (data.inventory !== undefined) {
-        const { next, minted } = reconcileInventory(player.inventory, data.inventory);
+        const { next } = reconcileInventory(player.inventory, data.inventory);
         player.inventory = next;
-        if (minted) strike(ws, 'tried to add items to inventory');
     }
 }
 
+function generateRejoinToken() {
+    return 'rt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
+}
+function rosterOf(room) {
+    return Array.from(room.players.values()).map(p => ({
+        playerId: p.playerId, playerName: p.playerName, team: p.team,
+        connected: !!(p.ws && p.ws.readyState === WebSocket.OPEN)
+    }));
+}
+function sendBlockSync(player, room) {
+    if (room.blocks && room.blocks.size) sendToPlayer(player, { type: 'BLOCK_SYNC', blocks: Array.from(room.blocks.entries()).map(([k, blockType]) => { const [gx, gy, gz] = k.split(',').map(Number); return { gx, gy, gz, blockType }; }) });
+}
 function generatePlayerId() {
     return 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
 }
@@ -314,7 +322,7 @@ function createPlayerState(playerId, playerName, team) {
         dead: false,
         respawnTimer: 0,
         bedAlive: true,
-        iron: isBlue ? 4 : 0,
+        iron: 4, // v1.5.3: BOTH teams start 4 (client sets 4; red=0 made every PLAYER_UPDATE a 'cheat' strike -> socket closed ~1s into match, red alone in a separate game)
         gold: 0,
         diamond: 0,
         emerald: 0,
@@ -388,6 +396,7 @@ function handleCreateRoom(ws, data) {
 
     const player = createPlayerState(playerId, playerName, 'blue');
     player.ws = ws;
+    player.rejoinToken = generateRejoinToken();
     room.players.set(playerId, player);
     rooms.set(roomCode, room);
 
@@ -401,11 +410,9 @@ function handleCreateRoom(ws, data) {
         playerId,
         playerName,
         team: 'blue',
-        players: Array.from(room.players.values()).map(p => ({
-            playerId: p.playerId,
-            playerName: p.playerName,
-            team: p.team
-        }))
+        rejoinToken: player.rejoinToken,
+        phase: room.gameState.phase,
+        players: rosterOf(room)
     };
     console.log('Sending ROOM_CREATED response:', response);
     sendToPlayer(player, response);
@@ -440,6 +447,10 @@ function handleJoinRoom(ws, data) {
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Room is full' });
         return;
     }
+    if (room.gameState.phase === 'countdown' || room.gameState.phase === 'active') {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Match already started in that room' });
+        return;
+    }
 
     // A second join from a connection that already sits in a room would clone
     // its identity into two seats.
@@ -457,6 +468,7 @@ function handleJoinRoom(ws, data) {
     const playerId = generatePlayerId();
     const player = createPlayerState(playerId, playerName, team);
     player.ws = ws;
+    player.rejoinToken = generateRejoinToken();
     room.players.set(playerId, player);
 
     ws.playerId = playerId;
@@ -469,15 +481,13 @@ function handleJoinRoom(ws, data) {
         playerId,
         playerName,
         team,
-        players: Array.from(room.players.values()).map(p => ({
-            playerId: p.playerId,
-            playerName: p.playerName,
-            team: p.team
-        })),
+        rejoinToken: player.rejoinToken,
+        phase: room.gameState.phase,
+        players: rosterOf(room),
         mapTheme: room.mapTheme
     });
 
-    if (room.blocks && room.blocks.size) sendToPlayer(player, { type: 'BLOCK_SYNC', blocks: Array.from(room.blocks.entries()).map(([k, blockType]) => { const [gx, gy, gz] = k.split(',').map(Number); return { gx, gy, gz, blockType }; }) });
+    sendBlockSync(player, room);
     // Notify existing players
     broadcastToRoom(roomCode, {
         type: 'PLAYER_JOINED',
@@ -507,6 +517,7 @@ function handlePlayerUpdate(ws, data) {
         playerName: player.playerName,
         team: player.team,
         playerState: {
+            team: player.team, // v1.5.3: client read playerState.team (was undefined -> '(undefined)' + wrong colour)
             pos: player.pos,
             vel: player.vel,
             yaw: player.yaw,
@@ -642,7 +653,9 @@ function handleStartGame(ws, data) {
     // alone in the match while the friend was still in the lobby.
     const hostId = Array.from(room.players.keys())[0];
     if (playerId !== hostId) return;
-    if (room.players.size < 2) {
+    const connectedCount = Array.from(room.players.values())
+        .filter(p => p.ws && p.ws.readyState === WebSocket.OPEN).length;
+    if (room.players.size < 2 || connectedCount < 2) {
         sendToPlayer(player0(room, playerId), { type: 'ERROR', message: 'Waiting for opponent to join' });
         return;
     }
@@ -650,12 +663,13 @@ function handleStartGame(ws, data) {
 
     room.gameState.phase = 'countdown';
     room.gameState.timeRemaining = 5;
+    room.gameState.countdownEndsAt = Date.now() + 5000;
 
     broadcastToRoom(roomCode, {
         type: 'GAME_STARTING',
         roomCode,
         mapTheme: room.mapTheme,
-        players: Array.from(room.players.values()).map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team })),
+        players: rosterOf(room),
         timeRemaining: 5
     });
 
@@ -671,7 +685,7 @@ function handleStartGame(ws, data) {
                 type: 'GAME_STARTED',
                 roomCode,
                 mapTheme: room.mapTheme,
-                players: Array.from(room.players.values()).map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team }))
+                players: rosterOf(room)
             });
         } else {
             broadcastToRoom(roomCode, {
@@ -735,28 +749,86 @@ function handleLeaveRoom(ws, data) {
     }
 }
 
+const REJOIN_GRACE_MS = 90000;
+function cleanupSeat(roomCode, playerId) {
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    const player = room.players.get(playerId);
+    if (!player || (player.ws && player.ws.readyState === WebSocket.OPEN)) return;
+    room.players.delete(playerId);
+    broadcastToRoom(roomCode, { type: 'PLAYER_LEFT', playerId });
+    if (room.players.size === 0) {
+        rooms.delete(roomCode);
+        console.log(`Room ${roomCode} deleted (empty)`);
+    }
+}
 function handleDisconnect(ws) {
     const roomCode = ws.roomCode;
     const playerId = ws.playerId;
     if (!roomCode || !playerId) return;
-
     const room = rooms.get(roomCode);
     if (!room) return;
+    const player = room.players.get(playerId);
+    if (!player || player.ws !== ws) return; // already rebound to a newer socket
+    // v1.5.3: keep the seat for a grace window. A dropped socket used to
+    // delete the player instantly; the client auto-reconnected into NO room
+    // while still showing the match -> two separate games.
+    player.ws = null;
+    player.disconnectedAt = Date.now();
+    broadcastToRoom(roomCode, { type: 'PLAYER_DISCONNECTED', playerId, playerName: player.playerName, team: player.team });
+    console.log(`Player ${playerId} disconnected from room ${roomCode} (seat held ${REJOIN_GRACE_MS / 1000}s)`);
+    clearTimeout(player.__graceTimer);
+    player.__graceTimer = setTimeout(() => cleanupSeat(roomCode, playerId), REJOIN_GRACE_MS);
+    if (player.__graceTimer.unref) player.__graceTimer.unref();
+}
 
-    room.players.delete(playerId);
-
-    broadcastToRoom(roomCode, {
-        type: 'PLAYER_LEFT',
-        playerId
-    });
-
-    // Clean up empty rooms
-    if (room.players.size === 0) {
-        rooms.delete(roomCode);
-        console.log(`Room ${roomCode} deleted (empty)`);
-    } else {
-        console.log(`Player ${playerId} left room ${roomCode}`);
+function handleRejoinRoom(ws, data) {
+    if (ws.playerId) {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
+        return;
     }
+    const roomCode = cleanText(String(data.roomCode || ''), 8);
+    const room = rooms.get(roomCode);
+    const player = room && data.playerId ? room.players.get(String(data.playerId)) : null;
+    if (!room || !player || !player.rejoinToken || data.rejoinToken !== player.rejoinToken) {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Room expired — create or join a new room', code: 'ROOM_EXPIRED' });
+        return;
+    }
+    clearTimeout(player.__graceTimer);
+    if (player.ws && player.ws !== ws && player.ws.readyState === WebSocket.OPEN) {
+        try { player.ws.close(1000, 'Rejoined elsewhere'); } catch (_) {}
+    }
+    player.ws = ws;
+    player.disconnectedAt = null;
+    ws.playerId = player.playerId;
+    ws.roomCode = roomCode;
+    const hostId = Array.from(room.players.keys())[0];
+    sendToPlayer(player, {
+        type: 'ROOM_REJOINED',
+        roomCode,
+        playerId: player.playerId,
+        playerName: player.playerName,
+        team: player.team,
+        isHost: player.playerId === hostId,
+        rejoinToken: player.rejoinToken,
+        phase: room.gameState.phase,
+        mapTheme: room.mapTheme,
+        players: rosterOf(room)
+    });
+    sendBlockSync(player, room);
+    broadcastToRoom(roomCode, {
+        type: 'PLAYER_JOINED', playerId: player.playerId,
+        playerName: player.playerName, team: player.team, rejoined: true
+    }, player.playerId);
+    // Replay the start so a reconnect during countdown/match lands in the
+    // SAME match instead of a lobby while the opponent plays alone.
+    if (room.gameState.phase === 'countdown') {
+        const remain = Math.max(1, Math.ceil(((room.gameState.countdownEndsAt || Date.now()) - Date.now()) / 1000));
+        sendToPlayer(player, { type: 'GAME_STARTING', roomCode, mapTheme: room.mapTheme, players: rosterOf(room), timeRemaining: remain });
+    } else if (room.gameState.phase === 'active') {
+        sendToPlayer(player, { type: 'GAME_STARTED', roomCode, mapTheme: room.mapTheme, players: rosterOf(room) });
+    }
+    console.log(`Player rejoined: ${player.playerName} (${player.playerId}) room ${roomCode} phase ${room.gameState.phase}`);
 }
 
 // Resource pickup handling
@@ -977,9 +1049,8 @@ function handleInventoryUpdate(ws, data) {
 
     const { inventory, selectedSlot } = data.data || {};
     if (inventory !== undefined) {
-        const { next, minted } = reconcileInventory(player.inventory, inventory);
-        player.inventory = next;
-        if (minted) strike(ws, 'tried to set inventory directly');
+        const { next } = reconcileInventory(player.inventory, inventory);
+        player.inventory = next; // desync ignored silently (v1.5.3, see above)
     }
     if (selectedSlot !== undefined) {
         player.selectedSlot = Math.trunc(num(selectedSlot, -1, 8, player.selectedSlot));
@@ -1118,6 +1189,9 @@ wss.on('connection', (ws, req) => {
                     break;
                 case 'JOIN_ROOM':
                     handleJoinRoom(ws, data);
+                    break;
+                case 'REJOIN_ROOM':
+                    handleRejoinRoom(ws, data);
                     break;
                 case 'PLAYER_UPDATE':
                     handlePlayerUpdate(ws, data);
