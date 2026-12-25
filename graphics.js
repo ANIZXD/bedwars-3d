@@ -1,4 +1,4 @@
-/* Bed Wars 3D v1.1.0 — graphics keywords layer, QUALITY-gated.
+/* Bed Wars v1.1.0 — graphics keywords layer, QUALITY-gated.
    Low:      ACES tonemap + sRGB, procedural noise normal/roughness (cheap),
              cheap static void disc, no shadows/bloom/fog layers.
    Balanced: + soft shadows 1024, fake-SSS crystals, 3 volumetric fog layers,
@@ -14,6 +14,9 @@
   if (typeof THREE === 'undefined' || typeof scene === 'undefined' || typeof renderer === 'undefined') return;
 
   function quality() {
+    // v1.8.1: mobile always Low — no shadow map, bloom passes or fog
+    // layers on a phone GPU, whatever quality was saved on PC.
+    if (document.documentElement.classList.contains('is-mobile')) return 0;
     try { return Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0)); }
     catch (e) { return 0; }
   }
@@ -245,7 +248,7 @@
       fogGroup.add(m);
     }
     if (Q >= 2) {  // light shafts at mid temple + lobby plaza
-      [[0.5, 6, 0.5], [0.5, 66, 220.5], [-75, 5, 0.5], [75, 5, 0.5]].forEach(function (p) {
+      [[0.5, 6, 0.5], [-75, 5, 0.5], [75, 5, 0.5]].forEach(function (p) {
         var shaft = new THREE.Mesh(new THREE.ConeGeometry(7, 26, 20, 1, true),
           new THREE.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.055,
             blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -354,6 +357,11 @@
       if (m.material && m.material.uniforms) m.material.uniforms.uTime.value = t;
     });
     followShadow();
+    // void disc + fog follow the active zone (lobby z=500/y=60, match z=0)
+    var inMatch = window.__bwRenderZone === 'match';
+    voidDisc.position.set(0, inMatch ? -17 : 43, inMatch ? 0 : 500);
+    voidDisc.updateMatrix();
+    fogGroup.visible = inMatch;
     frame++;
     if (now - dressTimer > 250) {             // quality switch: apply fast
       dressTimer = now;

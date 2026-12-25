@@ -801,6 +801,7 @@ function handleStartGame(ws, data) {
         }
     }
 
+    cancelAutoWin(room);
     room.gameState.phase = 'countdown';
     room.gameState.timeRemaining = 5;
     room.gameState.countdownEndsAt = Date.now() + 5000;
@@ -861,6 +862,36 @@ function handleChatMessage(ws, data) {
     });
 }
 
+// v1.8.1 AUTO-WIN: opponent leaves/disconnects mid-match -> remaining
+// player waits 7s (rejoin cancels), then wins automatically.
+const AUTO_WIN_MS = 7000;
+function scheduleAutoWin(roomCode, leftPlayerId) {
+    const room = rooms.get(roomCode);
+    if (!room) return;
+    if (room.gameState.phase !== 'active' && room.gameState.phase !== 'countdown') return;
+    const remaining = Array.from(room.players.values())
+        .filter(p => p.playerId !== leftPlayerId && p.ws && p.ws.readyState === WebSocket.OPEN);
+    if (remaining.length !== 1) return;
+    const winner = remaining[0];
+    clearTimeout(room.__autoWinTimer);
+    broadcastToRoom(roomCode, { type: 'AUTO_WIN_COUNTDOWN', seconds: AUTO_WIN_MS / 1000,
+        winner: winner.team, leftPlayerId });
+    room.__autoWinTimer = setTimeout(() => {
+        const r = rooms.get(roomCode);
+        if (!r || r.gameState.phase === 'ended') return;
+        const still = Array.from(r.players.values())
+            .filter(p => p.ws && p.ws.readyState === WebSocket.OPEN);
+        // opponent rejoined (2 connected again) -> no auto-win
+        if (still.length !== 1 || still[0].playerId !== winner.playerId) return;
+        r.gameState.phase = 'ended';
+        broadcastToRoom(roomCode, { type: 'MATCH_ENDED', winner: winner.team,
+            autoWin: true, reason: 'opponent_left', leftPlayerId });
+        console.log(`Auto-win: ${winner.playerName} (${winner.team}) in room ${roomCode}`);
+    }, AUTO_WIN_MS);
+    if (room.__autoWinTimer.unref) room.__autoWinTimer.unref();
+}
+function cancelAutoWin(room) { if (room) clearTimeout(room.__autoWinTimer); }
+
 function handleLeaveRoom(ws, data) {
     const roomCode = ws.roomCode;
     const playerId = ws.playerId;
@@ -869,6 +900,7 @@ function handleLeaveRoom(ws, data) {
     const room = rooms.get(roomCode);
     if (!room) return;
 
+    const wasPhase = room.gameState.phase;
     room.players.delete(playerId);
     // Identity lives on the socket, not in messages, so clear it or the player
     // could never join a second room on the same connection.
@@ -886,6 +918,7 @@ function handleLeaveRoom(ws, data) {
         console.log(`Room ${roomCode} deleted (empty)`);
     } else {
         console.log(`Player ${playerId} left room ${roomCode}`);
+        if (wasPhase === 'active' || wasPhase === 'countdown') scheduleAutoWin(roomCode, playerId);
     }
 }
 
@@ -915,7 +948,10 @@ function handleDisconnect(ws) {
     // while still showing the match -> two separate games.
     player.ws = null;
     player.disconnectedAt = Date.now();
-    broadcastToRoom(roomCode, { type: 'PLAYER_DISCONNECTED', playerId, playerName: player.playerName, team: player.team });
+    const inMatch = room.gameState.phase === 'active' || room.gameState.phase === 'countdown';
+    broadcastToRoom(roomCode, { type: 'PLAYER_DISCONNECTED', playerId, playerName: player.playerName, team: player.team,
+        autoWinInSec: inMatch ? AUTO_WIN_MS / 1000 : undefined });
+    if (inMatch) scheduleAutoWin(roomCode, playerId);
     console.log(`Player ${playerId} disconnected from room ${roomCode} (seat held ${REJOIN_GRACE_MS / 1000}s)`);
     clearTimeout(player.__graceTimer);
     player.__graceTimer = setTimeout(() => cleanupSeat(roomCode, playerId), REJOIN_GRACE_MS);
@@ -940,6 +976,7 @@ async function handleRejoinRoom(ws, data) {
         authRefused(ws); return;
     }
     player.isAdmin = identity.isAdmin === true; // refresh admin fly flag
+    cancelAutoWin(room); // rejoined in time: no auto-win
     clearTimeout(player.__graceTimer);
     if (player.ws && player.ws !== ws && player.ws.readyState === WebSocket.OPEN) {
         try { player.ws.close(1000, 'Rejoined elsewhere'); } catch (_) {}

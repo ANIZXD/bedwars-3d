@@ -1,10 +1,10 @@
-/* Bed Wars 3D — enhancement layer (app build, 2026-12-24)
+/* Bed Wars — enhancement layer (app build, 2026-12-24)
    Additive only: sky/clouds/particles, generator holograms, island rings,
    FPS + quality control, help overlay (H), Local/Online server toggle,
    hitmarker. Does not touch gameplay, economy, or server validation. */
 (function () {
   'use strict';
-  var ONLINE_WS = 'wss://bedwars-3d-sg.onrender.com';
+  var ONLINE_WS = 'wss://aniz-bedwars.onrender.com';
 
   /* ---------- server mode toggle (read by connectWebSocket) ---------- */
   window.__bwIsPublicHost = window.__bwIsPublicHost || function () {
@@ -116,9 +116,11 @@
     var q = QUALITIES[qIdx];
     document.getElementById('bwQualityBtn').textContent = 'QUALITY: ' + q.name;
     try { localStorage.setItem('bwQuality', String(qIdx)); } catch (e) {}
-    if (window.__bwGraphics && window.__bwGraphics.setQuality) window.__bwGraphics.setQuality(qIdx); // apply now, not next poll
+    var mob = document.documentElement.classList.contains('is-mobile');
+    // v1.8.1: mobile never gets shadows/bloom/fog layers (graphics Q>=1)
+    if (window.__bwGraphics && window.__bwGraphics.setQuality) window.__bwGraphics.setQuality(mob ? 0 : qIdx);
     if (typeof renderer !== 'undefined' && renderer.setPixelRatio) {
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.ratio));
+      renderer.setPixelRatio(mob ? 0.75 : Math.min(window.devicePixelRatio || 1, q.ratio));
       renderer.setSize(window.innerWidth, window.innerHeight);
     }
   }
@@ -139,6 +141,11 @@
   function buildPolish() {
     if (typeof THREE === 'undefined' || typeof scene === 'undefined') return false;
     var group = new THREE.Group(); group.name = 'bwEnhance'; scene.add(group);
+    // v1.8.1: match-only decor (rings/gems/clouds/sparks) in its own
+    // group so zone culling hides it in menu/lobby; sky/sun stay.
+    var matchDecor = new THREE.Group(); matchDecor.name = 'bwMatchDecor'; scene.add(matchDecor);
+    matchDecor.visible = window.__bwRenderZone === 'match';
+    var isMob = document.documentElement.classList.contains('is-mobile');
 
     // Gradient sky dome (deep blue top -> pale horizon), fog-exempt.
     var skyGeo = new THREE.SphereGeometry(420, 24, 14);
@@ -162,21 +169,22 @@
     // Drifting voxel clouds (one InstancedMesh, cheap).
     var cloudGeo = new THREE.BoxGeometry(1, 1, 1);
     var cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 });
-    var clouds = new THREE.InstancedMesh(cloudGeo, cloudMat, 90);
+    var cloudCount = isMob ? 30 : 90;
+    var clouds = new THREE.InstancedMesh(cloudGeo, cloudMat, cloudCount);
     clouds.frustumCulled = false;
     var m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     var cloudData = [];
-    for (var i = 0; i < 90; i++) {
+    for (var i = 0; i < cloudCount; i++) {
       cloudData.push({
         x: (Math.random() - 0.5) * 340, y: 42 + Math.random() * 26, z: (Math.random() - 0.5) * 340,
         sx: 10 + Math.random() * 22, sz: 6 + Math.random() * 12, v: 0.6 + Math.random() * 0.9
       });
     }
-    group.add(clouds);
+    matchDecor.add(clouds);
 
     // Void sparkle particles under the islands.
     var pGeo = new THREE.BufferGeometry();
-    var pCount = 420, pos = new Float32Array(pCount * 3);
+    var pCount = isMob ? 120 : 420, pos = new Float32Array(pCount * 3);
     for (var j = 0; j < pCount; j++) {
       pos[j * 3] = (Math.random() - 0.5) * 260;
       pos[j * 3 + 1] = -34 + Math.random() * 30;
@@ -186,14 +194,14 @@
     var sparks = new THREE.Points(pGeo, new THREE.PointsMaterial({
       color: 0x93c5fd, size: 0.55, transparent: true, opacity: 0.75, fog: false
     }));
-    sparks.frustumCulled = false; group.add(sparks);
+    sparks.frustumCulled = false; matchDecor.add(sparks);
 
     // Island identity rings (blue/red bases, emerald mid, diamond sides).
     function ring(x, y, z, r, color) {
       var mesh = new THREE.Mesh(
         new THREE.RingGeometry(r - 0.55, r, 64),
         new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
-      mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, y, z); group.add(mesh); return mesh;
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, y, z); matchDecor.add(mesh); return mesh;
     }
     var rings = [
       ring(0, 1.15, 60, 18.6, 0x3b82f6), ring(0, 1.15, -60, 18.6, 0xef4444),
@@ -211,10 +219,10 @@
     var gems = genDefs.map(function (g) {
       var gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42),
         new THREE.MeshBasicMaterial({ color: g.c, transparent: true, opacity: 0.92 }));
-      gem.position.set(g.x, g.y + 1.7, g.z); group.add(gem);
+      gem.position.set(g.x, g.y + 1.7, g.z); matchDecor.add(gem);
       var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 3.4, 12, 1, true),
         new THREE.MeshBasicMaterial({ color: g.c, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
-      pillar.position.set(g.x, g.y + 1.7, g.z); group.add(pillar);
+      pillar.position.set(g.x, g.y + 1.7, g.z); matchDecor.add(pillar);
       return { gem: gem, pillar: pillar, baseY: g.y + 1.7, phase: Math.random() * 6.28 };
     });
 
@@ -223,6 +231,12 @@
     function tick(now) {
       requestAnimationFrame(tick);
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      // sky dome follows the camera (lobby is at z=500, match at z=0)
+      if (typeof camera !== 'undefined') group.position.set(camera.position.x, 0, camera.position.z);
+      if (!matchDecor.visible) { // menu/lobby: no cloud/gem updates
+        frames++; if (now - fpsT >= 500) { document.getElementById('bwFps').textContent = Math.round(frames * 1000 / (now - fpsT)) + ' FPS'; frames = 0; fpsT = now; }
+        return;
+      }
       frames++;
       if (now - fpsT >= 500) {
         document.getElementById('bwFps').textContent = Math.round(frames * 1000 / (now - fpsT)) + ' FPS';

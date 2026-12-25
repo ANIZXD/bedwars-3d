@@ -1,7 +1,7 @@
 {
   "name": "bedwars-3d",
-  "version": "1.8.0",
-  "description": "Bed Wars 3D - multiplayer voxel game (three.js client + ws relay server)",
+  "version": "1.8.1",
+  "description": "Bed Wars - multiplayer voxel game (three.js client + ws relay server)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

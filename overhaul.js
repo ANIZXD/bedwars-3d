@@ -1,4 +1,4 @@
-/* Bed Wars 3D v1.1.0 — visual overhaul layer (2026-12-24)
+/* Bed Wars v1.1.0 — visual overhaul layer (2026-12-24)
    New map dressing + smoother models, code-built only (no generation).
    Decorative smooth geometry over the existing voxel gameplay surfaces:
    tapered island undersides, base stalls/forges/banners/trees/lanterns,
@@ -73,6 +73,7 @@
     var T = THEMES[themeName] || THEMES.amazon;
     if (group) { scene.remove(group); }
     group = new THREE.Group(); group.name = 'bwOverhaul'; scene.add(group);
+    group.visible = window.__bwRenderZone === 'match';
     animated = [];
 
     var matRock = phong(T.rock, { flat: true, shininess: 4 });
@@ -416,6 +417,7 @@
       v4 = new THREE.Vector3(), s4 = new THREE.Vector3();
   function tick(now) {
     requestAnimationFrame(tick);
+    if (group && !group.visible) return; // v1.8.1 match decor hidden in menu/lobby
     var t = now / 1000;
     for (var i = 0; i < animated.length; i++) {
       var a = animated[i];

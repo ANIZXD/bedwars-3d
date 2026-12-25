@@ -1,4 +1,4 @@
-/* Bed Wars 3D v1.7.3 — match end returns to lobby (end screen REMATCH /
+/* Bed Wars v1.7.3 — match end returns to lobby (end screen REMATCH /
    RETURN TO LOBBY, session preserved) + v1.7.2 admin-only fly (profile.isAdmin from backend) +
    v1.7.1 mandatory-account hardening + paid perks (cosmetics/supporter, one-time packs,
    NOT a subscription, never pay-to-win) + player accounts are MANDATORY (Aniz, 2026-12-25).
@@ -239,7 +239,7 @@
       '<div id="bwGateMsg" style="color:#cbd5e1;font-weight:700">' +
       esc(msg) + '</div>' +
       '<div style="margin-top:8px;font-size:12px;color:#94a3b8">' +
-      'An account is required to play Bed Wars 3D.</div>';
+      'An account is required to play Bed Wars.</div>';
   }
   function showGateError() {
     showGate();

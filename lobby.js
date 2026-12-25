@@ -1,15 +1,16 @@
-/* Bed Wars 3D v1.1.0 — Lobby Island (first map) + skins + countdown flow.
+/* Bed Wars v1.1.0 — Lobby Island (first map) + skins + countdown flow.
    Hub-island features in the spirit of Blockman GO / Roblox BedWars lobbies
    (portals, skin shop, boards, parkour, queue -> teleport -> countdown);
    all models original, code-built, smooth rounded style.
-   Lobby island at (0,60,220), clear of the match map. Voxel floor is
+   Lobby island at (0,60,500) — v1.8.1 moved far from the match map
+   (was z=220) and zone-hidden during matches. Voxel floor is
    re-registered after every generateMap (clearWorld wipes blocks). */
 (function () {
   'use strict';
   if (typeof THREE === 'undefined' || typeof scene === 'undefined') return;
 
-  var L = { x: 0, y: 60, z: 220 };           // lobby island centre (voxel top y=60)
-  var SPAWN = { x: 0.5, y: 61, z: 232.5 };
+  var L = { x: 0, y: 60, z: 500 };           // lobby island centre (voxel top y=60), far from match map
+  var SPAWN = { x: 0.5, y: 61, z: 512.5 };
   var lobbyActive = false, countdownActive = false;
 
   /* ---------------- skins (economy is server profile only) ---------------- */
@@ -169,6 +170,7 @@
   function buildLobby() {
     if (group) scene.remove(group);
     group = new THREE.Group(); group.name = 'bwLobby'; scene.add(group);
+    group.visible = window.__bwRenderZone !== 'match';
     animated = []; displays = [];
 
     var matStone = P(0xaeb8c4, 16), matStoneDark = P(0x78828f, 12), matWhite = P(0xf4f6f8, 20);
@@ -219,7 +221,7 @@
       animated.push({ obj: holoBed, kind: 'bobSpin', baseY: L.y + 2.6, phase: 0, speed: 0.008 });
     }
     var title = textSprite([
-      { text: 'BED WARS 3D', bold: true, size: 54, color: '#ffffff' },
+      { text: 'BED WARS', bold: true, size: 54, color: '#ffffff' },
       { text: 'LOBBY ISLAND', bold: true, size: 36, color: '#93c5fd' }
     ], { w: 8.5, border: '#2563eb' });
     title.position.set(L.x + 0.5, L.y + 8.6, L.z + 0.5); group.add(title);
@@ -277,7 +279,7 @@
           var holder = new THREE.Group(); holder.position.y = 0.5;
           var knight = window.__knightTemplate.clone(true);
           knight.scale.setScalar(0.52); knight.rotation.y = Math.PI;
-          knight.traverse(function (o) { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+          knight.traverse(function (o) { if (o.isMesh) { o.frustumCulled = true; o.castShadow = true; } }); // v1.8.1 cull offscreen
           holder.add(knight); g.add(holder);
           displays.push({ skin: skin, model: model, group: g, x: px, z: pz });
           animated.push({ obj: holder, kind: 'display', baseY: 0.5, phase: i * 1.1, model: model });
@@ -427,6 +429,7 @@
   }
   function leaveForMatch() {
     lobbyActive = false;
+    if (window.__bwSetZone) window.__bwSetZone('match');
     coinsEl.style.display = 'none'; hintEl.style.display = 'none';
     renderRoomBanner();
   }
@@ -495,6 +498,7 @@
   function enterLobby() {
     if (!authed()) { if (typeof showToast === 'function') showToast('Log in to play.'); return; }
     lobbyActive = true;
+    if (window.__bwSetZone) window.__bwSetZone('lobby');
     var endEl = document.getElementById('bwEndScreen'); // v1.7.3
     if (endEl) endEl.style.display = 'none';
     var ov = document.getElementById('overlay');
@@ -677,6 +681,9 @@
   function tick(now) {
     requestAnimationFrame(tick);
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    // v1.8.1: lobby group hidden during a match — skip its animation
+    // work entirely instead of posing displays nobody can see.
+    if (group && !group.visible && !lobbyActive) return;
     var t = now / 1000;
     animated.forEach(function (a) {
       if (a.kind === 'bobSpin') { a.obj.rotation.y += a.speed || 0.012; a.obj.position.y = a.baseY + Math.sin(t * 1.7 + a.phase) * 0.14; }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%230b1220%27/%3E%3Crect x=%278%27 y=%2734%27 width=%2748%27 height=%2712%27 fill=%27%23dc2626%27/%3E%3Crect x=%278%27 y=%2726%27 width=%2716%27 height=%2710%27 fill=%27%23ffffff%27/%3E%3Crect x=%278%27 y=%2746%27 width=%276%27 height=%2710%27 fill=%27%232563eb%27/%3E%3Crect x=%2750%27 y=%2746%27 width=%276%27 height=%2710%27 fill=%27%232563eb%27/%3E%3C/svg%3E">
-<title>Bed Wars 3D — Minecraft Movement & Voxel Edition</title>
+<title>Bed Wars — Minecraft Movement & Voxel Edition</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -1355,11 +1355,11 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
   <!-- v1.7.2 admin fly + brightness; v1.7.1 auth guards; v1.7.0 perks shop in account.js; mandatory account gate (account.js controls the states) -->
   <div id="bwGate">
     <div class="home-card" id="bwGateCard">
-      <h1 class="bw-gate-title">BED WARS 3D</h1>
+      <h1 class="bw-gate-title">BED WARS</h1>
       <div class="bw-gate-sub">Bridge. Loot. Break their bed.</div>
       <div id="bwGateBody">
         <div style="color:#cbd5e1;font-weight:700">⏳ Loading account…</div>
-        <div style="margin-top:8px;font-size:12px;color:#94a3b8">An account is required to play Bed Wars 3D.</div>
+        <div style="margin-top:8px;font-size:12px;color:#94a3b8">An account is required to play Bed Wars.</div>
       </div>
     </div>
   </div>
@@ -1368,9 +1368,9 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
     <!-- MAIN HUB VIEW -->
     <div id="hubView" class="hub-view active">
       <div class="hub-header">
-        <h1 id="overlayTitle">BED WARS 3D</h1>
+        <h1 id="overlayTitle">BED WARS</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.8.0 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.8.1 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1436,7 +1436,7 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
             <div id="serverStatusDot" class="dot" style="width: 10px; height: 10px; background: #facc15; animation: pulseDot 1.5s ease-in-out infinite;"></div>
             <div>
               <div style="font-weight: 600; color: #f8fafc; font-size: 13px;">Multiplayer Server</div>
-              <div id="serverUrl" style="font-size: 11px; color: #64748b;">wss://bedwars-3d-sg.onrender.com</div>
+              <div id="serverUrl" style="font-size: 11px; color: #64748b;">wss://aniz-bedwars.onrender.com</div>
             </div>
           </div>
           <span id="serverPing" style="font-size: 12px; font-weight: 700; color: #facc15; font-family: monospace;">--ms</span>
@@ -1445,8 +1445,12 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.8.0</div>
+        <div class="section-title">📰 NEWS — V1.8.1</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>🛏️ <b>New name:</b> the game is now just <b>Bed Wars</b> everywhere.</li>
+          <li>🚀 <b>Lag fix:</b> lobby moved far from the match map, match map only renders in a match and lobby only in the lobby, fewer particles/shadows on mobile.</li>
+          <li>🏆 <b>Auto-win:</b> if your opponent leaves mid-match, wait a few seconds and you win automatically.</li>
+          <li>🛡️ <b>Armour fixed:</b> Chain/Iron/Diamond armour + Protection upgrade now really reduce damage in multiplayer too.</li>
           <li>👑 <b>Skin prices up:</b> skins are harder to earn now — Royal Knight 🪙10,000, Original Knight 🪙15,000. Knight Pack still unlocks Royal Knight.</li>
           <li>📱 <b>Mobile HUD:</b> phone layout fits the whole screen — bigger thumb buttons, hotbar and chat never cut off, portrait and landscape.</li>
           <li>🧭 <b>Clean hub:</b> only Create / Join / Lobby / Solo up front — Profile, Perks, Skins, Settings, Server and News are now tabs below. Tap a tab to open, tap again or ✕ to hide.</li>
@@ -1796,7 +1800,7 @@ function bwWsUrl() {
   // Render page, anywhere) talks to the Render game server; only a local/LAN
   // page in Local mode uses its own server. (Old code used location.host on
   // any website, so a Vercel-hosted page tried wss://vercel... and rooms split.)
-  if (mode === 'online' || !isLocalHost) return 'wss://bedwars-3d-sg.onrender.com';
+  if (mode === 'online' || !isLocalHost) return 'wss://aniz-bedwars.onrender.com';
   return host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : 'ws://localhost:8793';
 }
 /* Mandatory account guard (v1.7.1): every play entry point checks the
@@ -1988,8 +1992,22 @@ function handleCoreWebSocketMessage(data) {
       break;
 
     case 'PLAYER_DISCONNECTED':
-      showToast(`⚠️ ${data.playerName || 'Opponent'} disconnected — seat held, waiting for rejoin...`);
+      showToast(data.autoWinInSec
+        ? `⚠️ ${data.playerName || 'Opponent'} left — if they don't rejoin in ${data.autoWinInSec}s, you win!`
+        : `⚠️ ${data.playerName || 'Opponent'} disconnected — seat held, waiting for rejoin...`);
       break;
+
+    case 'AUTO_WIN_COUNTDOWN':
+      showToast(`🏆 Opponent left — auto-win in ${data.seconds}s if they don't rejoin...`);
+      break;
+
+    case 'MATCH_ENDED': {
+      // v1.8.1 auto-win (opponent left) + normal final-kill end.
+      const iWon = data.winner && myTeam && data.winner === myTeam;
+      if (data.autoWin) showToast(iWon ? '🏆 Opponent left — YOU WIN!' : 'Opponent left the match.');
+      if (gameRunning || window.__bwMatchEnded === false) endGame(!!iWon);
+      break;
+    }
 
     case 'GAME_STARTING':
       currentMapTheme = data.mapTheme;
@@ -2206,12 +2224,15 @@ function handleRemoteGameAction(data) {
       // Show hit effect on remote player
       if (data.data && data.data.targetId === myPlayerId) {
         // We were hit!
-        player.hp -= data.data.damage || 20; markCombat();
+        const _rawDmg = data.data.damage || 20;
+        const _finalDmg = bwDamageAfterArmour(player, _rawDmg);
+        player.hp -= _finalDmg; markCombat();
         player.hitRecoil = 0.12;
         sfx.playHurt();
         if (window.__qol && remotePlayer.mesh) window.__qol.hurtFrom(remotePlayer.mesh.position);
         updateHUD();
-        showToast(`You were hit! -${data.data.damage || 20} HP`);
+        showToast(`You were hit! -${_finalDmg} HP` + (_finalDmg < _rawDmg ? ' (armour blocked ' + (_rawDmg - _finalDmg) + ')' : ''));
+        if (player.hp <= 0 && !player.dead) handlePlayerDeath();
       }
       break;
 
@@ -2930,6 +2951,24 @@ const AIR_ACCEL_MULT = 0.3;    // Air acceleration multiplier (30% of ground)
 // v1.4.7: max HP 200; all damage/healing scaled x2 from the old 100-HP
 // balance so fights last the same, just with bigger numbers.
 const MAX_HP = 200;
+// v1.8.1 ARMOUR FIX: one reduction helper for every damage path.
+// Bug was: multiplayer ATTACK applied RAW damage (armour did nothing
+// vs a real player), Protection upgrade was never applied anywhere,
+// and explosion/projectile damage ignored armour. Tiers: Chain 20%,
+// Iron 40%, Diamond 60%; Protection +10%/tier on the remainder,
+// capped 85% total so nobody is invincible.
+const BW_ARMOUR_REDUCTION = [0, 0.2, 0.4, 0.6];
+function bwArmourReduction(entity) {
+  if (!entity) return 0;
+  const tier = Math.min(3, Math.max(0, entity.armorTier | 0));
+  const prot = Math.min(3, Math.max(0, entity.protection | 0));
+  const afterArmour = 1 - BW_ARMOUR_REDUCTION[tier];
+  return Math.min(0.85, 1 - afterArmour * Math.pow(0.9, prot));
+}
+function bwDamageAfterArmour(entity, raw) {
+  return Math.max(1, Math.round(raw * (1 - bwArmourReduction(entity))));
+}
+window.__bwArmour = { reduction: bwArmourReduction, after: bwDamageAfterArmour, tiers: BW_ARMOUR_REDUCTION };
 // Every sword has its own strength (damage per hit, before armour/sharpness)
 const SWORD_DAMAGE = [0, 40, 60, 90, 130]; // wood, stone sabre, iron knight, diamond knight
 const SWORD_NAMES = ['', 'Wood Sword', 'Stone Sabre', 'Iron Knight Sword', 'Diamond Knight Sword'];
@@ -3211,16 +3250,50 @@ let _isGeneratingMap = true; // Flag to skip cap during initial map gen
 // world behind it — sat at ~2 FPS. Instancing collapses the entire world to
 // ~12 draw calls regardless of block count.
 const BLOCK_MAX_PER_TYPE = 16384; // instance pool per type
-const blockInstancers = new Map();   // type -> THREE.InstancedMesh
-const blockInstanceIds = new Map();  // type -> Map<gridKey, instanceId>
-const blockInstanceKeys = new Map(); // type -> string[] (instanceId -> gridKey)
+const blockInstancers = new Map();   // "type:zone" -> THREE.InstancedMesh
+const blockInstanceIds = new Map();  // "type:zone" -> Map<gridKey, instanceId>
+const blockInstanceKeys = new Map(); // "type:zone" -> string[] (instanceId -> gridKey)
+// v1.8.1 lag fix (profiled: 12,660 block instances rendered in EVERY
+// state — 10,281 match blocks in menu/lobby, 1,783 lobby blocks in a
+// match; 292 draw calls/205k tris in menu, 513/234k in match).
+// Blocks are split by zone: lobby island z>=150 (now z~500), match
+// map |z|<150. Only the active zone's instancers are visible, so the
+// GPU never vertex-processes the other world.
+function bwBlockZone(gz) { return gz >= 150 ? 'lobby' : 'match'; }
+let bwRenderZone = 'menu'; // menu | lobby | match
+window.__bwRenderZone = bwRenderZone;
+function bwSetZone(zone) {
+  if (zone !== 'menu' && zone !== 'lobby' && zone !== 'match') return;
+  bwRenderZone = zone; window.__bwRenderZone = zone;
+  const showMatch = zone === 'match';
+  const showLobby = zone !== 'match';
+  for (const inst of blockInstancers.values())
+    inst.visible = inst.userData.zone === 'match' ? showMatch : showLobby;
+  try {
+    if (blueBedMesh) blueBedMesh.visible = showMatch;
+    if (redBedMesh) redBedMesh.visible = showMatch;
+    genHolograms.forEach(x => x.visible = showMatch);
+    beacons.forEach(b => b.visible = showMatch);
+    Object.values(shopkeeperMeshes).forEach(m => { if (m) m.visible = showMatch; });
+  } catch (e) {}
+  // decor layers by name: lobby island vs match polish/overhaul
+  try {
+    scene.traverse(o => {
+      if (o.name === 'bwLobby') o.visible = showLobby;
+      else if (o.name === 'bwOverhaul' || o.name === 'bwMatchDecor') o.visible = showMatch;
+    });
+  } catch (e) {}
+  camera.far = showMatch ? 500 : 240; camera.updateProjectionMatrix();
+}
+window.__bwSetZone = bwSetZone;
 const _iMat = new THREE.Matrix4();
 const _iPos = new THREE.Vector3();
 const _iQuat = new THREE.Quaternion();
 const _iScale = new THREE.Vector3(1, 1, 1);
 
-function ensureInstancer(type) {
-  let inst = blockInstancers.get(type);
+function ensureInstancer(type, zone) {
+  const key = type + ':' + zone;
+  let inst = blockInstancers.get(key);
   if (inst) return inst;
   const mat = MatLibrary[type] || MatLibrary[BlockType.COBBLE];
   inst = new THREE.InstancedMesh(blockBoxGeo, mat, BLOCK_MAX_PER_TYPE);
@@ -3231,17 +3304,20 @@ function ensureInstancer(type) {
   // camera looks away. Culling is useless here anyway (12 draws/frame).
   inst.frustumCulled = false;
   inst.userData.blockType = type;
+  inst.userData.zone = zone;
+  inst.visible = zone === 'match' ? bwRenderZone === 'match' : bwRenderZone !== 'match';
   scene.add(inst);
-  blockInstancers.set(type, inst);
-  blockInstanceIds.set(type, new Map());
-  blockInstanceKeys.set(type, []);
+  blockInstancers.set(key, inst);
+  blockInstanceIds.set(key, new Map());
+  blockInstanceKeys.set(key, []);
   return inst;
 }
 
-function removeBlockInstance(type, k) {
-  const ids = blockInstanceIds.get(type);
-  const keys = blockInstanceKeys.get(type);
-  const inst = blockInstancers.get(type);
+function removeBlockInstance(type, k, gz) {
+  const key = type + ':' + bwBlockZone(gz);
+  const ids = blockInstanceIds.get(key);
+  const keys = blockInstanceKeys.get(key);
+  const inst = blockInstancers.get(key);
   if (!ids || !keys || !inst || !ids.has(k)) return;
   const id = ids.get(k);
   ids.delete(k);
@@ -3264,7 +3340,7 @@ function setBlock(gx, gy, gz, type, isProtected = false) {
 
   // Remove existing block first if needed
   if (worldBlocks.has(k)) {
-    removeBlockInstance(worldBlocks.get(k).type, k);
+    removeBlockInstance(worldBlocks.get(k).type, k, gz);
     worldBlocks.delete(k);
   }
 
@@ -3279,9 +3355,10 @@ function setBlock(gx, gy, gz, type, isProtected = false) {
     return;
   }
 
-  const inst = ensureInstancer(type);
-  const ids = blockInstanceIds.get(type);
-  const keys = blockInstanceKeys.get(type);
+  const _zone = bwBlockZone(gz);
+  const inst = ensureInstancer(type, _zone);
+  const ids = blockInstanceIds.get(type + ':' + _zone);
+  const keys = blockInstanceKeys.get(type + ':' + _zone);
   const id = inst.count;
   _iMat.compose(_iPos.set(gx + 0.5, gy + 0.5, gz + 0.5), _iQuat, _iScale);
   inst.setMatrixAt(id, _iMat);
@@ -3814,7 +3891,7 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
       const toe = add(sm(new THREE.ConeGeometry(0.09, 0.2, 4), trim, 0, -0.89, -0.34, leg));
       toe.rotation.x = -Math.PI / 2; toe.rotation.y = Math.PI / 4;                   // pointed toe
     });
-    armorPieces.forEach(pc => { pc.castShadow = true; pc.frustumCulled = false; });
+    armorPieces.forEach(pc => { pc.castShadow = true; pc.frustumCulled = true; }); // v1.8.1
   }
 
   group.castShadow = true;
@@ -5337,8 +5414,7 @@ function tryAttackOrStartMine(opts) {
       if (best) { sendGameAction('ATTACK', { targetId: best, damage: Math.round((_sl.util === 'spear' ? 28 : 8) * _mult), knockback: (_sl.util === 'spear' ? 10 : 17) * (0.4 + 0.6 * Math.min(1, _mult)) });
         sfx.playHit(); showToast(_sl.util === 'spear' ? 'Spear thrust!' : 'LAUNCHED!'); return; }
     } else if (bot && !bot.dead && aimed(bot.pos)) {
-      const pRed = [0,0.2,0.4,0.6][bot.armorTier] || 0;
-      bot.hp -= Math.round((_sl.util === 'spear' ? 28 : 8) * _mult * (1 - pRed)); bot.hitFlash = 0.2;
+      bot.hp -= bwDamageAfterArmour(bot, Math.round((_sl.util === 'spear' ? 28 : 8) * _mult)); bot.hitFlash = 0.2;
       bot.vel.add(bot.pos.clone().sub(player.pos).setY(0.45).normalize().multiplyScalar(_sl.util === 'spear' ? 10 : 17));
       sfx.playHit(); showToast(_sl.util === 'spear' ? 'Spear thrust!' : 'LAUNCHED!');
       if (bot.hp <= 0) handleBotDeath(); return; } } }
@@ -5349,8 +5425,7 @@ function tryAttackOrStartMine(opts) {
   if (!miningOnly && !isMultiplayer && !bot.dead && bot.mesh && entityHit(bot.mesh, hit)) {
     const dmg = Math.round(swordDamage(player.swordTier, player.sharpness) * takeAttackMult(player.inventory[player.selectedSlot]));
 
-    let pRed = bot.armorTier === 1 ? 0.2 : (bot.armorTier === 2 ? 0.4 : (bot.armorTier === 3 ? 0.6 : 0));
-    const finalDmg = Math.round(dmg * (1 - pRed));
+    const finalDmg = bwDamageAfterArmour(bot, dmg);
     bot.hp -= finalDmg; markCombat(); markCombat(bot);
     bot.hitFlash = 0.2;
     player.hitRecoil = 0.12;
@@ -5624,8 +5699,8 @@ function explodeAt(pos, radius, dmg, kb) {
     if (d < radius + 2.2 && !e.dead) { const f = Math.max(0, 1 - d/(radius+2.2));
       const dir = e.pos.clone().sub(pos).setY(0.6).normalize();
       e.vel.add(dir.multiplyScalar(kb * f)); e.vel.y += 6 * f;
-      if (isBotE) { bot.hp -= dmg * f; if (bot.hp <= 0) handleBotDeath(); }
-      else { player.hp -= dmg * f * 0.6; markCombat(); updateHUD(); if (window.__qol) window.__qol.hurtFrom(pos); if (player.hp <= 0) handlePlayerDeath(); } } };
+      if (isBotE) { bot.hp -= bwDamageAfterArmour(bot, dmg * f); if (bot.hp <= 0) handleBotDeath(); }
+      else { player.hp -= bwDamageAfterArmour(player, dmg * f * 0.6); markCombat(); updateHUD(); if (window.__qol) window.__qol.hurtFrom(pos); if (player.hp <= 0) handlePlayerDeath(); } } };
   hurt(player, false); if (bot && !isMultiplayer) hurt(bot, true);
   if (isMultiplayer && wsConnected) sendGameAction('UTILITY_USE', { util: 'explode', x: pos.x, y: pos.y, z: pos.z });
 }
@@ -5749,10 +5824,10 @@ function updateUtility(dt) {
       else if (pr.kind === 'pearl' && p.y > -20) { player.pos.set(p.x, Math.max(p.y, 1.2), p.z); player.vel.set(0,0,0);
         spawnBreakParticles(p.clone(), 0xa855f7, 24); showToast('🟣 Teleported!'); }
       else if (pr.kind === 'spear' && hitBot) {
-        bot.hp -= 52; bot.vel.add(pr.vel.clone().setY(0.3).normalize().multiplyScalar(9));
+        bot.hp -= bwDamageAfterArmour(bot, 52); bot.vel.add(pr.vel.clone().setY(0.3).normalize().multiplyScalar(9));
         showToast('🔱 Spear hit!'); if (bot.hp <= 0) handleBotDeath(); }
       else if ((pr.kind === 'arrow' || pr.kind === 'bolt') && hitBot) {
-        const dmg = pr.dmg != null ? pr.dmg : (pr.kind === 'bolt' ? 60 : 40);
+        const dmg = bwDamageAfterArmour(bot, pr.dmg != null ? pr.dmg : (pr.kind === 'bolt' ? 60 : 40));
         bot.hp -= dmg;
         bot.vel.add(pr.vel.clone().setY(0.3).normalize().multiplyScalar(4 + 5 * (pr.power || 0.5)));
         spawnBreakParticles(p.clone(), 0xef4444, 12);
@@ -5889,7 +5964,11 @@ function triggerShake(intensity, duration) {
 const _particleGeo = typeof THREE !== 'undefined' ? new THREE.BoxGeometry(0.12, 0.12, 0.12) : null;
 const _particleMats = new Map();
 function spawnBreakParticles(center, colorHex, count = 16) {
-  if (breakParticles.length > 140) count = Math.min(count, 6);   // hard cap, low-spec
+  // v1.8.1: each particle is its own mesh/draw call. Mobile gets half
+  // the count and a lower hard cap (was 140 individual meshes).
+  if (isMobile) count = Math.max(2, Math.ceil(count / 2));
+  const _cap = isMobile ? 60 : 140;
+  if (breakParticles.length > _cap) count = Math.min(count, 6);
   const geo = _particleGeo;
   let mat = _particleMats.get(colorHex);
   if (!mat) { mat = new THREE.MeshLambertMaterial({ color: colorHex }); _particleMats.set(colorHex, mat); }
@@ -6639,8 +6718,7 @@ function updateBot(dt) {
       bot.__pendingHit = null;
       if (!player.dead && distP < 2.9) {                    // dodgeable: step out and it whiffs
         let dmg = Math.round(swordDamage(bot.swordTier, 0) * 0.8); // bot hits at 80% of player sword strength
-        let pArmor = [0, 0.2, 0.4, 0.6][player.armorTier] || 0;
-        let finalDmg = Math.round(dmg * (1 - pArmor) * (0.9 + diff * 0.07));
+        let finalDmg = Math.max(1, Math.round(dmg * (1 - bwArmourReduction(player)) * (0.9 + diff * 0.07)));
         if (player.isBlocking) finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
         player.hp -= finalDmg; markCombat(); player.hitRecoil = 0.16;
         sfx.playHurt(); sfx.playHit();
@@ -7203,7 +7281,7 @@ function updateHUD() {
   document.getElementById('healthText').innerText = `${Math.ceil(player.hp)} / ${player.maxHp}`;
 
   // Armor bar
-  const defPct = [0, 20, 40, 60][player.armorTier] || 0;
+  const defPct = Math.round(bwArmourReduction(player) * 100);
   const armorEl = document.getElementById('armorBarContainer');
   if (armorEl) {
     armorEl.style.display = defPct > 0 ? 'flex' : 'none';
@@ -7528,7 +7606,7 @@ function ensureOnlineForRooms(action) {
   // Session-only switch (not persisted — only an explicit toggle persists).
   window.__bwSessionOnline = true;
   { const b = document.getElementById('bwServerBtn'); if (b) b.textContent = '🌐 ONLINE';
-    const u = document.getElementById('serverUrl'); if (u) u.textContent = 'wss://bedwars-3d-sg.onrender.com';
+    const u = document.getElementById('serverUrl'); if (u) u.textContent = 'wss://aniz-bedwars.onrender.com';
     if (typeof updateServerPing === 'function') updateServerPing(null); }
   pendingRoomAction = action; armPendingRoomTimeout(action); wsConnected = false;
   showToast('🌐 Switching to ONLINE server so friends can join your room...');
@@ -8351,20 +8429,17 @@ function animate(now) {
   const inLobby = !!(window.__bwLobby && window.__bwLobby.active);
   const overlayEl = document.getElementById('overlay');
   const inMenu = !gameRunning && !inLobby && overlayEl && overlayEl.style.display !== 'none'; // countdown = overlay hidden => full render, not menu throttle
-  window.__bwPerf.mode = gameRunning ? 'game' : (inLobby ? 'lobby' : 'menu');
-  if (window.__bwPerf.mode !== window.__bwPerf._lastMode) {
-    window.__bwPerf._lastMode = window.__bwPerf.mode;
-    // Menu: don't render the whole match map behind the hub (big FPS win).
-    const showWorld = window.__bwPerf.mode !== 'menu' || document.getElementById('overlay').style.display === 'none'; // v1.4.9 countdown
-    // v1.4.1 culling fix: NEVER frustum-cull block instancers. Their bounds
-    // are the single origin cube, not all instances, so culling deleted the
-    // whole island type whenever the origin left the screen (map vanished
-    // when looked at). One draw call per type is already cheap.
-    try { for (const inst of blockInstancers.values()) inst.frustumCulled = false; } catch (e) {}
-    try { if (blueBedMesh) blueBedMesh.visible = showWorld; if (redBedMesh) redBedMesh.visible = showWorld;
-      genHolograms.forEach(h => h.visible = showWorld);
-      beacons.forEach(b => b.visible = showWorld); } catch (e) {}
-    camera.far = showWorld ? 500 : 160; camera.updateProjectionMatrix();
+  // v1.8.1 zone: match map renders ONLY in a match/countdown/end
+  // screen; lobby island ONLY in menu/lobby. Countdown overlay is
+  // visible but it is a match, so it counts as match zone.
+  const _cdEl = document.getElementById('bwCountdown');
+  const _inCountdown = !!(_cdEl && _cdEl.style.display !== 'none' && _cdEl.style.display !== '');
+  const _endEl = document.getElementById('bwEndScreen');
+  const _inEnd = !!(_endEl && _endEl.style.display !== 'none' && _endEl.style.display !== '');
+  const zone = (gameRunning || _inCountdown || _inEnd) ? 'match' : (inLobby ? 'lobby' : 'menu');
+  window.__bwPerf.mode = zone === 'match' ? 'game' : zone;
+  if (zone !== bwRenderZone) {
+    bwSetZone(zone);
     if (typeof updateInHandItem === 'function') updateInHandItem(); // lobby empty hands <-> match sword
   }
   if (inMenu && now - _menuLastRender < 66) return;        // menu backdrop ~15fps, not full render
@@ -8380,13 +8455,13 @@ function animate(now) {
     if (now - _adaptLast > 1200 && _fpsFrames > 15) {
       const fps = _fpsFrames / _fpsAcc;
       window.__bwPerf.fps = Math.round(fps);
-      const base = Math.min(window.devicePixelRatio || 1, [0.85, 1.1, 1.35][parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0]);
+      const base = isMobile ? 0.75 : Math.min(window.devicePixelRatio || 1, [0.85, 1.1, 1.35][parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0]);
       // Adaptive target follows the display (up to the 120 cap), never
       // assumes 60: drop when well under refresh, restore near refresh.
       _refreshEst = Math.min(BW_FPS_CAP, Math.max(60, _refreshEst * 0.995, fps));
       window.__bwPerf.target = Math.round(_refreshEst);
-      if (fps < Math.max(45, _refreshEst * 0.7) && _pixelScale > 0.5)
-        _pixelScale = Math.max(0.5, _pixelScale - 0.2);
+      if (fps < Math.max(45, _refreshEst * 0.7) && _pixelScale > 0.45)
+        _pixelScale = Math.max(0.45, _pixelScale - (isMobile ? 0.25 : 0.2));
       else if (fps > _refreshEst * 0.95 && _pixelScale < 1)
         _pixelScale = Math.min(1, _pixelScale + 0.1);
       else _pixelScale = _pixelScale;
@@ -8514,19 +8589,21 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Setup initial scene view
-generateMap('amazon');
+// v1.8.1: do NOT generate the match map at boot (10k+ blocks behind
+// the menu). Lobby island is built by lobby.js; generateMap runs when
+// a match actually starts (practice/multiplayer/rematch all call it).
 _isGeneratingMap = false; // Enable block cap after initial generation
+bwSetZone('menu');
 updateHUD();
 requestAnimationFrame(animate);
 </script>
-<script src="enhance.js?v=180"></script>
-<script src="overhaul.js"></script>
-<script src="lobby.js?v=180"></script>
-<script src="account.js?v=180"></script>
-<script src="graphics.js"></script>
-<script src="animations.js?v=180"></script>
-<script src="qol.js?v=180"></script>
+<script src="enhance.js?v=181"></script>
+<script src="overhaul.js?v=181"></script>
+<script src="lobby.js?v=181"></script>
+<script src="account.js?v=181"></script>
+<script src="graphics.js?v=181"></script>
+<script src="animations.js?v=181"></script>
+<script src="qol.js?v=181"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.
