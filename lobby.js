@@ -51,7 +51,7 @@
       }
     } else if (kind === 'halo') {
       var halo = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 10, 28),
-        new THREE.MeshPhongMaterial({ color: 0xfff3c4, emissive: 0xffcc55, emissiveIntensity: 0.9, shininess: 60 }));
+        new THREE.MeshPhongMaterial({ color: 0xfff3c4, emissive: 0xffcc55, emissiveIntensity: 0.5, shininess: 60 }));
       halo.rotation.x = Math.PI / 2 - 0.25; halo.position.y = 0.48; g.add(halo);
       g.userData.spin = halo;
     } else if (kind === 'phones') {

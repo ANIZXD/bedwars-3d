@@ -6,8 +6,8 @@
    script patches; this file owns DOM/HUD + feedback. */
 (function () {
   'use strict';
-  var S = { fov: 70, volume: 1, shake: true, bob: true, dmgNums: true,
-            crosshair: 'plus', mobileScale: 1, mobileOpacity: 0.85, minimap: true };
+  var S = { fov: 70, volume: 1, brightness: 0.8, guide: false, shake: true, bob: true, dmgNums: true,
+            crosshair: 'plus', mobileScale: 1, mobileOpacity: 0.85, minimap: true, attackBar: true };
   try { Object.assign(S, JSON.parse(localStorage.getItem('bwQol') || '{}')); } catch (e) {}
   function save() { try { localStorage.setItem('bwQol', JSON.stringify(S)); } catch (e) {} }
 
@@ -146,11 +146,14 @@
       row('Mouse sensitivity', '<input type="range" id="qSens" min="0.3" max="3" step="0.1">') +
       row('Field of view', '<input type="range" id="qFov" min="60" max="95" step="1">') +
       row('Volume', '<input type="range" id="qVol" min="0" max="1" step="0.05">') +
+      row('Brightness', '<input type="range" id="qBright" min="0.5" max="1.3" step="0.05">') +
       row('Graphics quality', '<select id="qQual"><option value="0">Low</option><option value="1">Balanced</option><option value="2">High</option></select>') +
       row('Screen shake', '<input type="checkbox" id="qShake">') +
       row('Head bob', '<input type="checkbox" id="qBob">') +
       row('Damage numbers', '<input type="checkbox" id="qDmg">') +
       row('Minimap', '<input type="checkbox" id="qMap">') +
+      row('Controls guide (above hotbar)', '<input type="checkbox" id="qGuide">') +
+      row('Attack cooldown bar', '<input type="checkbox" id="qAtkBar">') +
       row('Crosshair', '<select id="qCross"><option value="plus">Plus +</option><option value="dot">Dot</option><option value="circle">Circle</option></select>') +
       row('Mobile button size', '<input type="range" id="qMobS" min="0.7" max="1.4" step="0.05">') +
       row('Mobile button opacity', '<input type="range" id="qMobO" min="0.3" max="1" step="0.05">') +
@@ -158,10 +161,12 @@
     var $ = function (id) { return settingsEl.querySelector('#' + id); };
     $('qSens').value = (typeof lookSensMult !== 'undefined' ? lookSensMult : 1);
     $('qFov').value = S.fov; $('qVol').value = S.volume;
+    try { var bv = parseFloat(localStorage.getItem('bwBrightness')); if (bv >= 0.5 && bv <= 1.3) S.brightness = bv; } catch (e) {}
+    $('qBright').value = S.brightness;
     $('qQual').value = localStorage.getItem('bwQuality') || '1';
     $('qShake').checked = S.shake; $('qBob').checked = S.bob;
-    $('qDmg').checked = S.dmgNums; $('qMap').checked = S.minimap;
-    $('qCross').value = S.crosshair;
+    $('qDmg').checked = S.dmgNums; $('qMap').checked = S.minimap; $('qGuide').checked = !!S.guide;
+    $('qCross').value = S.crosshair; $('qAtkBar').checked = S.attackBar !== false;
     $('qMobS').value = S.mobileScale; $('qMobO').value = S.mobileOpacity;
     $('qSens').oninput = function () {
       if (typeof lookSensMult !== 'undefined') lookSensMult = parseFloat(this.value);
@@ -170,6 +175,11 @@
     };
     $('qFov').oninput = function () { S.fov = +this.value; save(); };
     $('qVol').oninput = function () { S.volume = +this.value; save(); };
+    $('qBright').oninput = function () { S.brightness = +this.value; save();
+      try { localStorage.setItem('bwBrightness', String(S.brightness)); } catch (e) {}
+      if (window.__bwGraphics && window.__bwGraphics.setBrightness) window.__bwGraphics.setBrightness(S.brightness);
+      var bs = document.getElementById('brightSlider'); if (bs) bs.value = S.brightness;
+      var bl = document.getElementById('brightValue'); if (bl) bl.textContent = Math.round(S.brightness * 100) + '%'; };
     $('qQual').onchange = function () {
       try { localStorage.setItem('bwQuality', this.value); } catch (e) {}
       if (window.__bwGraphics && window.__bwGraphics.setQuality) window.__bwGraphics.setQuality(parseInt(this.value, 10) || 0);
@@ -179,7 +189,9 @@
     $('qBob').onchange = function () { S.bob = this.checked; save(); };
     $('qDmg').onchange = function () { S.dmgNums = this.checked; save(); };
     $('qMap').onchange = function () { S.minimap = this.checked; save(); apply(); };
+    $('qGuide').onchange = function () { S.guide = this.checked; save(); apply(); };
     $('qCross').onchange = function () { S.crosshair = this.value; save(); apply(); };
+    $('qAtkBar').onchange = function () { S.attackBar = this.checked; save(); apply(); };
     $('qMobS').oninput = function () { S.mobileScale = +this.value; save(); apply(); };
     $('qMobO').oninput = function () { S.mobileOpacity = +this.value; save(); apply(); };
     $('qClose').onclick = function () { settingsEl.style.display = 'none'; };
@@ -188,6 +200,8 @@
     document.body.className = document.body.className.replace(/\bbwCross-\w+/g, '').trim() +
       (S.crosshair !== 'plus' ? ' bwCross-' + S.crosshair : '');
     mapCv.style.display = S.minimap ? 'block' : 'none';
+    document.body.classList.toggle('bwShowGuide', !!S.guide);
+    document.body.classList.toggle('bwHideAttackBar', S.attackBar === false); // guide hidden unless enabled in Settings
     document.querySelectorAll('.tbtn').forEach(function (b) {
       b.style.transform = 'scale(' + S.mobileScale + ')';
       b.style.opacity = S.mobileOpacity;
@@ -260,8 +274,8 @@
     x.font = '900 25px system-ui'; x.textAlign = 'center';
     x.fillText((team === 'red' ? '🔴 ' : '🔵 ') + name, 128, 30);
     x.fillStyle = '#1e293b'; x.fillRect(30, 42, 196, 13);
-    x.fillStyle = hp > 50 ? '#22c55e' : (hp > 25 ? '#facc15' : '#ef4444');
-    x.fillRect(30, 42, 196 * hp / 100, 13);
+    x.fillStyle = hp > 100 ? '#22c55e' : (hp > 50 ? '#facc15' : '#ef4444');
+    x.fillRect(30, 42, 196 * Math.min(1, hp / 200), 13); // max HP 200
     x.strokeStyle = 'rgba(255,255,255,.65)'; x.strokeRect(30, 42, 196, 13);
     entity.__bar.sp.material.map.needsUpdate = true;
     entity.__bar.sp.visible = !entity.dead;
@@ -285,10 +299,14 @@
       if (!show) { ghostBlock.visible = false; return; }
       var hit = getRaycastHit();
       if (!hit || !hit.face || hit.object) { ghostBlock.visible = false; return; }
-      ghostBlock.position.set(
-        Math.floor(hit.point.x - hit.face.normal.x * 0.5) + 0.5 + hit.face.normal.x,
-        Math.floor(hit.point.y - hit.face.normal.y * 0.5) + 0.5 + hit.face.normal.y,
-        Math.floor(hit.point.z - hit.face.normal.z * 0.5) + 0.5 + hit.face.normal.z);
+      if (hit.block) ghostBlock.position.set(
+        hit.block.gx + Math.round(hit.face.normal.x) + 0.5,
+        hit.block.gy + Math.round(hit.face.normal.y) + 0.5,
+        hit.block.gz + Math.round(hit.face.normal.z) + 0.5);
+      else ghostBlock.position.set(
+        Math.floor(hit.point.x + hit.face.normal.x * 0.5) + 0.5,
+        Math.floor(hit.point.y + hit.face.normal.y * 0.5) + 0.5,
+        Math.floor(hit.point.z + hit.face.normal.z * 0.5) + 0.5);
       ghostBlock.visible = true;
     } catch (e) { if (ghostBlock) ghostBlock.visible = false; }
   }
@@ -332,7 +350,7 @@
     x.fillStyle = '#dbeafe'; x.font = '800 10px system-ui'; x.fillText('MAP', 6, 13);
   }
 
-  var last = performance.now(), frames = 0, fpsT = last, mapT = 0, ghostHp = 100;
+  var last = performance.now(), frames = 0, fpsT = last, mapT = 0, ghostHp = 200;
   function tick(now) {
     requestAnimationFrame(tick);
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -354,8 +372,8 @@
       if (typeof player !== 'undefined' && player.hp != null) {
         /* ghost bar drains slowly behind real HP */
         ghostHp += (player.hp - ghostHp) * Math.min(1, dt * 1.6);
-        if (ghost) ghost.style.width = Math.max(0, ghostHp) + '%';
-        var low = inGame && !player.dead && player.hp <= 30;
+        if (ghost) ghost.style.width = Math.max(0, Math.min(100, ghostHp / 2)) + '%'; // 200 HP -> %
+        var low = inGame && !player.dead && player.hp <= 60;
         vigEl.style.opacity = low ? String(0.45 + 0.35 * Math.sin(now / 280)) : '0';
         if (low && now - heartT > 850) {
           heartT = now;

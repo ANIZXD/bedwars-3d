@@ -56,6 +56,19 @@
     mix-blend-mode: difference;
   }
   #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+  /* Minecraft attack-cooldown bar under crosshair (hideable in Settings) */
+  #attackCd{position:absolute;top:calc(50% + 16px);left:50%;transform:translateX(-50%);width:34px;height:5px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.65);border-radius:2px;z-index:21;pointer-events:none;opacity:0;transition:opacity .15s}
+  #attackCdFill{height:100%;width:100%;background:#f8fafc;border-radius:1px}
+  body.bwHideAttackBar #attackCd{display:none!important}
+  /* in-game match chat ( / or Enter/T, hideable, auto-fade) */
+  #matchChat{position:absolute;left:12px;bottom:118px;width:min(360px,78vw);z-index:40;display:none;font-family:system-ui,sans-serif;transition:opacity .6s}
+  #matchChatMsgs{display:flex;flex-direction:column;gap:4px;max-height:168px;overflow:hidden;justify-content:flex-end}
+  .mc-msg{background:rgba(5,8,16,.62);color:#e2e8f0;font-size:13px;font-weight:600;padding:4px 8px;border-radius:6px;word-break:break-word;text-shadow:0 1px 2px #000}
+  .mc-msg .mc-blue{color:#60a5fa;font-weight:900}.mc-msg .mc-red{color:#f87171;font-weight:900}.mc-msg .mc-sys{color:#facc15;font-weight:900}
+  #matchChatRow{display:none;gap:6px;margin-top:6px}
+  #matchChatInput{flex:1;background:rgba(5,8,16,.88);border:1px solid #3b82f6;border-radius:8px;color:#fff;padding:9px 11px;font-size:14px;outline:none}
+  #matchChatBtn{position:absolute;left:12px;bottom:82px;z-index:41;display:none;min-height:34px;border-radius:999px;border:1px solid rgba(96,165,250,.6);background:rgba(8,14,26,.85);color:#dbeafe;font:800 12px system-ui;padding:6px 12px;cursor:pointer}
+  html.is-mobile #matchChat{bottom:238px} html.is-mobile #matchChatBtn{bottom:202px}
   #crosshair::after  { top: 0; left: 7px; width: 2px; height: 16px; }
 
   /* BREAK PROGRESS RING */
@@ -940,6 +953,7 @@
     font-size: 11px; font-weight: 800; color: rgba(255,255,255,.85);
     background: rgba(8,14,26,.72); border: 1px solid rgba(96,165,250,.35);
     padding: 4px 9px; border-radius: 999px; z-index: 26; pointer-events: none; }
+  body.bwShowGuide #controlsHint { display: block !important; }
   #controlsHint { max-width: 94vw; white-space: normal; text-align: center; line-height: 1.35; }
   #btnFullscreen { right: 12px; bottom: calc(10px + var(--hud-lift, 0px)); padding: 7px 10px; }
   #lockMouseBtn { left: 12px; bottom: calc(82px + var(--hud-lift, 0px)); padding: 7px 10px; }
@@ -1046,6 +1060,52 @@
 .btn-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);box-shadow:0 10px 26px rgba(37,99,235,.45)}
 .btn-secondary{background:linear-gradient(135deg,#dc2626,#991b1b);box-shadow:0 10px 26px rgba(220,38,38,.4)}
 .section-title{letter-spacing:.22em;color:#7dd3fc}
+
+/* v1.4.8 lobby fit (Aniz): no whole-page scroll, compact panels, chat on right */
+#overlay{overflow:hidden}
+#overlayContent{height:100dvh;max-height:100dvh;width:min(980px,100vw);max-width:980px;padding:14px 18px;gap:10px;justify-content:center;margin:0 auto}
+.hub-view{gap:10px;max-height:100%;min-height:0}
+.hub-header{position:relative;text-align:center;flex:0 0 auto}
+.home-card{max-width:none;padding:16px 18px;border-radius:14px}
+.section-title{margin-bottom:9px}
+.styled-input{padding:10px 14px;font-size:14px}
+.btn{padding:11px 18px}
+#overlayTitle{font-size:clamp(34px,6vh,54px)}
+#overlaySub{font-size:13px;margin:2px 0 6px}
+#versionBadge{margin:4px 0 0;padding:3px 12px}
+/* main hub: two columns so it fits one screen instead of a long scroll */
+body:not([data-hub-view]) #hubView,body[data-hub-view="hubView"] #hubView{display:grid!important;grid-template-columns:1fr 1fr;align-content:center}
+#hubView .hub-header,#hubControlsHint{grid-column:1/-1}
+#hubControlsHint{margin-top:0!important;padding:7px 12px;font-size:11px;text-align:center}
+/* create / join: one compact centred panel */
+#createRoomView,#joinRoomView{width:min(460px,100%);margin:0 auto;justify-content:center}
+#createRoomView .home-card,#joinRoomView .home-card{margin-top:0!important}
+#confirmCreateBtn,#confirmJoinBtn{padding:13px!important}
+/* lobby: room/players/waiting left, chat right full height */
+body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(270px,.85fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head head" "room chat" "players chat" "waiting chat";align-content:center}
+#lobbyHubView .hub-header{grid-area:head}
+#roomInfoCard{grid-area:room}
+#playersCard{grid-area:players;min-height:0}
+#waitingCard{grid-area:waiting;margin-top:0!important}
+#lobbyChatCard{grid-area:chat;margin-top:0!important;display:flex;flex-direction:column;min-height:0}
+#lobbyChat{flex:1 1 auto;min-height:60px!important;max-height:none!important}
+#lobbyMapPreview{height:52px!important;margin-top:4px!important}
+#playersList{min-height:0!important;margin:6px 0}
+#waitingStatus{padding:10px!important}
+@media (max-width:720px){
+  #overlayContent{padding:10px}
+  body:not([data-hub-view]) #hubView,body[data-hub-view="hubView"] #hubView{grid-template-columns:1fr}
+  #hubControlsHint{display:none}
+  .home-card{padding:12px 14px}
+  body[data-hub-view="lobbyHubView"] #lobbyHubView{grid-template-columns:1fr;grid-template-rows:auto auto auto minmax(90px,1fr) auto;grid-template-areas:"head" "room" "players" "chat" "waiting"}
+  #lobbyMapPreview{display:none!important}
+}
+@media (max-height:640px){
+  #overlaySub,#hubControlsHint{display:none}
+  #overlayTitle{font-size:32px}
+  .home-card{padding:11px 14px}
+  #lobbyMapPreview{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -1065,6 +1125,9 @@
 
 <!-- RETICLE & BREAK PROGRESS -->
 <div id="crosshair"></div>
+<div id="attackCd"><div id="attackCdFill"></div></div>
+<div id="matchChat"><div id="matchChatMsgs"></div><div id="matchChatRow"><input id="matchChatInput" type="text" maxlength="180" placeholder="Message... (Enter send, Esc close)"></div></div>
+<button id="matchChatBtn" title="Chat (/ or T)">💬 CHAT</button>
 <div id="breakProgress"></div>
 
 <!-- RESOURCES HUD -->
@@ -1084,8 +1147,8 @@
   <div class="sb-row"><span>Facing:</span><span id="sbFacing" class="sb-gold">NORTH [Z-]</span></div>
   <div class="sb-row"><span>Enemy base:</span><span id="sbEnemyBase" class="sb-gold">--</span></div>
   <div class="sb-row"><span>Time:</span><span id="sbTime" class="sb-gold">00:00</span></div>
-  <div class="sb-row"><span class="sb-blue">Blue (You):</span><span id="sbBlueBed" class="sb-alive">[✓] BED</span></div>
-  <div class="sb-row"><span class="sb-red">Red (AI):</span><span id="sbRedBed" class="sb-alive">[✓] BED</span></div>
+  <div class="sb-row"><span class="sb-blue" id="sbBlueName">Blue:</span><span id="sbBlueBed" class="sb-alive">[✓] BED</span></div>
+  <div class="sb-row"><span class="sb-red" id="sbRedName">Red:</span><span id="sbRedBed" class="sb-alive">[✓] BED</span></div>
   <div class="sb-row" style="margin-top:6px; border-top:1px solid #334155; padding-top:4px;">
     <span>Kills:</span><span id="sbKills" style="color:#f8fafc">0</span>
   </div>
@@ -1103,14 +1166,14 @@
 <div id="cameraModeHUD" title="Camera — press V">📷</div>
 
 <!-- CONTROLS HINT -->
-<div id="controlsHint">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [SCROLL / 1-5] Hotbar • [R] Spin • [Q] Empty Hand • [V] Camera • [E] Shopkeeper • [Z/X/C/G] Emotes</div>
+<div id="controlsHint" style="display:none">[WASD] Move • [SPACE] Jump • [SHIFT] Sneak • [W ×2] Sprint • [L-CLICK] Slash • [R-CLICK] Place/Block • [SCROLL / 1-5] Hotbar • [R] Spin • [Q] Empty Hand • [V] Camera • [E] Shopkeeper • [Z/X/C/G] Emotes</div>
 
 <!-- BOTTOM HUD -->
 <div id="bottomHUD">
   <div id="healthContainer">
     <span style="font-size:13px;">❤️</span>
     <div id="healthBarBg"><div id="healthBarFill"></div></div>
-    <span id="healthText">100 / 100</span>
+    <span id="healthText">200 / 200</span>
   </div>
   <div id="armorBarContainer" style="display:none;">
     <span style="font-size:13px;">🛡️</span>
@@ -1182,7 +1245,7 @@
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">v1.4.2 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">v1.4.8 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1230,6 +1293,13 @@
         </div>
         <input id="sensSlider" type="range" min="0.3" max="3" step="0.1" value="1"
                aria-label="Camera look sensitivity"
+               style="width: 100%; accent-color: #3b82f6; cursor: pointer;">
+        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #cbd5e1; margin: 12px 0 8px;">
+          <span>Brightness</span>
+          <span id="brightValue" style="color: #60a5fa; font-weight: bold;">80%</span>
+        </div>
+        <input id="brightSlider" type="range" min="0.5" max="1.3" step="0.05" value="0.8"
+               aria-label="Game brightness"
                style="width: 100%; accent-color: #3b82f6; cursor: pointer;">
       </div>
 
@@ -1509,57 +1579,76 @@ let wsConnected = false;
 let myPlayerId = null;
 let myRoomCode = null;
 let myTeam = null;
+// Bed ownership (v1.4.3 fix): player.bedAlive ALWAYS means "MY team's bed",
+// bot.bedAlive ALWAYS means "the ENEMY team's bed" (the bot in single player,
+// the other team in multiplayer). A destroyed bed is attributed to the team
+// that OWNS that bed — never to whoever broke it. Single player is always
+// Blue (you) vs Red (bot): bot AI, generators and scoreboard are built that way.
+function ownTeam() { return isMultiplayer ? (myTeam || 'blue') : 'blue'; }
+function enemyTeam() { return ownTeam() === 'blue' ? 'red' : 'blue'; }
+function bedMeshFor(team) { return team === 'blue' ? blueBedMesh : redBedMesh; }
+function setBedAliveFor(team, alive) {
+  if (team === ownTeam()) player.bedAlive = alive; else bot.bedAlive = alive;
+}
 let myPlayerName = "Player";
 let remotePlayers = new Map(); // playerId -> { mesh, marker, playerName, team, hp, ... }
 
 let wsLastSent = 0;
 const WS_SEND_INTERVAL = 50; // ms - send updates 20 times per second
 
+let wsGeneration = 0;
+let wsIntentionalClose = false;
+function bwWsUrl() {
+  let mode = 'local'; try { mode = localStorage.getItem('bwServerMode') || 'local'; } catch (e) {}
+  const host = window.location.hostname || '';
+  const isLocalHost = !host || host === 'localhost' || host === '127.0.0.1' ||
+    /^192\.168\./.test(host) || /^10\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+  // Rooms must land on ONE shared server. Any public web host (Vercel site,
+  // Render page, anywhere) talks to the Render game server; only a local/LAN
+  // page in Local mode uses its own server. (Old code used location.host on
+  // any website, so a Vercel-hosted page tried wss://vercel... and rooms split.)
+  if (mode === 'online' || !isLocalHost) return 'wss://bedwars-3d-bc3l.onrender.com';
+  return host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : 'ws://localhost:8793';
+}
 function connectWebSocket() {
-  // Same origin as the page (wss:// behind https). file:// has no host, so use local dev.
-  const wsUrl = ((function(){try{return localStorage.getItem('bwServerMode')==='online';}catch(e){return false;}})())
-    ? 'wss://bedwars-3d-bc3l.onrender.com'
-    : window.location.hostname
-      ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`
-      : 'ws://localhost:8793';
-
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  const wsUrl = bwWsUrl();
+  const gen = ++wsGeneration;
   console.log('Connecting to WebSocket:', wsUrl);
-
   try {
-    ws = new WebSocket(wsUrl);
-    ws.binaryType = 'arraybuffer';
-
-    ws.onopen = () => {
-      console.log('WebSocket connected successfully!');
+    const sock = new WebSocket(wsUrl);
+    ws = sock;
+    sock.binaryType = 'arraybuffer';
+    sock.onopen = () => {
+      if (gen !== wsGeneration) { try { sock.close(); } catch (e) {} return; }
       wsConnected = true;
+      if (typeof updateConnectionStatus === 'function') updateConnectionStatus('connected');
       showToast('Connected to server!');
-    };
-
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log('WS Received:', data.type, data);
-        handleWebSocketMessage(data);
-      } catch (err) {
-        console.error('Error parsing WebSocket message:', err, event.data);
+      if (typeof startPingInterval === 'function') startPingInterval();
+      if (pendingRoomAction) {
+        const a = pendingRoomAction; pendingRoomAction = null;
+        showToast('🌐 Online! ' + (a === 'create' ? 'Creating your room...' : 'Joining room...'));
+        setTimeout(() => a === 'create' ? createRoom() : joinRoom(), 350);
       }
     };
-
-    ws.onclose = (event) => {
-      console.log('WebSocket disconnected, code:', event.code, 'reason:', event.reason);
+    sock.onmessage = (event) => {
+      if (gen !== wsGeneration) return;
+      try { handleWebSocketMessage(JSON.parse(event.data)); }
+      catch (err) { console.error('Error parsing WebSocket message:', err); }
+    };
+    sock.onclose = () => {
+      if (gen !== wsGeneration) return; // stale socket (online switch) must not respawn/orphan the room socket
       wsConnected = false;
+      if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
+      if (wsIntentionalClose) { wsIntentionalClose = false; return; }
       showToast('Disconnected from server');
-      // Attempt reconnect after 3 seconds
       setTimeout(connectWebSocket, 3000);
     };
-
-    ws.onerror = (err) => {
-      console.error('WebSocket error:', err);
-      showToast('Connection error - check console');
+    sock.onerror = () => {
+      if (gen !== wsGeneration) return;
+      if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
     };
-  } catch (err) {
-    console.error('Failed to create WebSocket:', err);
-  }
+  } catch (err) { console.error('Failed to create WebSocket:', err); }
 }
 
 function sendWS(type, payload) {
@@ -1789,13 +1878,14 @@ function handleRemotePlayerUpdate(data) {
   updateHeldItemFor(remotePlayer.held, remotePlayer.steveMesh,
     playerState.inventory ? playerState.inventory[playerState.selectedSlot] : null,
     playerState.swordTier);
+  animateHeldWrist(remotePlayer.held.group, remotePlayer.steveMesh && remotePlayer.steveMesh.rightArm, 1 / 20);
 
   // Update health on marker
   if (playerState.hp !== undefined) {
     remotePlayer.hp = playerState.hp;
     if (remotePlayer.marker) {
       remotePlayer.marker.material.color.setHex(
-        playerState.hp > 50 ? 0x22c55e : (playerState.hp > 25 ? 0xfacc15 : 0xef4444)
+        playerState.hp > 100 ? 0x22c55e : (playerState.hp > 50 ? 0xfacc15 : 0xef4444)
       );
     }
   }
@@ -1832,12 +1922,12 @@ function handleRemoteGameAction(data) {
       // Show hit effect on remote player
       if (data.data && data.data.targetId === myPlayerId) {
         // We were hit!
-        player.hp -= data.data.damage || 10;
+        player.hp -= data.data.damage || 20;
         player.hitRecoil = 0.12;
         sfx.playHurt();
         if (window.__qol && remotePlayer.mesh) window.__qol.hurtFrom(remotePlayer.mesh.position);
         updateHUD();
-        showToast(`You were hit! -${data.data.damage || 10} HP`);
+        showToast(`You were hit! -${data.data.damage || 20} HP`);
       }
       break;
 
@@ -1864,7 +1954,7 @@ function handleRemoteGameAction(data) {
           triggerShake(0.45, 0.45);
           scene.remove(blueBedMesh);
           blueBedMesh = null;
-          player.bedAlive = false;
+          setBedAliveFor('blue', false);
           bedCellsBlue.clear();
         } else if (!isBlueBed && redBedMesh) {
           spawnBreakParticles(redBedMesh.position, 0xdc2626, 28);
@@ -1872,11 +1962,12 @@ function handleRemoteGameAction(data) {
           triggerShake(0.45, 0.45);
           scene.remove(redBedMesh);
           redBedMesh = null;
-          bot.bedAlive = false;
+          setBedAliveFor('red', false);
           bedCellsRed.clear();
         }
         sfx.playBedDestroy();
-        showToast(`💥 ${data.data.team.toUpperCase()} BED DESTROYED!`);
+        document.getElementById(data.data.team === 'blue' ? 'sbBlueBed' : 'sbRedBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
+        showToast(data.data.team === ownTeam() ? '💥 YOUR BED WAS DESTROYED!' : `💥 ${data.data.team.toUpperCase()} BED DESTROYED!`);
       }
       break;
 
@@ -1915,7 +2006,7 @@ function startMultiplayerGame(mapTheme) {
   }
 
   // Reset player state
-  player.hp = 100;
+  player.hp = player.maxHp;
   player.dead = false;
   player.vel.set(0, 0, 0);
   player.onGround = true;
@@ -1943,8 +2034,11 @@ function startMultiplayerGame(mapTheme) {
 
   updateInHandItem();
   updateHUD();
+  updateScoreboardNames();
+  if (typeof showMatchChat === 'function') showMatchChat(true);
   canvas.requestPointerLock();
   showToast('MATCH STARTED! GATHER RESOURCES & DEFEND YOUR BED!');
+  setTimeout(() => { try { sendPlayerUpdate(); } catch (e) {} }, 300);
 }
 
 // Send player state to server at regular intervals
@@ -2195,6 +2289,23 @@ function gemBlockTex(base, light, dark, spark) {
 }
 const texDiamondBlock = gemBlockTex('#45cbbf', '#8efff6', '#2aa99d', '#c8fffa');
 const texEmeraldBlock = gemBlockTex('#1dbd50', '#55f488', '#11983c', '#baffd2');
+// TNT textures (original art): red sticks, white label band, black TNT letters
+const texTntSide = makeTexture(ctx => {
+  ctx.fillStyle = '#b91c1c'; ctx.fillRect(0,0,16,16);
+  for (let x=0;x<16;x++){ const n=noise(x,3); ctx.fillStyle=n>0.6?'#dc2626':(n>0.3?'#c22222':'#991b1b'); ctx.fillRect(x,0,1,16); }
+  ctx.fillStyle='#7f1d1d'; [3,7,11,15].forEach(x=>ctx.fillRect(x,0,1,16)); // stick seams
+  ctx.fillStyle='#f5f0e6'; ctx.fillRect(0,6,16,5);                        // label band
+  ctx.fillStyle='#1a1a1a';
+  const T=[[1,7],[2,7],[3,7],[2,8],[2,9]], N=[[6,7],[6,8],[6,9],[7,8],[8,7],[8,8],[8,9]], T2=[[11,7],[12,7],[13,7],[12,8],[12,9]];
+  [...T,...N,...T2].forEach(([x,y])=>ctx.fillRect(x,y,1,1));
+  ctx.fillStyle='#450a0a'; ctx.fillRect(0,0,16,1); ctx.fillRect(0,15,16,1);
+});
+const texTntTop = makeTexture(ctx => {
+  ctx.fillStyle='#991b1b'; ctx.fillRect(0,0,16,16);
+  for (let x=0;x<16;x++) for (let y=0;y<16;y++){ const n=noise(x,y+9); ctx.fillStyle=n>0.55?'#dc2626':'#b91c1c'; ctx.fillRect(x,y,1,1); }
+  ctx.fillStyle='#7f1d1d'; [3,7,11].forEach(v=>{ctx.fillRect(v,0,1,16);ctx.fillRect(0,v,16,1);});
+  ctx.fillStyle='#292524'; ctx.fillRect(7,7,2,2); // fuse hole
+});
 
 // ---------------- PROCEDURAL AUDIO ENGINE ----------------
 class SoundEngine {
@@ -2245,6 +2356,28 @@ class SoundEngine {
     setTimeout(() => this.playTone(659, 'triangle', 0.3, 0.35), 120);
     setTimeout(() => this.playTone(784, 'triangle', 0.5, 0.35), 240);
   }
+  playNoise(dur, gainVal, freqFrom, freqTo) {
+    gainVal *= (window.__qol ? window.__qol.settings.volume : 1);
+    if (!this.ctx) return;
+    try {
+      const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+      const src = this.ctx.createBufferSource(); src.buffer = buf;
+      const filt = this.ctx.createBiquadFilter(); filt.type='lowpass';
+      filt.frequency.setValueAtTime(freqFrom, this.ctx.currentTime);
+      filt.frequency.exponentialRampToValueAtTime(Math.max(40,freqTo), this.ctx.currentTime + dur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + dur);
+      src.connect(filt); filt.connect(g); g.connect(this.ctx.destination); src.start();
+    } catch(e){}
+  }
+  playExplosion() { this.playNoise(0.9, 0.85, 3200, 60); this.playTone(90,'sine',0.8,0.7,28); }
+  playFuse() { this.playNoise(0.45, 0.16, 9000, 5000); }
+  playBowShoot(power) { this.playNoise(0.16, 0.25+0.3*power, 2600, 700); this.playTone(180+260*power,'triangle',0.12,0.18,90); }
+  playArrowHit() { this.playTone(140,'square',0.1,0.25,70); this.playNoise(0.08,0.2,1800,500); }
   playVictory() {
     const notes = [523, 659, 784, 1046];
     notes.forEach((n, i) => setTimeout(() => this.playTone(n, 'triangle', 0.3, 0.25), i * 150));
@@ -2485,6 +2618,49 @@ const AIR_WALK_SPEED = 4.317;  // Air control: same as walk but limited accelera
 const AIR_SPRINT_SPEED = 6.0;  // Air control: same as sprint but limited acceleration
 const AIR_ACCEL_MULT = 0.3;    // Air acceleration multiplier (30% of ground)
 
+// v1.4.7: max HP 200; all damage/healing scaled x2 from the old 100-HP
+// balance so fights last the same, just with bigger numbers.
+const MAX_HP = 200;
+// Every sword has its own strength (damage per hit, before armour/sharpness)
+const SWORD_DAMAGE = [0, 40, 60, 90, 130]; // wood, stone sabre, iron knight, diamond knight
+const SWORD_NAMES = ['', 'Wood Sword', 'Stone Sabre', 'Iron Knight Sword', 'Diamond Knight Sword'];
+/* Minecraft-style attack cooldown: full damage only when charged.
+   Spam clicks = weak hits (20% floor) + small swing, not full-damage flailing. */
+function weaponCooldownSec(slot) {
+  if (!slot) return 0.45;
+  if (slot.type === 'weapon') return 0.60;
+  if (slot.type === 'utility' && slot.util === 'spear') return 0.85;
+  if (slot.type === 'utility' && slot.util === 'kb_stick') return 0.60;
+  if (slot.type === 'utility' && (slot.util === 'bow' || slot.util === 'crossbow')) return 0.50;
+  if (slot.type === 'tool' && slot.toolType === 'axe') return 0.90;
+  if (slot.type === 'tool' && slot.toolType === 'pickaxe') return 0.70;
+  if (slot.type === 'tool' && slot.toolType === 'shears') return 0.45;
+  return 0.45;
+}
+function attackCharge() {
+  const dur = player.__atkCdDur || 0.6;
+  const left = (player.__atkCdUntil || 0) - performance.now() / 1000;
+  return left <= 0 ? 1 : Math.max(0, 1 - left / dur);
+}
+function consumeAttack(slot) {
+  const charge = attackCharge();
+  const dur = weaponCooldownSec(slot);
+  player.__atkCdDur = dur;
+  player.__atkCdUntil = performance.now() / 1000 + dur;
+  return 0.2 + 0.8 * charge * charge; // Minecraft damage scale
+}
+function updateAttackCdBar() {
+  const bar = document.getElementById('attackCd'); if (!bar) return;
+  let charge = attackCharge();
+  if (typeof bowDraw !== 'undefined' && bowDraw.active) charge = bowChargePower(bowDraw.kind === 'crossbow' ? bowDraw.t * 1.5 : bowDraw.t);
+  const show = gameRunning && !player.dead && charge < 0.999;
+  bar.style.opacity = show ? '1' : '0';
+  if (show) document.getElementById('attackCdFill').style.width = Math.round(charge * 100) + '%';
+}
+function swordDamage(tier, sharpness) {
+  return (SWORD_DAMAGE[tier] || SWORD_DAMAGE[1]) + (sharpness || 0) * 12;
+}
+
 const player = {
   pos: new THREE.Vector3(0.5, 1.0, 45.5),
   vel: new THREE.Vector3(0, 0, 0),
@@ -2494,8 +2670,8 @@ const player = {
   isSneaking: false,
   isSprinting: false,
   stepTimer: 0,
-  hp: 100,
-  maxHp: 100,
+  hp: MAX_HP,
+  maxHp: MAX_HP,
   dead: false,
   respawnTimer: 0,
   bedAlive: true,
@@ -2541,8 +2717,8 @@ const bot = {
   vel: new THREE.Vector3(0, 0, 0),
   yaw: 0,
   onGround: true,
-  hp: 100,
-  maxHp: 100,
+  hp: MAX_HP,
+  maxHp: MAX_HP,
   dead: false,
   respawnTimer: 0,
   bedAlive: true,
@@ -2646,16 +2822,16 @@ renderer.shadowMap.enabled = false; // DISABLED shadows - causes lag
 })();
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x78a7ff); // Minecraft blue sky
-scene.fog = new THREE.FogExp2(0x78a7ff, RENDER_DISTS[renderDistIndex]); // Start at High so the ±45 map (both beds + middle) is visible
+scene.background = new THREE.Color(0x6f9be8); // Minecraft blue sky
+scene.fog = new THREE.FogExp2(0x6f9be8, RENDER_DISTS[renderDistIndex]); // Start at High so the ±45 map (both beds + middle) is visible
 
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, RENDER_FARS[renderDistIndex]); // far plane follows render distance
 camera.rotation.order = 'YXZ';
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
 scene.add(ambientLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff8e7, 0.85);
+const sunLight = new THREE.DirectionalLight(0xfff8e7, 0.55);
 sunLight.position.set(40, 80, 30);
 scene.add(sunLight);
 
@@ -2926,6 +3102,7 @@ function moveEntityMinecraft(entity, desiredDx, desiredDy, desiredDz, isSneak) {
 let blueBedMesh = null;
 let redBedMesh = null;
 let shopkeeperMesh = null;
+let shopkeeperMeshes = { blue: null, red: null };
 const beacons = []; // tall team-colored pillars above each island so it's findable through fog
 // Bed occupancy maps: sets of grid keys occupied by each team's bed.
 // Used to prevent block placement inside the bed.
@@ -2950,6 +3127,8 @@ function clearWorld() {
   if (blueBedMesh) scene.remove(blueBedMesh);
   if (redBedMesh) scene.remove(redBedMesh);
   if (shopkeeperMesh) scene.remove(shopkeeperMesh);
+  Object.values(shopkeeperMeshes).forEach(m => { if (m && m !== shopkeeperMesh) scene.remove(m); });
+  shopkeeperMeshes = { blue: null, red: null }; shopkeeperMesh = null;
   beacons.forEach(m => scene.remove(m));
   beacons.length = 0;
   bedCellsBlue.clear();
@@ -3194,6 +3373,23 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
     baseMeshes.forEach(m => { m.visible = showBase; });
     group.userData.armourSet = armourSetName;
     if (!armourSetName) return;
+    // IRON armour (tier 2) = Aniz's ORIGINAL knight model from the start of
+    // the project (game-models/knight-armour, knight_armour_textured.glb).
+    // It is an equipable skin only: the default/base character is unchanged
+    // at tier 0, chain/diamond/crimson keep their procedural sets. The glb
+    // is a single static mesh (no rig), scaled to character height; limb
+    // pivots still drive the held item. Falls back to the procedural iron
+    // set until the glb has loaded, then re-equips (see loadKnightTemplate).
+    if (key === 2 && window.__knightTemplate) {
+      const knight = window.__knightTemplate.clone(true);
+      knight.scale.setScalar(0.52); // model is 3.72 tall -> ~1.93, character height
+      knight.position.set(0, 0, 0);
+      knight.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+      group.add(knight);
+      armorPieces.push(knight);
+      group.userData.armourSet = 'iron-original-knight';
+      return;
+    }
     const S = ARMOUR_SETS[key];
     const plate = phongMat(S.plate, S.shine); plate.specular = new THREE.Color(0x39424e);
     const dark = phongMat(S.dark, 22); dark.specular = new THREE.Color(0x22282f);
@@ -3262,10 +3458,11 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
 }
 
 // ===================== KNIGHT ARMOR MODEL (Blender glb) =====================
-// Aniz's original textured knight armour (game-models/knight-armour). It is
-// EQUIPMENT, not the base character: it overlays the base character only
-// when top-tier (diamond, tier 3) armour is bought. Tiers 1-2 use the
-// procedural armour pieces; tier 0 is the plain base character.
+// Aniz's original textured knight armour (game-models/knight-armour, the
+// model made at the very start of the project). It is EQUIPABLE equipment,
+// not the base character: equipping IRON armour (tier 2) replaces the
+// avatar with this knight model. Tier 0 keeps the default character;
+// chain (1), diamond (3) and crimson use the procedural sets.
 let knightTemplate = null;      // loaded gltf scene (hidden template we clone)
 let knightReady = false;
 let knightLoadPromise = null;
@@ -3280,6 +3477,7 @@ function loadKnightTemplate() {
   knightLoadPromise = new Promise((resolve) => {
     new THREE.GLTFLoader().load('knight_armour_textured.glb', (gltf) => {
       knightTemplate = gltf.scene;
+      window.__knightTemplate = knightTemplate; // equipArmor (defined earlier) reads it from here
       // Solid colors are baked into the glb materials; ensure they react to the
       // game's lights the same way the procedural MeshLambert world does.
       knightTemplate.traverse((o) => {
@@ -3312,7 +3510,7 @@ function loadSwordsTemplate() {
     swordsLoadPromise = Promise.resolve(null);
     return swordsLoadPromise;
   }
-  const urls = ['wood_sword.glb', 'sabre_sword.glb', 'knight_sword.glb', 'knight_sword_t3.glb']; // tiers 1-4; t3 = Aniz original, top tier
+  const urls = ['wood_sword.glb', 'sabre_sword.glb', 'knight_sword.glb', 'knight_sword_t3.glb']; // tiers 1-4 sword skins: wood, original sabre (game-models/swords/sabre-t2), knight sword, original knight sword t3
   window.__swords = {};
   let done = 0;
   swordsLoadPromise = new Promise((resolve) => {
@@ -3328,7 +3526,7 @@ function loadSwordsTemplate() {
           // Blender built the blade along its +Y (forward), which exports to glTF as -Z.
           const wrap = new THREE.Group();
           wrap.add(model);
-          if (i < 3) wrap.rotation.x = Math.PI / 2;   // older exports: -Z (blade) -> +Y (up); t3 already +Y
+          if (i === 0 || i === 2) wrap.rotation.x = Math.PI / 2; // wood/knight exports: -Z blade -> +Y; original sabre + t3 already +Y
           window.__swords[i + 1] = wrap;
         } else {
           console.warn(`Could not find mesh in ${url}`);
@@ -3336,6 +3534,7 @@ function loadSwordsTemplate() {
         done++;
         if (done === urls.length) {
           swordsReady = true;
+          window.__swordsGen = (window.__swordsGen || 0) + 1; // held items rebuild with real skins
           // Re-render in-hand weapon so the new model replaces the old fallback
           if (typeof updateInHandItem === 'function') {
             updateInHandItem();
@@ -3566,7 +3765,7 @@ function generateMap(mapName) {
     topBlock = BlockType.GRASS;
     midBlock = BlockType.DIRT;
     trimBlock = BlockType.PLANKS;
-    scene.background.setHex(0x78a7ff);
+    scene.background.setHex(0x6f9be8);
   }
 
   // Helper: flat island - ONLY TOP GRASS LAYER (dramatically reduces block count)
@@ -3650,10 +3849,12 @@ function generateMap(mapName) {
       }
     }
 
-    // Shop platform (right side of base) - use ENDSTONE as distinctive shop floor
+    // Shop platform: stone-brick floor with a single team-wool trim row.
+    // (Was a solid pale-gold ENDSTONE slab in front of the shopkeeper — Aniz: looks wrong.)
     for (let x = 6; x <= 12; x++) {
       for (let z = -3; z <= 3; z++) {
-        setBlock(cx + x, cy + 1, isBlue ? cz + z : cz - z, BlockType.ENDSTONE, true);
+        setBlock(cx + x, cy + 1, isBlue ? cz + z : cz - z,
+          z === -3 ? teamWool : BlockType.STONE_BRICKS, true);
       }
     }
     // Shop roof - PLANKS for roof
@@ -3684,7 +3885,8 @@ function generateMap(mapName) {
     const shopZ = isBlue ? cz - 2 : cz + 2;
     const shopkeeper = createShopkeeperNPC(shopX, cy + 2.0, shopZ);
     scene.add(shopkeeper);
-    if (isBlue) shopkeeperMesh = shopkeeper;   // own-team NPC: right-click / E opens shop
+    shopkeeperMeshes[isBlue ? 'blue' : 'red'] = shopkeeper;
+    shopkeeperMesh = shopkeeperMeshes[ownTeam()] || shopkeeper; // OWN-team NPC (red player was pointed at blue base shop)
     shopkeeper.userData.isShopkeeper = true;
 
     return { bedZ, genZ, shopZ };
@@ -3888,9 +4090,33 @@ scene.add(camera);
 // the walk/swing animation. Re-parented whenever the model (Steve/Knight) swaps.
 const heldItem3P = new THREE.Group();
 let heldItem3PRoot = null;
-heldItem3P.position.set(0.02, -0.74, -0.02); // exactly at glove (hand y=-0.74)
-heldItem3P.rotation.set(-0.28, 0, 0.08); // blade up, slight forward tilt
-heldItem3P.scale.setScalar(0.78);
+// v1.4.4 Minecraft-style held pose: grip (item origin = handle) sits inside
+// the glove, blade/tool angles UP-FORWARD diagonally (~47deg from vertical,
+// character front = -Z) like Minecraft 3rd person — not horizontal, never
+// trailing behind the back. A spring wrist-lag (animateHeldWrist) makes the
+// item trail/overshoot arm motion instead of looking glued to the hand.
+const HELD_POSE = { pos: [0.02, -0.76, -0.05], rot: [-0.82, 0.08, 0.14], scale: 0.82 };
+heldItem3P.position.set(...HELD_POSE.pos);
+heldItem3P.rotation.set(...HELD_POSE.rot);
+heldItem3P.scale.setScalar(HELD_POSE.scale);
+// Spring wrist: item rotation chases the pose target, kicked by how fast the
+// arm itself is rotating (walk swing, attack, mining) -> natural lag + settle.
+function animateHeldWrist(group, arm, dt) {
+  if (!group || !arm || !(dt > 0)) return;
+  const u = group.userData.wrist || (group.userData.wrist =
+    { rx: HELD_POSE.rot[0], rz: HELD_POSE.rot[2], vx: 0, vz: 0, prevArmX: arm.rotation.x, prevArmZ: arm.rotation.z });
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const armVelX = clamp((arm.rotation.x - u.prevArmX) / dt, -14, 14);
+  const armVelZ = clamp((arm.rotation.z - u.prevArmZ) / dt, -14, 14);
+  u.prevArmX = arm.rotation.x; u.prevArmZ = arm.rotation.z;
+  const tx = HELD_POSE.rot[0] + clamp(-armVelX * 0.045, -0.4, 0.4);
+  const tz = HELD_POSE.rot[2] + clamp(-armVelZ * 0.045, -0.3, 0.3);
+  const step = Math.min(dt, 0.05);
+  u.vx += ((tx - u.rx) * 110 - u.vx * 13) * step;
+  u.vz += ((tz - u.rz) * 110 - u.vz * 13) * step;
+  u.rx += u.vx * step; u.rz += u.vz * step;
+  group.rotation.set(u.rx, HELD_POSE.rot[1], u.rz);
+}
 heldItem3P.visible = false;
 
 function clearGroupObj(g) { while (g.children.length) g.remove(g.children[0]); }
@@ -3908,9 +4134,9 @@ function syncHeldItemRoot() {
 // One holder per character; the item is rebuilt only when the visible thing changes.
 function makeHeldItemHolder() {
   const group = new THREE.Group();
-  group.position.set(0.02, -0.74, -0.02);
-  group.rotation.set(-0.28, 0, 0.08);
-  group.scale.setScalar(0.78);
+  group.position.set(...HELD_POSE.pos);
+  group.rotation.set(...HELD_POSE.rot); // same Minecraft diagonal as the player
+  group.scale.setScalar(HELD_POSE.scale);
   return { group, root: null, key: null };
 }
 
@@ -3918,7 +4144,7 @@ function updateHeldItemFor(holder, model, slot, swordTier) {
   const root = model && model.rightArm;
   if (!root) { holder.group.visible = false; return; }
   if (holder.root !== root) { root.add(holder.group); holder.root = root; }
-  const key = slot ? [slot.type, slot.name, slot.toolType || '', slot.blockType || 0, slot.tier || 1, swordTier || 1].join('|') : 'hand';
+  const key = slot ? [slot.type, slot.name, slot.toolType || '', slot.blockType || 0, slot.tier || 1, swordTier || 1, window.__swordsGen || 0].join('|') : 'hand';
   if (key !== holder.key) {
     holder.key = key;
     clearGroupObj(holder.group);
@@ -4000,6 +4226,7 @@ function buildBlockySword(tier) {
 
 // Build the item for the selected slot into `target` (shared by 1P, 3P and
 // other characters, so the slot and sword tier are arguments).
+const bowVisuals = []; // player bow models (1P+3P) for draw animation
 function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swordTier = player.swordTier || 1, sleeveColor = null, viewmodel = false) {
   // Visible forearm + glove gripping every item (1P viewmodel and 3P alike),
   // so you always see the hand holding what you equipped.
@@ -4051,18 +4278,23 @@ function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swo
     const utilModel = new THREE.Group();
     const mat = new THREE.MeshLambertMaterial({ color: cols[slot.util] || 0xffffff });
     if (slot.util === 'bow' || slot.util === 'crossbow') {
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 14, Math.PI * 1.25), mat);
-      arc.rotation.z = -0.6; utilModel.add(arc);
-      const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,0.7,5),
-        new THREE.MeshLambertMaterial({ color: 0xe5e7eb }));
-      arrow.rotation.z = Math.PI/2; utilModel.add(arrow);
+      const bowM = buildBowModel(slot.util === 'crossbow');
+      bowM.scale.setScalar(0.72); // ~1.45 units tall held, Minecraft proportion
+      utilModel.add(bowM);
+      if (target === inHandGroup || target === heldItem3P)
+        bowVisuals.push(bowM.userData.bow);
+    } else if (slot.util === 'arrows') {
+      const a1 = buildArrowModel(); a1.rotation.z = 0.5; utilModel.add(a1);
+      const a2 = buildArrowModel(); a2.rotation.z = 0.5; a2.position.set(0.09,-0.03,0.05); utilModel.add(a2);
     } else if (slot.util === 'spear' || slot.util === 'kb_stick') {
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.05,6),
         new THREE.MeshLambertMaterial({ color: 0xa9743f }));
       shaft.position.y = 0.35; utilModel.add(shaft);
       if (slot.util === 'spear') { const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.28,6), mat);
         tip.position.y = 1.0; utilModel.add(tip); }
-    } else if (slot.util === 'tnt' || slot.util === 'sponge' || slot.util === 'popup_tower') {
+    } else if (slot.util === 'tnt') {
+      const tntM = buildTntModel(0.44); tntM.position.y = 0.2; tntM.rotation.y = 0.5; utilModel.add(tntM);
+    } else if (slot.util === 'sponge' || slot.util === 'popup_tower') {
       utilModel.add(new THREE.Mesh(new THREE.BoxGeometry(0.42,0.42,0.42), mat));
     } else {
       const orb = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 12), mat);
@@ -4071,14 +4303,31 @@ function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swo
         new THREE.CylinderGeometry(0.06,0.09,0.22,8), new THREE.MeshLambertMaterial({ color: 0xd6c9a8 }));
         neck.position.y = 0.38; utilModel.add(neck); }
     }
+    if (slot.util === 'bow' || slot.util === 'crossbow') utilModel.rotation.y = 0.35; // limbs angled like Minecraft
     utilModel.position.y = 0.18; target.add(utilModel); return;
   }
   if (slot.type === 'weapon') {
-    target.add(buildBlockySword(swordTier || 1));
+    // Sword skin for the tier (wood / sabre / knight / knight t3 originals);
+    // blocky fallback only until the glb has loaded.
+    const skin = window.__swords && window.__swords[swordTier || 1];
+    if (skin) {
+      const m = skin.clone(true);
+      const bb = new THREE.Box3().setFromObject(m);
+      const size = bb.getSize(new THREE.Vector3());
+      const sc = 1.2 / Math.max(size.x, size.y, size.z, 0.01);
+      m.scale.setScalar(sc);
+      const bb2 = new THREE.Box3().setFromObject(m);
+      const c = bb2.getCenter(new THREE.Vector3());
+      m.position.set(-c.x, -0.25 - bb2.min.y, -c.z); // grip at origin, pommel below hand
+      const holder = new THREE.Group(); holder.add(m); target.add(holder);
+    } else {
+      target.add(buildBlockySword(swordTier || 1));
+    }
   } else if (slot.type === 'block') {
     // Mini 3D Block in hand
     const bMesh = new THREE.Mesh(blockBoxGeo, MatLibrary[slot.blockType] || MatLibrary[BlockType.BLUE_WOOL]);
     bMesh.scale.set(0.32, 0.32, 0.32);
+    bMesh.position.y = 0.17; // cube rests on the palm, grip at its base
     bMesh.rotation.set(0.35, 0.65, -0.15);
     target.add(bMesh);
   } else if (slot.type === 'tool' && (slot.toolType === 'pickaxe' || slot.toolType === 'shovel')) {
@@ -4120,11 +4369,13 @@ function buildHeldItem(target, slot = player.inventory[player.selectedSlot], swo
     stem.position.y = 0.19; stem.rotation.z = 0.25; apple.add(stem);
     const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), phongMat(0x3e9e4a, 20));
     leaf.scale.set(1.5, 0.35, 0.8); leaf.position.set(0.09, 0.22, 0); leaf.rotation.z = -0.5; apple.add(leaf);
+    apple.position.y = 0.16; // held from underneath, not speared on the glove
     target.add(apple);
   }
 }
 
 function updateInHandItem() {
+  bowVisuals.length = 0;
   const slot = displaySlot();
   const showHands = !inLobbyOrMenu(); // match: item or empty fist; lobby: nothing
   clearGroupObj(inHandGroup);
@@ -4188,6 +4439,20 @@ try {
       try { localStorage.setItem('bwLookSens', String(lookSensMult)); } catch (e) {}
     });
   }
+  const bSlider = document.getElementById('brightSlider');
+  const bLabel = document.getElementById('brightValue');
+  if (bSlider && bLabel) {
+    let bright = 0.8; // v1.4.7 default lower (too much lighting)
+    try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.5 && sv <= 1.3) bright = sv; } catch (e) {}
+    bSlider.value = bright;
+    bLabel.textContent = Math.round(bright * 100) + '%';
+    bSlider.addEventListener('input', () => {
+      bright = parseFloat(bSlider.value);
+      bLabel.textContent = Math.round(bright * 100) + '%';
+      try { localStorage.setItem('bwBrightness', String(bright)); } catch (e) {}
+      if (window.__bwGraphics && window.__bwGraphics.setBrightness) window.__bwGraphics.setBrightness(bright);
+    });
+  }
 }
 
 let isMining = false;
@@ -4221,6 +4486,13 @@ let miningTarget = null;
 let lastWTap = 0, sprintTap = false, wHeldTime = 0; // double-tap / hold W sprint state
 
 document.addEventListener('keydown', e => {
+  // Typing in chat/shop inputs must never drive the character.
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
+      (document.activeElement && document.activeElement.isContentEditable)) return;
+  // Held Space = bunny-hop; never let it scroll the page or re-click a
+  // focused UI button (which also stole the jump).
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   keys[e.code] = true;
 
   // Double-tap W to sprint
@@ -4374,7 +4646,7 @@ function setupMobileControls() {
       else if (key === 'shop') { toggleShop(true); }
       else mobileInput[key] = true;
     }, { passive: false });
-    const end = () => { if (key === 'jump') mobileInput.jump = false; else if (hold !== false) mobileInput[key] = false; };
+    const end = () => { if (key === 'jump') mobileInput.jump = false; else if (key === 'attack') { window.__atkHeld = false; isMining = false; } else if (hold !== false) mobileInput[key] = false; };
     el.addEventListener('touchend', e => { e.preventDefault(); end(); }, { passive: false });
     // a cancelled touch never fires touchend; without this a held button sticks on
     el.addEventListener('touchcancel', end);
@@ -4389,23 +4661,19 @@ function setupMobileControls() {
 function doMobilePlace() {
   if (player.dead || !gameRunning) return;
   player.swingTimer = 0.2;
+  const mSlot = player.inventory[player.selectedSlot];
+  if (mSlot && mSlot.type === 'utility' && (mSlot.util === 'bow' || mSlot.util === 'crossbow')) {
+    if (startBowDraw(mSlot.util)) { bowDraw.t = 0.75; releaseBowDraw(); } // tap = 3/4 charge shot
+    return;
+  }
   tryPlaceOrInteract();
   // PC clears this on right-mouse-up; a tap has no up event the game sees.
   if (player.isBlocking) setTimeout(() => { player.isBlocking = false; }, 250);
 }
 
 function doMobileAttack() {
-  if (player.dead || !gameRunning) return;
-  const slot = player.inventory[player.selectedSlot];
-  const isSword = slot && slot.type === 'weapon';
-  player.swingCombo = isSword ? (player.swingCombo + 1) % 3 : 0;
-  player.swingDuration = player.swingCombo === 2 ? 0.28 : 0.22;
-  player.swingTimer = player.swingDuration;
-  if (isSword) triggerSwordSlash(player.swingCombo, false);
-  sfx.playSwing();
-  // Same path as the PC left click; the old call was to a function that does
-  // not exist, which threw before any hit or mining was registered.
-  tryAttackOrStartMine();
+  window.__atkHeld = true;
+  doSwingAttack();
 }
 
 // Apply mobile look input to camera each frame
@@ -4419,6 +4687,7 @@ function applyMobileLook() {
 }
 
 document.addEventListener('keyup', e => {
+  if (e.code === 'Space') e.preventDefault();
   keys[e.code] = false;
   if (e.code === 'KeyW') sprintTap = false;
 });
@@ -4426,8 +4695,10 @@ document.addEventListener('keyup', e => {
 window.addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
   sprintTap = false;
+  window.__atkHeld = false;
   isMining = false;
   player.isBlocking = false;
+  if (typeof cancelBowDraw === 'function') cancelBowDraw();
 });
 
 document.addEventListener('wheel', e => {
@@ -4501,6 +4772,26 @@ document.addEventListener('mousemove', e => {
   window.addEventListener('resize', apply);
 })();
 
+function doSwingAttack() {
+  if (!gameRunning || player.dead || shopOpen) return;
+  if (typeof matchChatOpen !== 'undefined' && matchChatOpen) return;
+  const slot = player.inventory[player.selectedSlot];
+  const isSword = slot && slot.type === 'weapon';
+  const charge = attackCharge();
+  const isCrit = !player.onGround && player.vel.y < -0.2 && charge > 0.85;
+  if (isSword && charge > 0.35) {
+    player.swingCombo = isCrit ? 2 : (player.swingCombo + 1) % 3;
+    player.swingDuration = player.swingCombo === 2 ? 0.28 : 0.22;
+    player.swingTimer = player.swingDuration;
+    triggerSwordSlash(player.swingCombo, isCrit);
+  } else {
+    // weak/spam swing: small, clean, no slash trail, combo does not advance
+    player.swingDuration = 0.14;
+    player.swingTimer = 0.14;
+  }
+  sfx.playSwing();
+  tryAttackOrStartMine();
+}
 canvas.addEventListener('mousedown', e => {
   if (document.pointerLockElement !== canvas) {
     try { canvas.requestPointerLock(); } catch (_) {}
@@ -4508,37 +4799,27 @@ canvas.addEventListener('mousedown', e => {
   sfx.init();
 
   if (e.button === 0) {
-    const slot = player.inventory[player.selectedSlot];
-    const isSword = slot && slot.type === 'weapon';
-    const isCrit = !player.onGround && player.vel.y < -0.2;
-    if (isSword) {
-      player.swingCombo = isCrit ? 2 : (player.swingCombo + 1) % 3;
-      player.swingDuration = player.swingCombo === 2 ? 0.28 : 0.22;
-      player.swingTimer = player.swingDuration;
-      triggerSwordSlash(player.swingCombo, isCrit);
-    } else {
-      player.swingDuration = 0.20;
-      player.swingTimer = 0.20;
-    }
-    sfx.playSwing();
-    tryAttackOrStartMine();
+    window.__atkHeld = true;
+    doSwingAttack();
   } else if (e.button === 2) {
     e.preventDefault();
     tryPlaceOrInteract();
     // hold-place: keep placing while held (bridging feel), 4.5/s
     clearInterval(window.__holdPlace);
-    window.__holdPlace = setInterval(() => { if (gameRunning && !player.dead) tryPlaceOrInteract(); }, 220);
+    window.__holdPlace = setInterval(() => { if (gameRunning && !player.dead && !bowDraw.active && !shopOpen) tryPlaceOrInteract(); }, 180);
   }
 });
 
 canvas.addEventListener('mouseup', e => {
   if (e.button === 0) {
+    window.__atkHeld = false;
     isMining = false;
     miningProgress = 0;
     document.getElementById('breakProgress').style.display = 'none';
   } else if (e.button === 2) {
     player.isBlocking = false;
     clearInterval(window.__holdPlace);
+    releaseBowDraw(); // letting go of right-click fires the drawn bow
   }
 });
 
@@ -4560,8 +4841,8 @@ function getRaycastHit() {
   const targets = [];
   if (!bot.dead && bot.mesh) targets.push(bot.mesh);
   if (shopkeeperMesh) targets.push(shopkeeperMesh);
-  if (player.bedAlive && blueBedMesh) targets.push(blueBedMesh);
-  if (bot.bedAlive && redBedMesh) targets.push(redBedMesh);
+  if (bot.bedAlive && bedMeshFor(enemyTeam())) targets.push(bedMeshFor(enemyTeam()));
+  if (player.bedAlive && bedMeshFor(ownTeam())) targets.push(bedMeshFor(ownTeam())); // so own-bed clicks can say why
   remotePlayers.forEach((rp) => { if (rp.mesh && rp.mesh.visible) targets.push(rp.mesh); });
 
   let best = null;
@@ -4636,18 +4917,18 @@ function tryAttackOrStartMine() {
   { const _sl = player.inventory[player.selectedSlot];
   if (_sl && _sl.type === 'utility' && (_sl.util === 'spear' || _sl.util === 'kb_stick')) {
     const reach = _sl.util === 'spear' ? 5.2 : 3.6;
-    if (performance.now() < (player.__spearCd || 0)) return; player.__spearCd = performance.now() + 650; // spear: long reach, slow, lower DPS than sword
+    const _mult = consumeAttack(_sl);
     player.swingTimer = 0.34; player.swingDuration = 0.34; // thrust animation
     const aimed = (pos) => { const to = pos.clone().sub(player.pos); const d = to.length();
       return d < reach && (d < 1.2 || to.normalize().dot(lookDir()) > 0.45); };
     if (isMultiplayer && wsConnected) {
       let best = null, bestD = 1e9;
       remotePlayers.forEach((rp, id) => { if (rp.pos && aimed(rp.pos)) { const d = player.pos.distanceTo(rp.pos); if (d < bestD) { bestD = d; best = id; } } });
-      if (best) { sendGameAction('ATTACK', { targetId: best, damage: _sl.util === 'spear' ? 14 : 4, knockback: _sl.util === 'spear' ? 10 : 17 });
+      if (best) { sendGameAction('ATTACK', { targetId: best, damage: Math.round((_sl.util === 'spear' ? 28 : 8) * _mult), knockback: (_sl.util === 'spear' ? 10 : 17) * (0.4 + 0.6 * _mult) });
         sfx.playHit(); showToast(_sl.util === 'spear' ? 'Spear thrust!' : 'LAUNCHED!'); return; }
     } else if (bot && !bot.dead && aimed(bot.pos)) {
       const pRed = [0,0.2,0.4,0.6][bot.armorTier] || 0;
-      bot.hp -= Math.round((_sl.util === 'spear' ? 14 : 4) * (1 - pRed)); bot.hitFlash = 0.2;
+      bot.hp -= Math.round((_sl.util === 'spear' ? 28 : 8) * _mult * (1 - pRed)); bot.hitFlash = 0.2;
       bot.vel.add(bot.pos.clone().sub(player.pos).setY(0.45).normalize().multiplyScalar(_sl.util === 'spear' ? 10 : 17));
       sfx.playHit(); showToast(_sl.util === 'spear' ? 'Spear thrust!' : 'LAUNCHED!');
       if (bot.hp <= 0) handleBotDeath(); return; } } }
@@ -4655,12 +4936,8 @@ function tryAttackOrStartMine() {
   if (!hit) return;
 
   // 1. Attack Bot (single player) OR Attack Remote Player (multiplayer)
-  if (!bot.dead && bot.mesh && entityHit(bot.mesh, hit)) {
-    let dmg = 20;
-    if (player.swordTier === 2) dmg = 30;
-    else if (player.swordTier === 3) dmg = 45;
-    else if (player.swordTier === 4) dmg = 65;
-    if (player.sharpness > 0) dmg += player.sharpness * 6;
+  if (!isMultiplayer && !bot.dead && bot.mesh && entityHit(bot.mesh, hit)) {
+    const dmg = Math.round(swordDamage(player.swordTier, player.sharpness) * consumeAttack(player.inventory[player.selectedSlot]));
 
     let pRed = bot.armorTier === 1 ? 0.2 : (bot.armorTier === 2 ? 0.4 : (bot.armorTier === 3 ? 0.6 : 0));
     const finalDmg = Math.round(dmg * (1 - pRed));
@@ -4686,11 +4963,7 @@ function tryAttackOrStartMine() {
   if (isMultiplayer && wsConnected) {
     remotePlayers.forEach((remotePlayer, remotePlayerId) => {
       if (remotePlayer.mesh && entityHit(remotePlayer.mesh, hit)) {
-        let dmg = 20;
-        if (player.swordTier === 2) dmg = 30;
-        else if (player.swordTier === 3) dmg = 45;
-        else if (player.swordTier === 4) dmg = 65;
-        if (player.sharpness > 0) dmg += player.sharpness * 6;
+        const dmg = Math.round(swordDamage(player.swordTier, player.sharpness) * consumeAttack(player.inventory[player.selectedSlot]));
 
         // Send attack to server
         sendGameAction('ATTACK', {
@@ -4714,23 +4987,20 @@ function tryAttackOrStartMine() {
   miningProgress = 0;
   document.getElementById('breakProgress').style.display = 'block';
 
-  // Check if hitting enemy bed
-  if (isMultiplayer) {
-    // In multiplayer, we check both beds
-    const isBlueTeam = myTeam === 'blue';
-    const enemyBed = isBlueTeam ? redBedMesh : blueBedMesh;
-    const enemyBedAlive = isBlueTeam ? bot.bedAlive : player.bedAlive;
-
-    if (enemyBedAlive && enemyBed && entityHit(enemyBed, hit)) {
-      miningTarget = { isBed: true, isRed: !isBlueTeam };
-      return;
-    }
-  } else {
-    // Single player
-    if (bot.bedAlive && redBedMesh && entityHit(redBedMesh, hit)) {
-      miningTarget = { isBed: true, isRed: true };
-      return;
-    }
+  const oBed = bedMeshFor(ownTeam());
+  if (player.bedAlive && oBed && entityHit(oBed, hit)) {
+    showToast('You cannot break your own bed');
+    isMining = false;
+    document.getElementById('breakProgress').style.display = 'none';
+    return;
+  }
+  // Check if hitting the ENEMY bed (own bed is never mineable). The target
+  // carries the bed's OWNING team so destruction is attributed correctly.
+  const eTeam = enemyTeam();
+  const eBed = bedMeshFor(eTeam);
+  if (bot.bedAlive && eBed && entityHit(eBed, hit)) {
+    miningTarget = { isBed: true, team: eTeam, isRed: eTeam === 'red' };
+    return;
   }
 
   // Block hit — the voxel DDA result carries grid coords directly, no need to
@@ -4741,14 +5011,188 @@ function tryAttackOrStartMine() {
 }
 
 
+
+/* ===== TNT / bow / arrow models + effects (original assets) ===== */
+function buildTntModel(size) {
+  const side = new THREE.MeshLambertMaterial({ map: texTntSide });
+  const top = new THREE.MeshLambertMaterial({ map: texTntTop });
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), [side, side, top, top, side, side]);
+  g.add(box);
+  // fuse cord on top
+  const fuse = new THREE.Mesh(new THREE.CylinderGeometry(size*0.035, size*0.05, size*0.3, 5),
+    new THREE.MeshLambertMaterial({ color: 0x44403c }));
+  fuse.position.y = size * 0.62; fuse.rotation.z = 0.35; g.add(fuse);
+  g.userData.box = box;
+  return g;
+}
+function buildArrowModel(len) {
+  len = len || 0.78;
+  const g = new THREE.Group(); // +Z = tip direction
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 6),
+    new THREE.MeshLambertMaterial({ color: 0xb08954 }));
+  shaft.rotation.x = Math.PI/2; g.add(shaft);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 4),
+    new THREE.MeshLambertMaterial({ color: 0xd7dee8 }));
+  tip.scale.z = 0.45; tip.rotation.x = Math.PI/2; tip.position.z = len/2 + 0.07; g.add(tip);
+  const finMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+  for (let i=0;i<3;i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.11, 0.18), finMat);
+    fin.position.z = -len/2 + 0.09;
+    const holder = new THREE.Group(); holder.rotation.z = i * Math.PI*2/3;
+    fin.position.y = 0.05; holder.add(fin); g.add(holder);
+  }
+  return g;
+}
+function buildBowModel(isCrossbow) {
+  // Bow in XY plane, grip at origin, limbs curve toward -Z (string side +Z back)
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: isCrossbow ? 0x6b4423 : 0x8a5a33 });
+  const darkWood = new THREE.MeshLambertMaterial({ color: 0x5f3d22 });
+  const limbs = [];
+  if (isCrossbow) {
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.85), darkWood);
+    stock.position.set(0, 0, -0.05); g.add(stock);
+    [-1,1].forEach(sd => {
+      const limb = new THREE.Group(); limb.position.set(0, 0.03, -0.38);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.045, 0.06), wood);
+      seg.position.x = 0.25 * sd; limb.add(seg); limb.rotation.y = -0.35 * sd;
+      g.add(limb); limbs.push(limb);
+    });
+  } else {
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.09), darkWood);
+    g.add(grip);
+    [-1,1].forEach(sd => { // sd=+1 top limb, -1 bottom
+      const limb = new THREE.Group();
+      let px = 0, py = 0.12 * sd, pz = 0, ang = 0;
+      const segs = [[0.34,0.05],[0.32,0.14],[0.26,0.28]]; // length, extra curve
+      segs.forEach(([len, curve], i) => {
+        ang += curve;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.055 - i*0.01, len, 0.045), wood);
+        const dy = Math.cos(ang) * len/2, dz = -Math.sin(ang) * len/2;
+        seg.position.set(px, py + dy * sd, pz + dz);
+        seg.rotation.x = ang * sd;
+        limb.add(seg);
+        py += Math.cos(ang) * len * sd; pz -= Math.sin(ang) * len;
+      });
+      limb.userData.tip = new THREE.Vector3(0, py, pz);
+      g.add(limb); limbs.push(limb);
+    });
+  }
+  // string: two thin cylinders re-aimed every frame by setBowDraw
+  const stringMat = new THREE.MeshBasicMaterial({ color: 0xe7e5e4 });
+  const mkString = () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,1,4), stringMat); g.add(m); return m; };
+  const arrow = buildArrowModel(0.85);
+  arrow.rotation.y = Math.PI; // tip toward -Z (away from archer)
+  arrow.visible = false; g.add(arrow);
+  g.userData.bow = { group: g, limbs, stringA: mkString(), stringB: mkString(), arrow, isCrossbow: !!isCrossbow, draw: 0 };
+  setBowDraw(g.userData.bow, 0, false);
+  return g;
+}
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _up = new THREE.Vector3(0,1,0);
+function aimCylinder(mesh, a, b) {
+  _v1.addVectors(a, b).multiplyScalar(0.5); mesh.position.copy(_v1);
+  _v2.subVectors(b, a); const len = Math.max(0.001, _v2.length());
+  mesh.scale.set(1, len, 1);
+  mesh.quaternion.setFromUnitVectors(_up, _v2.normalize());
+}
+function setBowDraw(bow, draw, showArrow) {
+  // draw 0..1 (Minecraft stages ~0.33/0.66/1.0). String pulled toward +Z,
+  // limbs flex, nocked arrow slides back with the string.
+  bow.draw = draw;
+  const pull = draw * (bow.isCrossbow ? 0.3 : 0.42);
+  let tipA, tipB, nock;
+  if (bow.isCrossbow) {
+    tipA = new THREE.Vector3(-0.48, 0.03, -0.55); tipB = new THREE.Vector3(0.48, 0.03, -0.55);
+    nock = new THREE.Vector3(0, 0.06, -0.35 + pull);
+    bow.limbs[0].rotation.y = 0.35 + draw * 0.25; bow.limbs[1].rotation.y = -0.35 - draw * 0.25;
+    bow.arrow.position.set(0, 0.08, nock.z - 0.42);
+  } else {
+    bow.limbs[0].rotation.x = -draw * 0.16; bow.limbs[1].rotation.x = draw * 0.16;
+    tipA = bow.limbs[1].userData.tip.clone(); tipB = bow.limbs[0].userData.tip.clone();
+    // string rest in the limb-tip plane; pull moves nock back toward archer (+Z)
+    nock = new THREE.Vector3(0, 0, tipA.z + pull);
+    bow.arrow.position.set(0, 0, nock.z - 0.40);
+  }
+  aimCylinder(bow.stringA, tipA, nock);
+  aimCylinder(bow.stringB, nock, tipB);
+  bow.arrow.visible = !!showArrow;
+}
+// Minecraft bow charge: full power at 1.0s hold, power=(f^2+2f)/3
+function bowChargePower(holdSec) {
+  const f = Math.min(1, Math.max(0, holdSec / 1.0));
+  return Math.min(1, (f * f + 2 * f) / 3);
+}
+const bowDraw = { active: false, t: 0, kind: 'bow' };
+function startBowDraw(kind) {
+  const arrows = player.inventory.find(s2 => s2 && s2.util === 'arrows');
+  if (!arrows || arrows.count <= 0) { showToast('🏹 No arrows! Buy Arrows in shop'); return false; }
+  bowDraw.active = true; bowDraw.t = 0; bowDraw.kind = kind;
+  return true;
+}
+function cancelBowDraw() {
+  bowDraw.active = false; bowDraw.t = 0;
+  bowVisuals.forEach(b => setBowDraw(b, 0, false));
+}
+function releaseBowDraw() {
+  if (!bowDraw.active) return;
+  const kind = bowDraw.kind, hold = bowDraw.t;
+  cancelBowDraw();
+  const power = bowChargePower(kind === 'crossbow' ? hold * 1.5 : hold);
+  if (power < 0.1) return; // too weak: Minecraft just lowers the bow, no arrow spent
+  const arrows = player.inventory.find(s2 => s2 && s2.util === 'arrows');
+  if (!arrows || arrows.count <= 0) return;
+  arrows.count--; if (arrows.count <= 0) player.inventory[player.inventory.indexOf(arrows)] = null;
+  const speed = kind === 'crossbow' ? 18 + power * 42 : 12 + power * 38;
+  const dmg = Math.round((kind === 'crossbow' ? 12 + power * 52 : 8 + power * 40) * (power >= 0.99 ? 1.25 : 1));
+  player.__atkCdDur = 0.5; player.__atkCdUntil = performance.now() / 1000 + 0.5;
+  launchProjectile(kind === 'crossbow' ? 'bolt' : 'arrow', speed, 0xe5e7eb, 0.09, { power, dmg });
+  sfx.playBowShoot(power);
+  if (isMultiplayer && wsConnected) sendGameAction('UTILITY_USE', { util: kind });
+  updateHUD();
+}
+/* explosion / arrow FX: pooled-ish, capped, low-spec */
+const fxSprites = [];
+function spawnFxSprite(pos, color, size, life, grow, opacity) {
+  if (fxSprites.length > 60) return;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  m.position.copy(pos); m.scale.setScalar(size); scene.add(m);
+  fxSprites.push({ mesh: m, t: 0, life, grow, o0: opacity });
+}
+function spawnShockwave(pos, radius) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+  m.rotation.x = -Math.PI/2; m.position.copy(pos).y += 0.15; scene.add(m);
+  fxSprites.push({ mesh: m, t: 0, life: 0.45, grow: radius / 0.45, o0: 0.85, ring: true });
+}
+function updateFxSprites(dt) {
+  for (let i = fxSprites.length - 1; i >= 0; i--) { const f = fxSprites[i]; f.t += dt;
+    if (f.t >= f.life) { scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.material.dispose(); fxSprites.splice(i,1); continue; }
+    const k = f.t / f.life;
+    f.mesh.scale.setScalar(Math.max(0.01, f.mesh.scale.x + f.grow * dt));
+    f.mesh.material.opacity = f.o0 * (1 - k);
+    if (!f.ring) f.mesh.position.y += dt * 1.2; // smoke/fire rises
+  }
+}
+
 /* ===== v1.4 utility items engine ===== */
 const projectiles = []; const activeTnts = []; const waterZones = [];
 player.jumpBoostUntil = 0; player.speedBoostUntil = 0;
 function lookDir() { const d = new THREE.Vector3(); camera.getWorldDirection(d); return d; }
 function consumeSlot(slot) { slot.count--; if (slot.count <= 0) player.inventory[player.selectedSlot] = null; updateInHandItem(); updateHUD(); }
 function explodeAt(pos, radius, dmg, kb) {
+  // Explosion animation: white-hot flash, fireball, smoke, shockwave ring,
+  // debris burst, camera shake scaled by distance, boom sound.
+  spawnFxSprite(pos.clone(), 0xfff7d6, radius * 0.55, 0.16, radius * 5.5, 0.95);
+  spawnFxSprite(pos.clone(), 0xf97316, radius * 0.7, 0.42, radius * 3.4, 0.8);
+  spawnFxSprite(pos.clone().add(new THREE.Vector3(0, radius*0.3, 0)), 0x44403c, radius * 0.8, 0.95, radius * 1.5, 0.5);
+  spawnShockwave(pos.clone(), radius * 1.7);
   spawnBreakParticles(pos.clone(), 0xf97316, 42); spawnBreakParticles(pos.clone(), 0x374151, 24);
-  sfx.playBreak(); sfx.playHurt();
+  spawnBreakParticles(pos.clone(), 0xfbbf24, 18);
+  sfx.playExplosion();
+  const distToPlayer = player && player.pos ? player.pos.distanceTo(pos) : 99;
+  if (distToPlayer < radius + 9) triggerShake(Math.min(0.5, 2.2 / Math.max(2, distToPlayer)), 0.5);
   for (let x = Math.floor(pos.x-radius); x <= pos.x+radius; x++)
    for (let y = Math.floor(pos.y-radius); y <= pos.y+radius; y++)
     for (let z = Math.floor(pos.z-radius); z <= pos.z+radius; z++) {
@@ -4767,18 +5211,30 @@ function explodeAt(pos, radius, dmg, kb) {
   if (isMultiplayer && wsConnected) sendGameAction('UTILITY_USE', { util: 'explode', x: pos.x, y: pos.y, z: pos.z });
 }
 
-function launchProjectile(kind, speed, color, size) {
-  const m = (kind === 'spear' || kind === 'arrow' || kind === 'bolt')
-    ? new THREE.Group() : new THREE.Mesh(new THREE.SphereGeometry(size, 10, 10), new THREE.MeshBasicMaterial({ color }));
-  if (m.isGroup) { const shaft = new THREE.Mesh(new THREE.CylinderGeometry(size*0.35, size*0.35, kind==='spear'?1.15:0.7, 6),
-      new THREE.MeshBasicMaterial({ color: kind==='spear' ? 0x92400e : color }));
+function launchProjectile(kind, speed, color, size, opts) {
+  opts = opts || {};
+  let m;
+  if (kind === 'arrow' || kind === 'bolt') m = buildArrowModel(kind === 'bolt' ? 0.62 : 0.85);
+  else if (kind === 'spear') { m = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(size*0.35, size*0.35, 1.15, 6),
+      new THREE.MeshBasicMaterial({ color: 0x92400e }));
     shaft.rotation.x = Math.PI/2; m.add(shaft);
     const tip = new THREE.Mesh(new THREE.ConeGeometry(size*0.9, 0.3, 6), new THREE.MeshBasicMaterial({ color }));
-    tip.rotation.x = Math.PI/2; tip.position.z = kind==='spear' ? 0.72 : 0.5; m.add(tip); }
-  m.position.copy(player.pos).add(new THREE.Vector3(0, 1.55, 0)).add(lookDir().multiplyScalar(0.6));
+    tip.rotation.x = Math.PI/2; tip.position.z = 0.72; m.add(tip);
+  } else m = new THREE.Mesh(new THREE.SphereGeometry(size, 10, 10), new THREE.MeshBasicMaterial({ color }));
+  const dir = lookDir();
+  // Minecraft: weak shots wobble, full-charge shots fly true
+  if ((kind === 'arrow' || kind === 'bolt') && opts.power != null && opts.power < 0.99) {
+    const spread = (1 - opts.power) * 0.035;
+    dir.x += (Math.random()-0.5) * 2 * spread; dir.y += (Math.random()-0.5) * 2 * spread;
+    dir.z += (Math.random()-0.5) * 2 * spread; dir.normalize();
+  }
+  m.position.copy(player.pos).add(new THREE.Vector3(0, 1.55, 0)).add(dir.clone().multiplyScalar(0.6));
+  if (m.isGroup) m.lookAt(m.position.clone().add(dir));
   scene.add(m);
-  projectiles.push({ kind, mesh: m, vel: lookDir().multiplyScalar(speed), life: 6, trail: [] });
-  sfx.playHit();
+  projectiles.push({ kind, mesh: m, vel: dir.multiplyScalar(speed), life: 6, trail: [],
+    dmg: opts.dmg, power: opts.power, trailT: 0 });
+  if (kind !== 'arrow' && kind !== 'bolt') sfx.playHit();
 }
 function useUtilityItem(slot) {
   const u = slot.util; const now = performance.now();
@@ -4788,11 +5244,8 @@ function useUtilityItem(slot) {
     case 'pearl': launchProjectile('pearl', 24, 0xa855f7, 0.16); break;
     case 'bridge_egg': launchProjectile('bridge_egg', 20, 0xfde68a, 0.18); break;
     case 'bow': case 'crossbow': {
-      const arrows = player.inventory.find(s2 => s2 && s2.util === 'arrows');
-      if (!arrows || arrows.count <= 0) { showToast('🏹 No arrows! Buy Arrows in shop'); return; }
-      arrows.count--; if (arrows.count <= 0) player.inventory[player.inventory.indexOf(arrows)] = null;
-      launchProjectile(u === 'bow' ? 'arrow' : 'bolt', u === 'bow' ? 34 : 46, 0xe5e7eb, 0.09);
-      updateHUD(); return; }
+      // Hold right-click to draw (string pulls, charge builds), release to shoot.
+      startBowDraw(u); return; }
     case 'arrows': showToast('➶ Arrows are ammo — equip Bow/Crossbow'); return;
     case 'kb_stick': showToast('🥢 Left-click to launch enemies'); return;
     case 'spear': { // right-click THROW: fast spear projectile, consumed
@@ -4802,10 +5255,11 @@ function useUtilityItem(slot) {
     case 'speed_potion': player.speedBoostUntil = now + 45000; showToast('⚡ Speed boost 45s!'); break;
     case 'tnt': { const hit = getRaycastHit(); if (!hit) { showToast('Aim at a block to place TNT'); return; }
       const pos = new THREE.Vector3(hit.gx + 0.5, hit.gy + 1.5, hit.gz + 0.5);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.9,0.9),
-        new THREE.MeshLambertMaterial({ color: 0xdc2626 }));
+      const m = buildTntModel(0.95);
       m.position.copy(pos); scene.add(m);
-      activeTnts.push({ mesh: m, fuse: 2.4 }); showToast('🧨 TNT lit! RUN!'); break; }
+      // Minecraft primed TNT: ~4s fuse, flashes white faster and faster, swells
+      activeTnts.push({ mesh: m, fuse: 4.0, fuseTotal: 4.0, hissT: 0 });
+      sfx.playFuse(); showToast('🧨 TNT lit! RUN!'); break; }
     case 'popup_tower': { const bx = Math.floor(player.pos.x), by = Math.floor(player.pos.y), bz = Math.floor(player.pos.z);
       for (let dy = 0; dy < 4; dy++) for (const [ox,oz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]])
         if (getBlock(bx+ox, by+dy, bz+oz) === BlockType.AIR) setBlock(bx+ox, by+dy, bz+oz, BlockType.BLUE_WOOL, false);
@@ -4831,38 +5285,69 @@ function useUtilityItem(slot) {
 }
 function updateUtility(dt) {
   const now = performance.now();
+  updateFxSprites(dt);
+  // Bow draw animation: charge builds while held, string+arrow pull back
+  if (bowDraw.active) {
+    bowDraw.t += dt;
+    const power = bowChargePower(bowDraw.kind === 'crossbow' ? bowDraw.t * 1.5 : bowDraw.t);
+    bowVisuals.forEach(b => setBowDraw(b, power, true));
+    if (player.dead || !gameRunning) cancelBowDraw();
+  }
   for (let i = projectiles.length - 1; i >= 0; i--) { const pr = projectiles[i];
-    pr.life -= dt; pr.vel.y -= (pr.kind === 'arrow' || pr.kind === 'bolt' ? 9 : 13) * dt;
+    pr.life -= dt;
+    // Minecraft arrow physics: strong gravity (arrow drop) + light air drag
+    pr.vel.y -= (pr.kind === 'arrow' || pr.kind === 'bolt' ? 18 : 13) * dt;
+    if (pr.kind === 'arrow' || pr.kind === 'bolt') pr.vel.multiplyScalar(Math.exp(-0.22 * dt));
     pr.mesh.position.addScaledVector(pr.vel, dt); if (pr.mesh.isGroup && pr.vel.lengthSq()>0.01) pr.mesh.lookAt(pr.mesh.position.clone().add(pr.vel));
+    // arrow trail: small fading puffs along the flight path
+    if (pr.kind === 'arrow' || pr.kind === 'bolt') { pr.trailT = (pr.trailT || 0) + dt;
+      if (pr.trailT > 0.03) { pr.trailT = 0;
+        spawnFxSprite(pr.mesh.position.clone(), pr.power >= 0.99 ? 0xfde68a : 0xe7e5e4, 0.05, 0.28, 0.25, 0.55); } }
     const p = pr.mesh.position;
     if (pr.kind === 'bridge_egg') { const gx = Math.floor(p.x), gy = Math.floor(p.y) - 1, gz = Math.floor(p.z);
       if (getBlock(gx, gy, gz) === BlockType.AIR) setBlock(gx, gy, gz, BlockType.BLUE_WOOL, false); }
     let hitBlock = getBlock(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) !== BlockType.AIR;
     let hitBot = bot && !bot.dead && !isMultiplayer && p.distanceTo(bot.pos.clone().add(new THREE.Vector3(0,1,0))) < 1.1;
     if (pr.life <= 0 || hitBlock || hitBot || p.y < -20) {
-      if (pr.kind === 'fireball' || pr.kind === 'bot_fireball') explodeAt(p.clone(), 2.6, 34, 13);
+      if (pr.kind === 'fireball' || pr.kind === 'bot_fireball') explodeAt(p.clone(), 2.6, 68, 13);
       else if (pr.kind === 'pearl' && p.y > -20) { player.pos.set(p.x, Math.max(p.y, 1.2), p.z); player.vel.set(0,0,0);
         spawnBreakParticles(p.clone(), 0xa855f7, 24); showToast('🟣 Teleported!'); }
       else if (pr.kind === 'spear' && hitBot) {
-        bot.hp -= 26; bot.vel.add(pr.vel.clone().setY(0.3).normalize().multiplyScalar(9));
+        bot.hp -= 52; bot.vel.add(pr.vel.clone().setY(0.3).normalize().multiplyScalar(9));
         showToast('🔱 Spear hit!'); if (bot.hp <= 0) handleBotDeath(); }
       else if ((pr.kind === 'arrow' || pr.kind === 'bolt') && hitBot) {
-        bot.hp -= pr.kind === 'bolt' ? 30 : 20;
-        bot.vel.add(pr.vel.clone().setY(0.3).normalize().multiplyScalar(7));
-        showToast('🏹 Hit!'); if (bot.hp <= 0) handleBotDeath(); }
+        const dmg = pr.dmg != null ? pr.dmg : (pr.kind === 'bolt' ? 60 : 40);
+        bot.hp -= dmg;
+        bot.vel.add(pr.vel.clone().setY(0.3).normalize().multiplyScalar(4 + 5 * (pr.power || 0.5)));
+        spawnBreakParticles(p.clone(), 0xef4444, 12);
+        sfx.playArrowHit();
+        showToast(pr.power >= 0.99 ? '🏹 Critical hit! ' + dmg : '🏹 Hit! ' + dmg);
+        if (bot.hp <= 0) handleBotDeath(); }
+      else if ((pr.kind === 'arrow' || pr.kind === 'bolt') && hitBlock) {
+        spawnBreakParticles(p.clone(), 0xd6c9a8, 6); sfx.playArrowHit(); }
       scene.remove(pr.mesh); projectiles.splice(i, 1);
     } }
   for (let i = activeTnts.length - 1; i >= 0; i--) { const t = activeTnts[i];
-    t.fuse -= dt; const blink = Math.floor(t.fuse * 6) % 2 === 0;
-    t.mesh.material.color.setHex(blink ? 0xffffff : 0xdc2626);
-    t.mesh.scale.setScalar(1 + Math.max(0, 0.4 - t.fuse) * 0.5);
-    if (t.fuse <= 0) { explodeAt(t.mesh.position.clone(), 3.2, 46, 15); scene.remove(t.mesh); activeTnts.splice(i,1); } }
+    t.fuse -= dt;
+    const frac = Math.max(0, t.fuse / (t.fuseTotal || 4));
+    // primed TNT animation: white flash blink speeds up as fuse burns down,
+    // block swells, fuse sparks + hiss, small hop near the end
+    const blinkRate = 2 + (1 - frac) * 14;
+    const blink = Math.floor(t.fuse * blinkRate) % 2 === 0;
+    const box = t.mesh.userData.box;
+    if (box) box.material.forEach(mt => { mt.emissive && mt.emissive.setHex(blink ? 0xffffff : 0x000000); });
+    t.mesh.scale.setScalar(1 + (1 - frac) * 0.12 + (t.fuse < 0.35 ? (0.35 - t.fuse) * 0.55 : 0));
+    t.hissT = (t.hissT || 0) + dt;
+    if (t.hissT > 0.22) { t.hissT = 0; sfx.playFuse();
+      spawnFxSprite(t.mesh.position.clone().add(new THREE.Vector3(0, 0.65, 0)), 0xfbbf24, 0.09, 0.3, 0.5, 0.9);
+      spawnBreakParticles(t.mesh.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 0xf97316, 3); }
+    if (t.fuse <= 0) { explodeAt(t.mesh.position.clone(), 3.2, 92, 15); scene.remove(t.mesh); activeTnts.splice(i,1); } }
   for (let i = waterZones.length - 1; i >= 0; i--) { const w = waterZones[i];
     if (now > w.until) { scene.remove(w.mesh); waterZones.splice(i,1); continue; }
     if (Math.abs(player.pos.x - w.pos.x) < 1.8 && Math.abs(player.pos.z - w.pos.z) < 1.8 &&
         player.pos.y < w.pos.y + 1.4 && player.vel.y < -2) { player.vel.y = -2; player.onGround = true; } }
 }
-window.__bwUtil = { useUtilityItem, updateUtility, projectiles, activeTnts };
+window.__bwUtil = { useUtilityItem, updateUtility, projectiles, activeTnts, bowChargePower, startBowDraw, releaseBowDraw, cancelBowDraw, buildTntModel, buildBowModel, buildArrowModel, setBowDraw };
 
 function tryPlaceOrInteract() {
   const hit = getRaycastHit();
@@ -4881,10 +5366,10 @@ function tryPlaceOrInteract() {
   }
 
   if (slot.type === 'consume' && slot.name === 'G-Apple') {
-    player.hp = Math.min(player.maxHp, player.hp + 45);
+    player.hp = Math.min(player.maxHp, player.hp + 90);
     player.eatTimer = 1.2; spawnBreakParticles(player.pos.clone().add(new THREE.Vector3(0,1.5,0)), 0xf5c542, 18);
     sfx.playBuy();
-    showToast('CONSUMED GOLDEN APPLE! +45 HP ❤️');
+    showToast('CONSUMED GOLDEN APPLE! +90 HP ❤️');
     slot.count--;
     if (slot.count <= 0) player.inventory[player.selectedSlot] = null;
     updateInHandItem();
@@ -4895,10 +5380,17 @@ function tryPlaceOrInteract() {
   if (slot.type === 'block' && hit && hit.point && hit.face) {
     if (slot.count <= 0) return;
 
-    const placePos = hit.point.clone().add(hit.face.normal.clone().multiplyScalar(0.5));
-    const gx = Math.floor(placePos.x);
-    const gy = Math.floor(placePos.y);
-    const gz = Math.floor(placePos.z);
+    // Exact adjacent cell: hit block + face normal. (Old point+0.5*floor landed
+    // in the wrong cell on negative faces / edges — blocks appeared offset.)
+    let gx, gy, gz;
+    if (hit.block) {
+      gx = hit.block.gx + Math.round(hit.face.normal.x);
+      gy = hit.block.gy + Math.round(hit.face.normal.y);
+      gz = hit.block.gz + Math.round(hit.face.normal.z);
+    } else {
+      const placePos = hit.point.clone().add(hit.face.normal.clone().multiplyScalar(0.5));
+      gx = Math.floor(placePos.x); gy = Math.floor(placePos.y); gz = Math.floor(placePos.z);
+    }
 
     // Cannot place inside player bounding box
     const pBox = getAABB(player.pos, player.isSneaking);
@@ -4997,64 +5489,80 @@ function updateBreakParticles(dt) {
   }
 }
 
-// Tool-vs-block breaking speed: axe chops wood, pickaxe mines stone-like
-// blocks, shears shred wool; higher tool tiers and Haste stack on top.
-function getBreakSpeed(blockType, item) {
-  let speed = 1.6;
-  if (item && item.type === 'tool') {
-    const tier = item.tier || 1;
-    const woodLike = blockType === BlockType.PLANKS;
-    const stoneLike = [BlockType.COBBLE, BlockType.STONE_BRICKS, BlockType.ENDSTONE,
-      BlockType.OBSIDIAN, BlockType.SANDSTONE, BlockType.DIAMOND_BLOCK, BlockType.EMERALD_BLOCK].includes(blockType);
-    const woolLike = blockType === BlockType.BLUE_WOOL || blockType === BlockType.RED_WOOL;
-    const dirtLike = [BlockType.DIRT, BlockType.GRASS, BlockType.SANDSTONE].includes(blockType);
-    if (item.toolType === 'shovel' && dirtLike) speed = 7.0;
-    else if (item.toolType === 'shears' && dirtLike) speed = 3.2;
-    else if (item.toolType === 'shovel' && woolLike) speed = 5.0;
-    else if (item.toolType === 'axe' && woodLike) speed = tier >= 2 ? 6.4 : 4.6;
-    else if (item.toolType === 'pickaxe' && stoneLike) speed = tier >= 3 ? 8.0 : tier >= 2 ? 5.6 : 4.0;
-    else if (item.toolType === 'shears' && woolLike) speed = 9.0;
-    else speed = 2.4;
-  }
-  return speed * (1 + 0.25 * (player.hasteLevel || 0));
+// ---- Tool-vs-block breaking system (v1.4.7, Minecraft/Bed Wars style) ----
+// Every block has a hardness; every tool has a breaking POWER per block
+// category. Break time (seconds) = hardness / power. Empty hand and normal
+// objects (sword/block/utility) are the weakest everywhere (power 1);
+// the right tool is much faster, the wrong tool stays slow.
+const BLOCK_CATEGORY = {
+  [BlockType.BLUE_WOOL]: 'wool', [BlockType.RED_WOOL]: 'wool',
+  [BlockType.PLANKS]: 'wood', [BlockType.LADDER]: 'wood',
+  [BlockType.COBBLE]: 'stone', [BlockType.STONE_BRICKS]: 'stone', [BlockType.SANDSTONE]: 'stone',
+  [BlockType.ENDSTONE]: 'hard', [BlockType.DIAMOND_BLOCK]: 'hard', [BlockType.EMERALD_BLOCK]: 'hard',
+  [BlockType.OBSIDIAN]: 'obsidian',
+  [BlockType.GRASS]: 'dirt', [BlockType.DIRT]: 'dirt',
+  [BlockType.GLASS]: 'glass'
+};
+// hardness = seconds to break at power 1 (empty hand)
+const BLOCK_HARDNESS = { wool: 1.6, glass: 0.6, dirt: 1.0, wood: 2.4,
+  stone: 3.2, hard: 5.0, obsidian: 12.0 };
+// power per tool type (arrays are by tier 1/2/3 where the tool has tiers)
+const TOOL_POWER = {
+  hand:    { wool: 1, wood: 1, stone: 1, hard: 1, obsidian: 1, dirt: 1, glass: 1 },
+  shears:  { wool: 10, wood: 1.2, stone: 1, hard: 1, obsidian: 1, dirt: 2, glass: 1 },
+  axe:     { wool: 2, wood: [5, 7, 9], stone: 1.2, hard: 1, obsidian: 1, dirt: 1.5, glass: 1 },
+  pickaxe: { wool: 1, wood: 1.5, stone: [4, 6, 8], hard: [3.5, 5.5, 7.5],
+             obsidian: [1.5, 2.5, 4], dirt: 1.2, glass: 1 },
+  shovel:  { wool: 2, wood: 1, stone: 1, hard: 1, obsidian: 1, dirt: 6, glass: 1 }
+};
+function getBreakPower(blockType, item) {
+  const cat = BLOCK_CATEGORY[blockType] || 'stone';
+  const table = (item && item.type === 'tool' && TOOL_POWER[item.toolType]) || TOOL_POWER.hand;
+  const v = table[cat] != null ? table[cat] : 1;
+  return Array.isArray(v) ? v[Math.min(3, Math.max(1, item.tier || 1)) - 1] : v;
+}
+function getBreakTime(blockType, item) { // seconds, before Haste
+  const cat = BLOCK_CATEGORY[blockType] || 'stone';
+  return (BLOCK_HARDNESS[cat] || 3.2) / getBreakPower(blockType, item);
+}
+function getBreakSpeed(blockType, item) { // progress per second (crack overlay)
+  return (1 / getBreakTime(blockType, item)) * (1 + 0.25 * (player.hasteLevel || 0));
 }
 
 function processMining(dt) {
   if (!isMining || !miningTarget) return;
 
   if (miningTarget.isBed) {
-    miningProgress += dt * 0.7; // ~3.5 seconds
+    const bedPower = Math.min(2.5, getBreakPower(BlockType.PLANKS, player.inventory[player.selectedSlot]));
+    miningProgress += dt * bedPower / 2.8; // bed: 2.8s by hand, ~1.1s with a good axe
     document.getElementById('breakProgress').style.setProperty('--p', Math.min(1, miningProgress));
     if (miningProgress >= 1.0) {
-      const isBlueTeam = myTeam === 'blue';
-      const enemyBed = isBlueTeam ? redBedMesh : blueBedMesh;
-
-      if (isBlueTeam) {
-        bot.bedAlive = false;
-      } else {
-        player.bedAlive = false;
-      }
+      // Attribute to the bed's OWNING team (recorded when mining started).
+      const bedTeam = miningTarget.team || enemyTeam();
+      const enemyBed = bedMeshFor(bedTeam);
+      setBedAliveFor(bedTeam, false); // enemy bed -> bot.bedAlive, never ours
 
       sfx.playBedDestroy();
       // Breaking animation: wool burst + screen shake
       if (enemyBed) {
-        const bedColor = isBlueTeam ? 0xdc2626 : 0x2563eb;
+        const bedColor = bedTeam === 'red' ? 0xdc2626 : 0x2563eb;
         spawnBreakParticles(enemyBed.position, bedColor, 28);
         spawnBreakParticles(enemyBed.position, 0x8b5e3c, 10);
         triggerShake(0.45, 0.45);
+        scene.remove(enemyBed);
+        if (bedTeam === 'blue') blueBedMesh = null; else redBedMesh = null;
       }
       // Free the destroyed team's reserved bed cells
-      if (isBlueTeam) bedCellsRed.clear(); else bedCellsBlue.clear();
-      scene.remove(enemyBed);
-      if (window.__qol) { window.__qol.banner('🛏️ BED DESTROYED!', (isBlueTeam ? 'RED' : 'BLUE') + ' can no longer respawn — finish them!', '#f87171'); window.__qol.feed('🛏️ You destroyed the ' + (isBlueTeam ? 'RED' : 'BLUE') + ' bed!'); }
-      document.getElementById(isBlueTeam ? 'sbRedBed' : 'sbBlueBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
+      if (bedTeam === 'red') bedCellsRed.clear(); else bedCellsBlue.clear();
+      if (window.__qol) { window.__qol.banner('🛏️ BED DESTROYED!', bedTeam.toUpperCase() + ' can no longer respawn — finish them!', '#f87171'); window.__qol.feed('🛏️ You destroyed the ' + bedTeam.toUpperCase() + ' bed!'); }
+      document.getElementById(bedTeam === 'red' ? 'sbRedBed' : 'sbBlueBed').innerHTML = '<span class="sb-dead">[X] BROKEN</span>';
 
       // Send bed destruction to server in multiplayer
       if (isMultiplayer && wsConnected) {
-        sendGameAction('BED_DESTROYED', { team: isBlueTeam ? 'red' : 'blue' });
+        sendGameAction('BED_DESTROYED', { team: bedTeam });
       }
 
-      isMining = false;
+      isMining = false; miningTarget = null; miningProgress = 0;
       document.getElementById('breakProgress').style.display = 'none';
     }
     return;
@@ -5092,7 +5600,7 @@ function processMining(dt) {
         });
       }
 
-      isMining = false;
+      isMining = false; miningTarget = null; miningProgress = 0;
       document.getElementById('breakProgress').style.display = 'none';
     }
   }
@@ -5137,108 +5645,99 @@ function updatePlayer(dt) {
   // Mobile look (touch pad)
   applyMobileLook();
 
-  // Sneak & Sprint flags — resolved once per frame, before the speed is picked,
-  // so walk and sprint cannot fight over the same frame.
-  if (isMobile) {
-    player.isSneaking = mobileInput.sneak;
-    player.isSprinting = mobileInput.sprint;
-  } else {
-    // A long hold on W also sprints, so a missed double-tap can never leave you stuck at walk speed
-    wHeldTime = keys['KeyW'] ? (wHeldTime + dt) : 0;
-    player.isSneaking = keys['ShiftLeft'] || keys['ShiftRight'];
-    player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap || wHeldTime > 0.75) && !player.isSneaking;
-  }
-
-  // Determine target speed based on state (ground vs air)
-  let targetSpeed;
-  let accelMult = 1.0;
-
-  if (player.onGround) {
-    // Ground movement
-    if (player.isSneaking) targetSpeed = SNEAK_SPEED;
-    else if (player.isSprinting) targetSpeed = SPRINT_SPEED;
-    else targetSpeed = WALK_SPEED;
-    accelMult = 1.0;
-  } else {
-    // Air movement - same max speed but reduced acceleration
-    if (player.isSprinting) targetSpeed = AIR_SPRINT_SPEED;
-    else targetSpeed = AIR_WALK_SPEED;
-    accelMult = AIR_ACCEL_MULT;
-  }
-
-  // WASD Input (keyboard) + virtual joystick (touch)
+  // Input first: sprint/jump rules depend on direction (Minecraft sprint is
+  // forward-only; sprinting backwards/sideways was a movement bug).
   let inputX = 0, inputZ = 0;
   if (keys['KeyW']) inputZ -= 1;
   if (keys['KeyS']) inputZ += 1;
   if (keys['KeyA']) inputX -= 1;
   if (keys['KeyD']) inputX += 1;
-
-  // Touch joystick overrides if it's providing input
   if (isMobile) {
-    if (Math.abs(mobileInput.x) > 0.15) inputX = mobileInput.x;
-    if (Math.abs(mobileInput.z) > 0.15) inputZ = mobileInput.z;
-    if (mobileInput.jump) { player.__jumpBuffer = 0.13; mobileInput.jump = false; }
+    if (Math.abs(mobileInput.x) > 0.12) inputX = mobileInput.x;
+    if (Math.abs(mobileInput.z) > 0.12) inputZ = mobileInput.z;
+  }
+  const inputLen = Math.min(1, Math.hypot(inputX, inputZ)); // analog tilt = analog speed
+  const movingForward = inputZ < -0.12;
+
+  // Sneak & Sprint flags — resolved once per frame, before the speed is picked.
+  if (isMobile) {
+    player.isSneaking = mobileInput.sneak;
+    player.isSprinting = mobileInput.sprint && movingForward && !player.isSneaking;
+  } else {
+    // A long hold on W also sprints, so a missed double-tap can never leave you stuck at walk speed
+    wHeldTime = keys['KeyW'] ? (wHeldTime + dt) : 0;
+    player.isSneaking = keys['ShiftLeft'] || keys['ShiftRight'];
+    player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap || wHeldTime > 0.75) &&
+      movingForward && !player.isSneaking && !player.isBlocking;
   }
 
+  let targetSpeed;
+  if (player.isSneaking && player.onGround) targetSpeed = SNEAK_SPEED;
+  else if (player.isSprinting) targetSpeed = SPRINT_SPEED;
+  else targetSpeed = WALK_SPEED;
   if (performance.now() < (player.speedBoostUntil || 0)) targetSpeed *= 1.45;
-  let moveVec = new THREE.Vector3(inputX, 0, inputZ);
-  if (moveVec.lengthSq() > 0) {
-    moveVec.normalize();
-    moveVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+  targetSpeed *= inputLen;
 
-    // Apply acceleration towards target speed (not adding to existing velocity)
-    // This prevents velocity stacking
-    const currentSpeedXZ = Math.sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    const targetVelX = moveVec.x * targetSpeed;
-    const targetVelZ = moveVec.z * targetSpeed;
-
-    // Accelerate towards target velocity
-    const accel = 20.0 * accelMult; // base acceleration * air multiplier
-    player.vel.x += (targetVelX - player.vel.x) * accel * dt;
-    player.vel.z += (targetVelZ - player.vel.z) * accel * dt;
-
-    // Step sounds
-    player.stepTimer += dt;
-    if (player.onGround && player.stepTimer >= (player.isSprinting ? 0.28 : 0.4)) {
-      player.stepTimer = 0;
-      sfx.playStep();
+  const moveVec = new THREE.Vector3(inputX, 0, inputZ);
+  if (inputLen > 0) {
+    moveVec.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+    player.__moveDir = moveVec;
+    if (player.onGround) {
+      // Frame-rate independent exponential approach (the old accel*dt plus a
+      // 0.72-per-frame ground drag capped real speed at ~46% of target:
+      // walk felt like 2.0 b/s instead of 4.317 — the sticky movement).
+      const k = 1 - Math.exp(-16 * dt);
+      player.vel.x += (moveVec.x * targetSpeed - player.vel.x) * k;
+      player.vel.z += (moveVec.z * targetSpeed - player.vel.z) * k;
+      player.stepTimer += dt * Math.hypot(player.vel.x, player.vel.z);
+      if (player.stepTimer >= 2.1) { player.stepTimer = 0; sfx.playStep(); }
+    } else {
+      // Air control: accelerate along input only up to target speed, so
+      // knockback / sprint-jump momentum is never braked away (Minecraft).
+      const along = player.vel.x * moveVec.x + player.vel.z * moveVec.z;
+      if (along < targetSpeed) {
+        const add = Math.min(targetSpeed - along, 14 * dt);
+        player.vel.x += moveVec.x * add;
+        player.vel.z += moveVec.z * add;
+      }
     }
   } else if (player.onGround) {
-    // No input on ground - apply friction to stop
-    const friction = 15.0;
-    player.vel.x *= Math.pow(0.5, friction * dt);
-    player.vel.z *= Math.pow(0.5, friction * dt);
+    const k = Math.exp(-12 * dt); // ground friction, no double-drag
+    player.vel.x *= k; player.vel.z *= k;
+    if (Math.hypot(player.vel.x, player.vel.z) < 0.05) { player.vel.x = 0; player.vel.z = 0; }
+  } else {
+    const k = Math.exp(-0.12 * dt); // barely any air drag: momentum carries
+    player.vel.x *= k; player.vel.z *= k;
   }
 
-  // Jump: coyote time (0.11s) + input buffer (0.13s) + variable height
+  // Jump: HOLDING Space bunny-hops — rejump the frame after landing, loop
+  // until released. Buffer (0.13s) + coyote (0.11s) kept; coyote is zeroed
+  // on jump and only refills while grounded, so holding can never double-jump.
+  const jumpHeld = !!keys['Space'] || (isMobile && mobileInput.jump);
   player.__coyote = player.onGround ? 0.11 : Math.max(0, (player.__coyote || 0) - dt);
-  if (keys['Space'] && !player.__spaceHeld) player.__jumpBuffer = 0.13;
-  player.__spaceHeld = !!keys['Space'];
-  player.__jumpBuffer = Math.max(0, (player.__jumpBuffer || 0) - dt);
+  if (jumpHeld) player.__jumpBuffer = 0.13;
+  else player.__jumpBuffer = Math.max(0, (player.__jumpBuffer || 0) - dt);
+  player.__spaceHeld = jumpHeld;
   if (player.__jumpBuffer > 0 && (player.onGround || player.__coyote > 0)) {
     player.vel.y = JUMP_VELOCITY * (performance.now() < (player.jumpBoostUntil || 0) ? 1.55 : 1);
+    // Sprint-jump boost (Minecraft): small forward kick, capped so repeated
+    // bunny-hops hold sprint speed instead of stacking to infinity.
+    if (player.isSprinting && player.__moveDir) {
+      const along = player.vel.x * player.__moveDir.x + player.vel.z * player.__moveDir.z;
+      const boost = Math.max(0, Math.min(0.9, SPRINT_SPEED + 0.9 - along));
+      player.vel.x += player.__moveDir.x * boost;
+      player.vel.z += player.__moveDir.z * boost;
+    }
     player.onGround = false;
     player.__coyote = 0; player.__jumpBuffer = 0;
-    if (window.__qol) window.__qol.onLand(0); // no-op guard
     if (typeof spawnBreakParticles === 'function')
       spawnBreakParticles(player.pos.clone().setY(player.pos.y + 0.1), 0xd6c9a8, 5);
   }
-  // Gravity (heavier fall + jump-cut when Space released early)
-  const jumpCut = !keys['Space'] && !mobileInput.jump && player.vel.y > 2.5;
+  // Gravity (heavier fall + jump-cut only when Space released early;
+  // while held for bunny-hop every jump is full height)
+  const jumpCut = !jumpHeld && player.vel.y > 2.5;
   player.vel.y -= GRAVITY * (player.vel.y < 0 ? 1.35 : (jumpCut ? 2.1 : 1)) * dt;
   player.__fallSpeed = Math.max(0, -player.vel.y);
-
-  // Air drag (only vertical air resistance, horizontal handled by acceleration)
-  if (!player.onGround) {
-    const airDrag = 0.98;
-    player.vel.x *= Math.pow(airDrag, dt * 60);
-    player.vel.z *= Math.pow(airDrag, dt * 60);
-  } else {
-    // Ground friction
-    const groundDrag = 0.72;
-    player.vel.x *= Math.pow(groundDrag, dt * 60);
-    player.vel.z *= Math.pow(groundDrag, dt * 60);
-  }
 
   // Minecraft AABB Move
   const dx = player.vel.x * dt;
@@ -5257,9 +5756,9 @@ function updatePlayer(dt) {
 
   // Dynamic Sprint FOV
   const baseFov = window.__qol ? window.__qol.settings.fov : 70;
-  const targetFov = player.isSprinting && Math.hypot(player.vel.x, player.vel.z) > 4 ? baseFov + 8 : baseFov;
+  const targetFov = player.isSprinting && Math.hypot(player.vel.x, player.vel.z) > 4 ? baseFov + 6 : baseFov;
   if (Math.abs(camera.fov - targetFov) > 0.1) {
-    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 10.0);
+    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-dt * 10));
     camera.updateProjectionMatrix();
   }
 
@@ -5310,6 +5809,19 @@ function updatePlayer(dt) {
 
   // Landing bounce detection
   if (!player.wasOnGround && player.onGround) {
+    // Fall damage (200 HP scale): safe up to ~12 blocks/s impact (~3-4 block
+    // drop), then 4 HP per extra block/s, capped 120. Void death unchanged.
+    const _fs = player.__fallSpeed || 0;
+    if (gameRunning && !player.dead && _fs > 12) {
+      const _fd = Math.min(120, Math.round((_fs - 12) * 4));
+      if (_fd > 0) {
+        player.hp -= _fd; player.hitRecoil = 0.15; sfx.playHurt();
+        showToast('Fall damage -' + _fd + ' HP');
+        if (window.__qol) window.__qol.hit('hit', _fd);
+        updateHUD();
+        if (player.hp <= 0) handlePlayerDeath();
+      }
+    }
     player.landDip = Math.min(0.16, 0.05 + (player.__fallSpeed || 0) * 0.008);
     if (window.__qol) window.__qol.onLand(player.__fallSpeed || 0);
     player.__squash = Math.min(1, (player.__fallSpeed || 0) / 14);
@@ -5338,6 +5850,7 @@ function updatePlayer(dt) {
     window.__anim.pose(playerModel, {
       t: gameTime, speed: Math.hypot(player.vel.x, player.vel.z),
       sprint: player.isSprinting, onGround: player.onGround, velY: player.vel.y,
+      strafe: inputX, forward: -inputZ,
       sneak: player.isSneaking,
       swingP: player.swingTimer > 0 ? 1 - player.swingTimer / (player.swingDuration || 0.22) : -1,
       combo: player.swingCombo, blocking: player.isBlocking,
@@ -5353,13 +5866,18 @@ function updatePlayer(dt) {
   const heldSlot = player.inventory[player.selectedSlot];
   const holdingSword = !!(heldSlot && heldSlot.type === 'weapon');
 
-  let basePosX = 0.50 + (player.swayX || 0);
-  let basePosY = -0.44 + (player.swayY || 0) - (player.landDip || 0);
-  let basePosZ = -0.74;
+  // v1.4.3 held-item fix: viewmodel scaled to 0.58 and angled diagonally
+  // (grip lower-right, blade up-left) instead of an unscaled vertical pillar
+  // filling the right half of the screen.
+  // Minecraft 1P viewmodel: lower-right, angled inward toward crosshair,
+  // rotating around the GRIP (group origin = handle) on swing/mine.
+  let basePosX = 0.52 + (player.swayX || 0);
+  let basePosY = -0.50 + (player.swayY || 0) - (player.landDip || 0);
+  let basePosZ = -0.92; // further + lower-right: sword must not eat the screen (Aniz)
 
-  let baseRotX = 0.14;
-  let baseRotY = -0.22;
-  let baseRotZ = 0.08;
+  let baseRotX = 0.05;
+  let baseRotY = -0.25;
+  let baseRotZ = 0.28;
 
   const walkSpeed = Math.hypot(player.vel.x, player.vel.z); // was undefined: threw every frame, killing bot/generators/mining updates
   // 0. Subtle Idle Breathing Float
@@ -5367,11 +5885,11 @@ function updatePlayer(dt) {
   basePosY += breath * 0.008;
   baseRotZ += Math.cos(gameTime * 1.6) * 0.012;
 
+  if (player.onGround && walkSpeed > 0.1) player.__bobPhase = (player.__bobPhase || 0) + dt * walkSpeed * 1.9;
   if (walkSpeed > 0.1) {
-    const bobFreq = player.isSprinting ? 18.0 : 12.0;
     const bobAmp = (window.__qol && !window.__qol.settings.bob) ? 0 : (player.isSprinting ? 0.045 : 0.030);
-    const bobX = Math.cos(gameTime * bobFreq) * bobAmp;
-    const bobY = Math.abs(Math.sin(gameTime * bobFreq)) * bobAmp * 1.8;
+    const bobX = Math.cos(player.__bobPhase || 0) * bobAmp;
+    const bobY = Math.abs(Math.sin(player.__bobPhase || 0)) * bobAmp * 1.8;
     // Smoother bobbing
     basePosX += bobX * 0.5;
     basePosY += bobY;
@@ -5384,11 +5902,6 @@ function updatePlayer(dt) {
     }
   }
 
-  // Add torso sway to walk
-  if (walkSpeed > 0.4) {
-    player.swayX = Math.sin(gameTime * 5.0) * 0.02;
-    player.swayY = Math.cos(gameTime * 10.0) * 0.01;
-  }
 
   // 2. Jump & Fall Vertical Sinking
   if (!player.onGround) {
@@ -5528,6 +6041,8 @@ function updatePlayer(dt) {
 
   inHandGroup.position.set(basePosX, basePosY, basePosZ);
   inHandGroup.rotation.set(baseRotX, baseRotY, baseRotZ);
+  inHandGroup.scale.setScalar(0.42); // Minecraft-like small 1P held item
+  animateHeldWrist(heldItem3P, playerModel && playerModel.rightArm, dt);
 
   // Update 3D crescent sword slash trail
   if (slashTrailTimer > 0) {
@@ -5543,8 +6058,24 @@ function updatePlayer(dt) {
   }
 }
 
+// Bed Wars death rule (v1.4.4): dying wipes carried inventory + resources.
+// You respawn with ONLY the starter Wood Sword. Armour tier and team
+// upgrades (sharpness/protection/forge) are kept, like Hypixel Bed Wars.
+function resetInventoryOnDeath(p) {
+  p.inventory = [{ name: 'Wood Sword', type: 'weapon', tier: 1, count: 1 },
+    null, null, null, null, null, null, null, null];
+  p.swordTier = 1;
+  p.iron = 0; p.gold = 0; p.diamond = 0; p.emerald = 0;
+  p.selectedSlot = 0;
+  if (p.blocksInBag !== undefined) p.blocksInBag = 0;
+  if (p.__pick !== undefined) p.__pick = 0;
+  if (p.__apples !== undefined) p.__apples = 0;
+  return p;
+}
 function handlePlayerDeath() {
   if (player.dead) return;
+  resetInventoryOnDeath(player);
+  updateInHandItem();
   player.hp = 0;
   player.dead = true;
   player.vel.set(0, 0, 0);
@@ -5558,12 +6089,14 @@ function handlePlayerDeath() {
     showToast('YOU FELL / DIED! Respawning in 3s...');
   } else {
     showToast('☠️ ELIMINATED! Your bed was destroyed! ☠️');
-    document.getElementById('sbBlueBed').innerHTML = '<span class="sb-dead">[X] ELIMINATED</span>';
+    document.getElementById(ownTeam() === 'blue' ? 'sbBlueBed' : 'sbRedBed').innerHTML = '<span class="sb-dead">[X] ELIMINATED</span>';
     setTimeout(() => endGame(false), 2500);
   }
 }
 
 function respawnPlayer() {
+  resetInventoryOnDeath(player); // belt-and-braces: starter sword only
+  updateInHandItem();
   const spawnZ = (myTeam === 'red') ? -60.5 : 60.5;
   player.dead = false; player.__riseT = 0; player.__deadT = -1;
   player.hp = player.maxHp;
@@ -5630,7 +6163,7 @@ function updateBot(dt) {
     if (bot.__pendingHit <= 0) {
       bot.__pendingHit = null;
       if (!player.dead && distP < 2.9) {                    // dodgeable: step out and it whiffs
-        let dmg = [0, 16, 22, 28, 36][bot.swordTier] || 16;
+        let dmg = Math.round(swordDamage(bot.swordTier, 0) * 0.8); // bot hits at 80% of player sword strength
         let pArmor = [0, 0.2, 0.4, 0.6][player.armorTier] || 0;
         let finalDmg = Math.round(dmg * (1 - pArmor) * (0.9 + diff * 0.07));
         if (player.isBlocking) finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
@@ -5662,10 +6195,10 @@ function updateBot(dt) {
   }
   /* ---- choose state ---- */
   const geared = bot.swordTier >= 2 && bot.blocksInBag >= 16;
-  if (bot.hp <= 32 && distP < 12 && bot.bedAlive) bot.state = 'RETREAT';
+  if (bot.hp <= 64 && distP < 12 && bot.bedAlive) bot.state = 'RETREAT';
   else if (playerNearBotBed && bot.bedAlive && distOwnBed > 6) bot.state = 'DEFEND';
   else if (!player.dead && distP < 9 && (bot.state === 'FIGHT' || distP < 6.5 || playerAtBotBase)) bot.state = 'FIGHT';
-  else if (bot.state === 'RETREAT' && bot.hp < 75) { /* keep retreating/healing */ }
+  else if (bot.state === 'RETREAT' && bot.hp < 150) { /* keep retreating/healing */ }
   else if (botNeedsShop() && bot.pos.z < -38) bot.state = 'SHOP';
   else if (!geared && bot.stateTimer < 26 && bot.pos.z < -38) bot.state = 'GATHER';
   else if (Math.hypot(bot.pos.x - BOT_TARGET.bed[0], bot.pos.z - BOT_TARGET.bed[1]) < 5.5 && player.bedAlive) bot.state = 'ATTACK_BED';
@@ -5695,12 +6228,12 @@ function updateBot(dt) {
     if (distP < 7) bot.state = 'FIGHT';
   } else if (bot.state === 'RETREAT') {
     tx = BOT_HOME.gen[0]; tz = BOT_HOME.gen[1]; faceTarget = player.pos;
-    if ((bot.__apples || 0) > 0 && bot.hp < 70 && !bot.__eating) {
+    if ((bot.__apples || 0) > 0 && bot.hp < 140 && !bot.__eating) {
       bot.__eating = 1.4; bot.__apples--; bot.__heldSlot = { type: 'consume', name: 'G-Apple' };
     }
     if (bot.__eating > 0) { bot.__eating -= dt; bot.__heldSlot = { type: 'consume', name: 'G-Apple' };
-      if (bot.__eating <= 0) bot.hp = Math.min(bot.maxHp, bot.hp + 45); }
-    if (distP > 14 && bot.hp >= 60) bot.state = 'GATHER';
+      if (bot.__eating <= 0) bot.hp = Math.min(bot.maxHp, bot.hp + 90); }
+    if (distP > 14 && bot.hp >= 120) bot.state = 'GATHER';
     // drop a block behind to slow pursuit
     if (distP < 5 && bot.blocksInBag > 0 && (bot.__blockCd || 0) <= 0) {
       bot.__blockCd = 0.8;
@@ -5814,8 +6347,9 @@ function updateBot(dt) {
   bot.mesh.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
   bot.mesh.rotation.y = bot.yaw + (botModel.facing || 0);
   updateHeldItemFor(bot.held, botModel, bot.__heldSlot, bot.swordTier);
+  animateHeldWrist(bot.held.group, botModel && botModel.rightArm, dt);
   if (bot.held.pop > 0) { bot.held.pop = Math.max(0, bot.held.pop - dt * 5);
-    const ps = 0.78 * (1 + Math.sin(bot.held.pop * Math.PI) * 0.18); bot.held.group.scale.setScalar(ps); }
+    const ps = HELD_POSE.scale * (1 + Math.sin(bot.held.pop * Math.PI) * 0.18); bot.held.group.scale.setScalar(ps); }
 
   if (bot.swingTimer > 0) bot.swingTimer = Math.max(0, bot.swingTimer - dt);
   if (window.__anim) {
@@ -5835,6 +6369,7 @@ function updateBot(dt) {
 
 
 function handleBotDeath() {
+  resetInventoryOnDeath(bot); // bot also loses sword tier/blocks/resources; armour kept
   bot.dead = true;
   bot.mesh.visible = false;
   if (bot.marker) bot.marker.visible = false;
@@ -5850,7 +6385,7 @@ function handleBotDeath() {
     spawnBreakParticles(bot.pos.clone().setY(bot.pos.y + 1.2), 0xfacc15, 42);
     spawnBreakParticles(bot.pos.clone().setY(bot.pos.y + 1.2), 0x38bdf8, 28);
     if (window.__anim) window.__anim.startEmote('victory');
-    document.getElementById('sbRedBed').innerHTML = '<span class="sb-dead">[X] ELIMINATED</span>';
+    document.getElementById(enemyTeam() === 'red' ? 'sbRedBed' : 'sbBlueBed').innerHTML = '<span class="sb-dead">[X] ELIMINATED</span>';
     setTimeout(() => endGame(true), 2000);
   }
   updateHUD();
@@ -5867,10 +6402,10 @@ const shopCatalog = {
     { id: 'ladder', name: 'Ladder x8', desc: 'Climb walls fast', cost: 8, res: 'iron', count: 8, type: 'block', blockType: BlockType.LADDER }
   ],
   weapons: [
-    { id: 'wood_sword', name: 'Wood Sword', desc: 'Starter sword — already yours', cost: 0, res: 'iron', tier: 1, type: 'weapon' },
-    { id: 'stone_sword', name: 'Stone Sabre', desc: '+30 Attack Damage — curved sabre blade', cost: 10, res: 'iron', tier: 2, type: 'weapon' },
-    { id: 'iron_sword', name: 'Iron Knight Sword', desc: '+45 Attack Damage — knight blade', cost: 7, res: 'gold', tier: 3, type: 'weapon' },
-    { id: 'dia_sword', name: 'Diamond Knight Sword', desc: '+65 Attack Damage — blue diamond knight blade', cost: 4, res: 'emerald', tier: 4, type: 'weapon' },
+    { id: 'wood_sword', name: 'Wood Sword', desc: '40 Attack Damage — starter sword, already yours', cost: 0, res: 'iron', tier: 1, type: 'weapon' },
+    { id: 'stone_sword', name: 'Stone Sabre', desc: '60 Attack Damage — curved sabre blade', cost: 10, res: 'iron', tier: 2, type: 'weapon' },
+    { id: 'iron_sword', name: 'Iron Knight Sword', desc: '90 Attack Damage — knight blade', cost: 7, res: 'gold', tier: 3, type: 'weapon' },
+    { id: 'dia_sword', name: 'Diamond Knight Sword', desc: '130 Attack Damage — blue diamond knight blade', cost: 4, res: 'emerald', tier: 4, type: 'weapon' },
     { id: 'bow', name: 'Bow', desc: 'Right-click shoot arrows', cost: 12, res: 'gold', type: 'utility', util: 'bow', nameInInv: 'Bow' },
     { id: 'arrows', name: 'Arrows x8', desc: 'Ammo for bow/crossbow', cost: 2, res: 'gold', type: 'utility', util: 'arrows', nameInInv: 'Arrows', count: 8 },
     { id: 'crossbow', name: 'Crossbow', desc: 'Faster, harder arrows', cost: 6, res: 'emerald', type: 'utility', util: 'crossbow', nameInInv: 'Crossbow' },
@@ -5879,21 +6414,21 @@ const shopCatalog = {
   ],
   armor: [
     { id: 'chain_armor', name: 'Chain Knight Armour', desc: 'Full set replaces your avatar · 20% Damage Reduction', cost: 40, res: 'iron', tier: 1, type: 'armor' },
-    { id: 'iron_armor', name: 'Iron Knight Armour', desc: 'Full set replaces your avatar · 40% Damage Reduction', cost: 12, res: 'gold', tier: 2, type: 'armor' },
+    { id: 'iron_armor', name: 'Iron Knight Armour', desc: 'Original knight model replaces your avatar · 40% Damage Reduction', cost: 12, res: 'gold', tier: 2, type: 'armor' },
     { id: 'dia_armor', name: 'Diamond Knight Armour', desc: 'Full Diamond Knight set replaces your avatar · 60% Damage Reduction', cost: 6, res: 'emerald', tier: 3, type: 'armor' }
   ],
   tools: [
-    { id: 'shears', name: 'Shears', desc: 'Break wool instantly', cost: 20, res: 'iron', toolType: 'shears', type: 'tool' },
-    { id: 'wood_pick', name: 'Wood Pickaxe', desc: 'Break stone & wood', cost: 10, res: 'iron', toolType: 'pickaxe', tier: 1, type: 'tool' },
+    { id: 'shears', name: 'Shears', desc: 'Shreds wool (10x) — slow on hard blocks', cost: 20, res: 'iron', toolType: 'shears', type: 'tool' },
+    { id: 'wood_pick', name: 'Wood Pickaxe', desc: 'Mines stone/endstone — slow on wool & wood', cost: 10, res: 'iron', toolType: 'pickaxe', tier: 1, type: 'tool' },
     { id: 'iron_pick', name: 'Iron Pickaxe', desc: 'Fast mining speed', cost: 20, res: 'iron', toolType: 'pickaxe', tier: 2, type: 'tool' },
-    { id: 'wood_axe', name: 'Wood Axe', desc: 'Chop wood blocks fast', cost: 10, res: 'iron', toolType: 'axe', tier: 1, type: 'tool' },
+    { id: 'wood_axe', name: 'Wood Axe', desc: 'Chops wood/planks fast — slow on stone', cost: 10, res: 'iron', toolType: 'axe', tier: 1, type: 'tool' },
     { id: 'iron_axe', name: 'Iron Axe', desc: 'Very fast wood chopping', cost: 20, res: 'iron', toolType: 'axe', tier: 2, type: 'tool' },
     { id: 'dia_pick', name: 'Diamond Pickaxe', desc: 'Shreds stone & obsidian', cost: 3, res: 'gold', toolType: 'pickaxe', tier: 3, type: 'tool' },
     { id: 'dia_axe', name: 'Diamond Axe', desc: 'Instant wood chopping', cost: 3, res: 'gold', toolType: 'axe', tier: 3, type: 'tool' },
     { id: 'shovel', name: 'Shovel', desc: 'Fast on dirt, grass & sand', cost: 10, res: 'iron', toolType: 'shovel', tier: 1, type: 'tool' }
   ],
   utility: [
-    { id: 'gapple', name: 'Golden Apple', desc: '+45 HP & Absorption', cost: 3, res: 'gold', type: 'consume', nameInInv: 'G-Apple', count: 1 },
+    { id: 'gapple', name: 'Golden Apple', desc: '+90 HP & Absorption', cost: 3, res: 'gold', type: 'consume', nameInInv: 'G-Apple', count: 1 },
     { id: 'tnt', name: 'TNT', desc: 'Place it — big explosion', cost: 4, res: 'gold', type: 'utility', util: 'tnt', nameInInv: 'TNT' },
     { id: 'fireball', name: 'Fireball', desc: 'Throw: blast + knockback', cost: 40, res: 'iron', type: 'utility', util: 'fireball', nameInInv: 'Fireball' },
     { id: 'pearl', name: 'Ender Pearl', desc: 'Throw to teleport there', cost: 4, res: 'emerald', type: 'utility', util: 'pearl', nameInInv: 'Pearl' },
@@ -6276,6 +6811,7 @@ function showToast(msg) {
 // ---------------- GAME OVER & START ----------------
 function endGame(isVictory) {
   gameRunning = false;
+  if (typeof showMatchChat === 'function') showMatchChat(false);
   document.exitPointerLock();
   const overlay = document.getElementById('overlay');
   const title = document.getElementById('overlayTitle');
@@ -6299,24 +6835,22 @@ function endGame(isVictory) {
 function startMatch() {
   sfx.init();
 
-  // Randomly assign team: blue or red
-  const myTeam = Math.random() > 0.5 ? 'blue' : 'red';
-  showToast(`You are on Team ${myTeam.toUpperCase()}!`);
+  // Single player is always Blue (you) vs Red (bot) — bot AI, generators,
+  // respawn and scoreboard all assume it. (v1.4.3: this used to shadow the
+  // global myTeam with a random local, so breaking Red's bed was treated as
+  // breaking your own.)
+  myTeam = 'blue';
+  isMultiplayer = false;
+  showToast('You are on Team BLUE!');
 
   gameRunning = true;
   gameTime = 0;
-  player.hp = 100;
+  player.hp = player.maxHp;
   player.dead = false;
   player.bedAlive = true;
 
-  // Assign spawn position based on team (must match respawn coords)
-  if (myTeam === 'blue') {
-    player.pos.set(0.5, 5.0, 60.5);
-    player.yaw = Math.PI;
-  } else {
-    player.pos.set(0.5, 5.0, -60.5);
-    player.yaw = 0;
-  }
+  player.pos.set(0.5, 5.0, 60.5);
+  player.yaw = Math.PI;
 
   player.vel.set(0, 0, 0);
   player.onGround = true;
@@ -6328,18 +6862,12 @@ function startMatch() {
   player.kills = 0;
   player.finalKills = 0;
 
-  bot.hp = 100;
+  bot.hp = bot.maxHp;
   bot.dead = false;
   bot.bedAlive = true;
 
-  // Bot gets opposite team position
-  if (myTeam === 'blue') {
-    bot.pos.set(0.5, 1.0, -45.5);
-    bot.yaw = 0;
-  } else {
-    bot.pos.set(0.5, 1.0, 45.5);
-    bot.yaw = Math.PI;
-  }
+  bot.pos.set(0.5, 1.0, -45.5);
+  bot.yaw = 0;
 
   bot.vel.set(0, 0, 0);
   bot.onGround = true;
@@ -6430,12 +6958,14 @@ let pendingRoomAction = null;
 function ensureOnlineForRooms(action) {
   let mode = 'local'; try { mode = localStorage.getItem('bwServerMode') || 'local'; } catch (e) {}
   const onWeb = location.hostname && !['localhost','127.0.0.1'].includes(location.hostname);
-  if (onWeb || mode === 'online') return true;   // already on the shared online server
+  if (onWeb || mode === 'online') { if (!wsConnected) { pendingRoomAction = action; connectWebSocket(); return false; } return true; }
   // In the app on Local: rooms would be invisible to friends on the website.
   try { localStorage.setItem('bwServerMode', 'online'); } catch (e) {}
   pendingRoomAction = action; wsConnected = false;
   showToast('🌐 Switching to ONLINE server so friends can join your room...');
+  wsIntentionalClose = true; wsGeneration++; // old socket's onclose must not schedule a rival reconnect
   try { if (ws) ws.close(); } catch (e) {}
+  ws = null;
   setTimeout(connectWebSocket, 250);
   return false;
 }
@@ -6543,6 +7073,7 @@ function showLobbyHub(data) {
   // Update players list
   const roster = (data.players || []).map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team }));
   lobbyPlayerList = roster;
+  updateScoreboardNames(roster);
   updateLobbyPlayersUI(roster);
 
   // Update waiting status
@@ -6606,6 +7137,16 @@ function updateWaitingStatus(players) {
   }
 }
 
+function teamLabel(team) { return team === 'red' ? 'Red' : 'Blue'; }
+function updateScoreboardNames(roster) {
+  const names = { blue: null, red: null };
+  (roster || lobbyPlayerList || []).forEach(p => { if (p && (p.team === 'blue' || p.team === 'red')) names[p.team] = p.playerName; });
+  if (!isMultiplayer) { names.blue = myPlayerName || 'You'; names.red = 'AI'; }
+  else if (myTeam) names[myTeam] = myPlayerName;
+  const b = document.getElementById('sbBlueName'), r = document.getElementById('sbRedName');
+  if (b) b.textContent = 'Blue' + (names.blue ? ' · ' + names.blue : '') + (ownTeam() === 'blue' ? ' (You)' : '') + ':';
+  if (r) r.textContent = 'Red' + (names.red ? ' · ' + names.red : '') + (ownTeam() === 'red' ? ' (You)' : '') + ':';
+}
 function updateLobbyPlayers(players) {
   lobbyPlayers = players.map(p => p.playerName);
   lobbyPlayerList = players.map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team }));
@@ -6694,6 +7235,7 @@ function leaveLobby() {
 
 // Start multiplayer match from lobby (host only)
 function startMultiplayerMatch() {
+  if ((lobbyPlayerList || []).length < 2) { showToast('Waiting for opponent — share the room code first!'); return; }
   if (!isHost) {
     showToast('Only the host can start the match!');
     return;
@@ -6729,6 +7271,10 @@ function handleGameStarting(data) {
 function handleGameStarted(data) {
   if (data.roomCode && myRoomCode && data.roomCode !== myRoomCode) return; // not our match
   if (gameRunning && isMultiplayer) return; // already in this match
+  if (Array.isArray(data.players) && data.players.length) {
+    lobbyPlayerList = data.players.map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team }));
+    updateScoreboardNames(lobbyPlayerList);
+  }
   startMultiplayerGame(data.mapTheme);
 }
 
@@ -6757,19 +7303,102 @@ function handlePlayerLeftLobby(data) {
 
 // Handle CHAT message in lobby
 function handleLobbyChatMessage(data) {
-  if (currentHubView === 'lobbyHubView') {
-    addLobbyChatMessage(data.playerName, data.message);
-  }
+  addLobbyChatMessage(data.playerName, data.message);
+  if (gameRunning) addMatchChatMessage(data.playerName, data.team, data.message);
 }
+/* ---- in-game match chat ---- */
+let matchChatOpen = false, matchChatHidden = false, matchChatFadeT = null;
+try { matchChatHidden = localStorage.getItem('bwMatchChatHidden') === '1'; } catch (e) {}
+function showMatchChat(on) {
+  const box = document.getElementById('matchChat'), btn = document.getElementById('matchChatBtn');
+  if (!box || !btn) return;
+  box.style.display = on && !matchChatHidden ? 'block' : 'none';
+  btn.style.display = on ? 'block' : 'none';
+  btn.textContent = matchChatHidden ? '💬 CHAT (hidden)' : '💬 CHAT';
+  if (on) addMatchChatMessage('SYSTEM', null, 'Press / or T to chat', true);
+}
+function setMatchChatHidden(h) {
+  matchChatHidden = h;
+  try { localStorage.setItem('bwMatchChatHidden', h ? '1' : '0'); } catch (e) {}
+  if (h) closeMatchChatInput(false);
+  showMatchChat(gameRunning);
+}
+function pokeMatchChat() {
+  const box = document.getElementById('matchChat'); if (!box) return;
+  box.style.opacity = '1';
+  clearTimeout(matchChatFadeT);
+  matchChatFadeT = setTimeout(() => { if (!matchChatOpen) box.style.opacity = '0.35'; }, 6000);
+}
+function addMatchChatMessage(name, team, message, system) {
+  const list = document.getElementById('matchChatMsgs'); if (!list) return;
+  const div = document.createElement('div'); div.className = 'mc-msg';
+  if (system) div.innerHTML = '<span class="mc-sys">' + escapeHtml(message) + '</span>';
+  else div.innerHTML = '<span class="' + (team === 'red' ? 'mc-red' : 'mc-blue') + '">[' + teamLabel(team) + '] ' + escapeHtml(name || 'Player') + ':</span> ' + escapeHtml(message);
+  list.appendChild(div);
+  while (list.children.length > 8) list.removeChild(list.firstChild);
+  pokeMatchChat();
+}
+function openMatchChatInput() {
+  if (!gameRunning) return;
+  if (matchChatHidden) setMatchChatHidden(false);
+  matchChatOpen = true;
+  document.getElementById('matchChatRow').style.display = 'flex';
+  for (const k in keys) keys[k] = false;
+  window.__atkHeld = false;
+  window.__bwSuppressPause = true;
+  if (document.exitPointerLock) document.exitPointerLock();
+  pokeMatchChat();
+  setTimeout(() => document.getElementById('matchChatInput').focus(), 30);
+}
+function closeMatchChatInput(relock) {
+  matchChatOpen = false;
+  const row = document.getElementById('matchChatRow'); if (row) row.style.display = 'none';
+  const input = document.getElementById('matchChatInput'); if (input) input.blur();
+  setTimeout(() => { window.__bwSuppressPause = false; }, 400);
+  pokeMatchChat();
+  if (relock && gameRunning && !isMobile) { try { canvas.requestPointerLock(); } catch (e) {} }
+}
+function sendMatchChat() {
+  const input = document.getElementById('matchChatInput');
+  const message = input.value.trim(); input.value = '';
+  if (message) {
+    if (isMultiplayer && wsConnected && myRoomCode) sendWS('CHAT', { roomCode: myRoomCode, message });
+    else addMatchChatMessage(myPlayerName, ownTeam(), message);
+  }
+  closeMatchChatInput(true);
+}
+document.addEventListener('keydown', e => {
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (matchChatOpen) {
+    if (e.key === 'Enter') { e.preventDefault(); sendMatchChat(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeMatchChatInput(true); }
+    e.stopPropagation();
+    return;
+  }
+  if (!gameRunning || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === '/' || e.code === 'Slash') {
+    e.preventDefault();
+    if (matchChatHidden) { setMatchChatHidden(false); openMatchChatInput(); }
+    else if (document.getElementById('matchChat').style.opacity === '1' && document.getElementById('matchChatMsgs').children.length > 1 && e.shiftKey) setMatchChatHidden(true);
+    else openMatchChatInput();
+  } else if (e.key === 'Enter' || e.code === 'KeyT') {
+    e.preventDefault(); openMatchChatInput();
+  }
+}, true);
+(function initMatchChatBtn() {
+  const btn = document.getElementById('matchChatBtn');
+  if (btn) btn.onclick = () => { if (matchChatHidden) { setMatchChatHidden(false); openMatchChatInput(); } else setMatchChatHidden(true); };
+})();
 
 // Start local game (vs bot)
 function startLocalGame() {
   isMultiplayer = false;
+  myTeam = 'blue';
   gameRunning = true;
   gameTime = 0;
 
   // Reset player
-  player.hp = 100;
+  player.hp = player.maxHp;
   player.dead = false;
   player.bedAlive = true;
   player.pos.set(0.5, 1.0, 60.5);
@@ -6785,7 +7414,7 @@ function startLocalGame() {
   player.finalKills = 0;
 
   // Reset bot
-  bot.hp = 100;
+  bot.hp = bot.maxHp;
   bot.dead = false;
   bot.bedAlive = true;
   bot.pos.set(0.5, 1.0, -60.5);
@@ -6809,6 +7438,8 @@ function startLocalGame() {
   updateInHandItem();
   updateHUD();
   canvas.requestPointerLock();
+  updateScoreboardNames();
+  if (typeof showMatchChat === 'function') showMatchChat(true);
   showToast('LOCAL GAME STARTED! PRACTICE MODE');
 }
 
@@ -6850,34 +7481,7 @@ function handleWebSocketMessage(data) {
   originalHandleWebSocketMessage(data);
 }
 
-// Update connection status on open/close
-ws.onopen = () => {
-  console.log('WebSocket connected successfully!');
-  wsConnected = true;
-  updateConnectionStatus('connected');
-  if (pendingRoomAction) { const a = pendingRoomAction; pendingRoomAction = null;
-    showToast('🌐 Online! ' + (a === 'create' ? 'Creating your room...' : 'Joining room...'));
-    setTimeout(() => a === 'create' ? createRoom() : joinRoom(), 350); }
-  showToast('Connected to server!');
-  // Request initial ping
-  lastPingTime = performance.now();
-  ws.send(JSON.stringify({ type: 'PING' }));
-};
-
-ws.onclose = (event) => {
-  console.log('WebSocket disconnected, code:', event.code, 'reason:', event.reason);
-  wsConnected = false;
-  updateConnectionStatus('disconnected');
-  showToast('Disconnected from server');
-  if (pingInterval) clearInterval(pingInterval);
-  setTimeout(connectWebSocket, 3000);
-};
-
-ws.onerror = (err) => {
-  console.error('WebSocket error:', err);
-  updateConnectionStatus('disconnected');
-  showToast('Connection error - check console');
-};
+// (socket handlers live in connectWebSocket — overwriting ws.onopen here orphaned reconnects)
 
 // Initialize hub UI when DOM ready - MORE ROBUST VERSION
 function initializeHubUI() {
@@ -7176,6 +7780,13 @@ function animate(now) {
         camera.position.y += (Math.random() - 0.5) * 2 * amp;
       }
 
+      // Hold M1: keep attacking at cooldown rate; keep mining block-to-block
+      // (shears on wool etc.) without re-clicking or switching slots.
+      if (window.__atkHeld && !player.dead && !shopOpen && !(typeof matchChatOpen !== 'undefined' && matchChatOpen)) {
+        if (!isMining && attackCharge() >= 1) doSwingAttack();
+        else if (!isMining && miningTarget) { /* next block handled by swing above */ }
+      }
+      updateAttackCdBar();
       // Send player state to server in multiplayer
       if (isMultiplayer && wsConnected) {
         sendPlayerUpdate();

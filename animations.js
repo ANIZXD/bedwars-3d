@@ -38,10 +38,15 @@
     var b = baseOf(model), t = st.t || 0;
     var speed = st.speed || 0;
     var moving = speed > 0.4 && st.onGround !== false;
-    b.phase += dt * (moving ? (st.sprint ? 13.5 : 9.5) * clamp(speed / 4.3, 0.6, 1.5) : 0);
+    // Limb phase from distance travelled, not wall-clock: at real walk
+    // 4.317 b/s this is ~8.2 rad/s, sprint 6.0 ~11.4 (old fixed 13.5 x
+    // speed-scale flailed at ~19 rad/s sprinting).
+    if (moving) b.phase += dt * speed * 1.9;
     b.blend = lerp(b.blend, moving ? 1 : 0, 1 - Math.exp(-dt * 10));
     var ph = b.phase, bl = b.blend;
-    var amp = (st.sprint ? 0.85 : 0.62) * bl;
+    var strafe = clamp(st.strafe || 0, -1, 1), fwd = clamp(st.forward == null ? 1 : st.forward, -1, 1);
+    var sideAmt = Math.abs(strafe) * (1 - Math.abs(fwd)); // pure A/D
+    var amp = (st.sprint ? 0.85 : 0.62) * bl * (fwd < -0.1 ? 0.55 : 1) * (1 - sideAmt * 0.55);
 
     // targets: [lArmX,lArmZ, rArmX,rArmZ, lLegX, rLegX, torsoX,torsoY, headX,headY, bobY]
     var sw = Math.sin(ph), sw2 = Math.sin(ph + Math.PI);
@@ -51,7 +56,7 @@
       sw * amp,                        // left leg
       sw2 * amp,                       // right leg
       (st.sprint && moving ? 0.22 : moving ? 0.08 : 0) + (st.sneak ? 0.38 : 0),
-      Math.sin(ph) * 0.10 * bl,        // torso counter-rotation
+      Math.sin(ph) * 0.10 * bl + strafe * 0.22 * bl, // torso counter-rotation + lean into strafe
       st.sneak ? 0.18 : 0, Math.sin(t * 0.7 + b.phase * 0.01) * 0.05 * (1 - bl),
       Math.abs(Math.cos(ph)) * (st.sprint ? 0.075 : 0.05) * bl  // bob
     ];
@@ -70,7 +75,7 @@
     if (st.onGround === false) {
       var up = clamp((st.velY || 0) / 7, -1, 1);
       T[0] = -1.15 - up * 0.35; T[2] = -1.15 - up * 0.35; // arms FORWARD/up in jump (never back)
-      T[1] = 0.55; T[3] = -0.55;
+      T[1] = 0.55 + (up < 0 ? -up * 0.45 : 0); T[3] = -T[1]; // falling: arms spread for balance
       T[4] = -0.45 + up * 0.25; T[5] = 0.35 - up * 0.2;   // scissor legs
       T[6] = -0.06 - up * 0.1; T[10] = 0;
     }
@@ -143,6 +148,8 @@
     rot(model.leftArm, 'x', T[0]);  rot(model.leftArm, 'z', T[1]);
     rot(model.rightArm, 'x', T[2]); rot(model.rightArm, 'z', T[3]);
     rot(model.leftLeg, 'x', T[4]);  rot(model.rightLeg, 'x', T[5]);
+    rot(model.leftLeg, 'z', sideAmt * Math.max(0, sw) * 0.5 * Math.sign(strafe || 1));
+    rot(model.rightLeg, 'z', sideAmt * Math.max(0, sw2) * 0.5 * Math.sign(strafe || 1));
     rot(model.torso, 'x', T[6]);    rot(model.torso, 'y', T[7]);
     rot(model.head, 'x', T[8]);     rot(model.head, 'y', T[9]);
     var bob = T[10];

@@ -309,8 +309,8 @@ function createPlayerState(playerId, playerName, team) {
         yaw: isBlue ? Math.PI : 0,
         pitch: 0,
         onGround: true,
-        hp: 100,
-        maxHp: 100,
+        hp: 200, // v1.4.7 max HP 200
+        maxHp: 200,
         dead: false,
         respawnTimer: 0,
         bedAlive: true,
@@ -622,15 +622,22 @@ function handleGameAction(ws, data) {
     }, playerId);
 }
 
+function player0(room, id) { return room.players.get(id) || { ws: null }; }
 function handleStartGame(ws, data) {
     const roomCode = ws.roomCode;
     const playerId = ws.playerId;
     const room = rooms.get(roomCode);
     if (!room) return;
 
-    // Only host can start
+    // Only host can start, and never solo: a 1-player start left the host
+    // alone in the match while the friend was still in the lobby.
     const hostId = Array.from(room.players.keys())[0];
     if (playerId !== hostId) return;
+    if (room.players.size < 2) {
+        sendToPlayer(player0(room, playerId), { type: 'ERROR', message: 'Waiting for opponent to join' });
+        return;
+    }
+    if (room.gameState.phase === 'countdown' || room.gameState.phase === 'active') return;
 
     room.gameState.phase = 'countdown';
     room.gameState.timeRemaining = 5;
@@ -639,7 +646,7 @@ function handleStartGame(ws, data) {
         type: 'GAME_STARTING',
         roomCode,
         mapTheme: room.mapTheme,
-        players: Array.from(room.players.values()).map(p => ({ playerId: p.id, playerName: p.name, team: p.team })),
+        players: Array.from(room.players.values()).map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team })),
         timeRemaining: 5
     });
 
@@ -655,7 +662,7 @@ function handleStartGame(ws, data) {
                 type: 'GAME_STARTED',
                 roomCode,
                 mapTheme: room.mapTheme,
-                players: Array.from(room.players.values()).map(p => ({ playerId: p.id, playerName: p.name, team: p.team }))
+                players: Array.from(room.players.values()).map(p => ({ playerId: p.playerId, playerName: p.playerName, team: p.team }))
             });
         } else {
             broadcastToRoom(roomCode, {
@@ -989,6 +996,13 @@ function handlePlayerDeath(ws, data) {
     const { victimId, killerId, isFinalKill } = data.data || {};
 
     if (victimId === playerId) {
+        // v1.4.4 Bed Wars death rule: lose inventory + resources + sword tier,
+        // respawn with starter Wood Sword only. Armour/upgrades kept.
+        player.inventory = [{ name: 'Wood Sword', type: 'weapon', tier: 1, count: 1 },
+            null, null, null, null, null, null, null, null];
+        player.swordTier = 1;
+        player.iron = 0; player.gold = 0; player.diamond = 0; player.emerald = 0;
+        player.selectedSlot = 0;
         player.dead = true;
         player.respawnTimer = 5; // 5 second respawn
 

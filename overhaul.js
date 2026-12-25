@@ -86,14 +86,14 @@
     var matWood = phong(0x8a5a33, { shininess: 12 });
     var matWoodDark = phong(0x5f3d22, { shininess: 10 });
     var matGold = phong(0xf5c542, { shininess: 70, specular: 0x886622 });
-    var matLamp = phong(0xffd98a, { emissive: 0xffaa33, emissiveIntensity: 0.85, shininess: 30 });
+    var matLamp = phong(0xffd98a, { emissive: 0xffaa33, emissiveIntensity: 0.45, shininess: 30 });
     var matBlue = phong(0x2563eb, { shininess: 22 });
     var matRed = phong(0xdc2626, { shininess: 22 });
     var matWhite = phong(0xf4f6f8, { shininess: 20 });
     var matBlack = phong(0x14181f, { shininess: 26 });
-    var matDiamond = phong(0x5fd8e8, { emissive: 0x1a7a8a, emissiveIntensity: 0.55, shininess: 90, specular: 0xaaffff, flat: true });
-    var matEmerald = phong(0x2ee06e, { emissive: 0x0d7a34, emissiveIntensity: 0.6, shininess: 90, specular: 0xaaffcc, flat: true });
-    var matForgeCore = phong(0xff8a3d, { emissive: 0xff5a00, emissiveIntensity: 1.0, shininess: 20 });
+    var matDiamond = phong(0x5fd8e8, { emissive: 0x1a7a8a, emissiveIntensity: 0.35, shininess: 90, specular: 0xaaffff, flat: true });
+    var matEmerald = phong(0x2ee06e, { emissive: 0x0d7a34, emissiveIntensity: 0.4, shininess: 90, specular: 0xaaffcc, flat: true });
+    var matForgeCore = phong(0xff8a3d, { emissive: 0xff5a00, emissiveIntensity: 0.6, shininess: 20 });
 
     /* ----- tapered island underside (lathe profile, rock strata) ----- */
     function islandUnderside(cx, cz, topY, radius, depth, crystalMat) {

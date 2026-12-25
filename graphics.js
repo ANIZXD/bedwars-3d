@@ -21,7 +21,13 @@
 
   /* ---------- ACES filmic tone mapping + sRGB output ---------- */
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.92; // v1.4.1: was 1.18 (blinding flash on Low)
+  // v1.4.7: user brightness (default 80% — lighting/glow reduced again)
+  function brightness() {
+    try { var v = parseFloat(localStorage.getItem('bwBrightness')); return (v >= 0.5 && v <= 1.3) ? v : 0.8; }
+    catch (e) { return 0.85; }
+  }
+  var BRIGHT = brightness();
+  renderer.toneMappingExposure = 0.82 * BRIGHT;
   renderer.outputEncoding = THREE.sRGBEncoding;
   // DOM HUD is not tone-mapped, so UI colours stay readable by construction.
 
@@ -259,7 +265,7 @@
     var quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
     quadScene.add(quad);
     var brightMat = new THREE.ShaderMaterial({
-      uniforms: { t: { value: null }, uThresh: { value: 0.93 } },
+      uniforms: { t: { value: null }, uThresh: { value: 0.97 } }, // only the brightest bits bloom
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }',
       fragmentShader: 'uniform sampler2D t; uniform float uThresh; varying vec2 vUv;' +
         'void main(){ vec3 c = texture2D(t, vUv).rgb;' +
@@ -296,7 +302,7 @@
         if (bloom) { bloom.rtScene.dispose(); bloom.rtA.dispose(); bloom.rtB.dispose(); }
         bloom = makeBloom();
       }
-      bloom.compMat.uniforms.uStrength.value = Q >= 2 ? 0.38 : 0.26;
+      bloom.compMat.uniforms.uStrength.value = (Q >= 2 ? 0.13 : 0.08) * BRIGHT; // v1.4.7 glow cut again
       renderer.setRenderTarget(bloom.rtScene);
       origRender(scn, cam);
       // bright pass -> rtA, blur ping-pong x2
@@ -330,7 +336,7 @@
   /* ---------- apply + react to QUALITY changes ---------- */
   function applyAll() {
     applyShadows(); buildFog(); dressMaterials(); dressCrystals();
-    renderer.toneMappingExposure = Q >= 2 ? 1.02 : (Q === 1 ? 0.97 : 0.92);
+    renderer.toneMappingExposure = (Q >= 2 ? 0.90 : (Q === 1 ? 0.86 : 0.82)) * BRIGHT; // v1.4.7 less lighting
   }
   applyAll();
   var dressTimer = 0, frame = 0;
@@ -357,6 +363,9 @@
   window.__bwGraphics = {
     get quality() { return Q; },
     setQuality: function (q) { Q = Math.min(2, Math.max(0, q | 0)); applyAll(); },
+    setBrightness: function (v) { BRIGHT = Math.min(1.3, Math.max(0.5, +v || 0.8));
+      try { localStorage.setItem('bwBrightness', String(BRIGHT)); } catch (e) {} applyAll(); },
+    get brightness() { return BRIGHT; },
     features: 'ACES+sRGB, procedural noise normal/roughness/AO, PCFSoft shadows, ' +
       'fake SSS crystals, cheap static void disc (no water effect), ' +
       'volumetric fog layers/shafts (approx), emissive bloom composite'
