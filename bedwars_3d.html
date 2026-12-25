@@ -1007,6 +1007,20 @@
   }
   #btnPlace { bottom: 14px; }
   #btnCrouch { bottom: 90px; font-size: 9px; }
+  /* v1.7.2 admin fly buttons: display:none until profile.isAdmin (JS) */
+  #btnFly, #btnFlyUp, #btnFlyDown {
+    position: absolute; right: 186px; width: 64px; height: 64px; font-size: 10px;
+    display: none; border-color: rgba(96,165,250,0.7);
+  }
+  #btnFly { bottom: 14px; }
+  #btnFlyDown { bottom: 90px; }
+  #btnFlyUp { bottom: 166px; }
+  #bwFlyChip {
+    position: absolute; top: 54px; right: 10px; z-index: 61; display: none;
+    background: rgba(20,26,34,0.75); border: 1px solid rgba(96,165,250,0.7);
+    color: #bfdbfe; border-radius: 10px; padding: 7px 12px;
+    font-size: 11px; font-weight: 800; letter-spacing: 1px; pointer-events: none;
+  }
   #btnShop {
     position: absolute; top: 10px; right: 10px;
     width: auto; height: auto; padding: 9px 16px; border-radius: 10px;
@@ -1216,7 +1230,12 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
   </div>
   <button id="btnPlace" class="tbtn">PLACE</button>
   <button id="btnCrouch" class="tbtn">CROUCH</button>
+  <!-- v1.7.2 admin-only fly (hidden for normal players) -->
+  <button id="btnFly" class="tbtn">🕊 FLY</button>
+  <button id="btnFlyUp" class="tbtn">⬆ UP</button>
+  <button id="btnFlyDown" class="tbtn">⬇ DOWN</button>
 </div>
+<div id="bwFlyChip">🕊 ADMIN FLY ON · Space up · Shift down · F off</div>
 
 <!-- ITEM SHOP MODAL -->
 <div id="shopModal">
@@ -1251,7 +1270,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
     <span id="connText">Connecting...</span>
   </div>
 
-  <!-- v1.7.1 auth guards; v1.7.0 perks shop in account.js; mandatory account gate (account.js controls the states) -->
+  <!-- v1.7.2 admin fly + brightness; v1.7.1 auth guards; v1.7.0 perks shop in account.js; mandatory account gate (account.js controls the states) -->
   <div id="bwGate">
     <div class="home-card" id="bwGateCard">
       <h1 class="bw-gate-title">BED WARS 3D</h1>
@@ -1269,7 +1288,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.7.1 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.7.2 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1320,9 +1339,9 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
                style="width: 100%; accent-color: #3b82f6; cursor: pointer;">
         <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #cbd5e1; margin: 12px 0 8px;">
           <span>Brightness</span>
-          <span id="brightValue" style="color: #60a5fa; font-weight: bold;">95%</span>
+          <span id="brightValue" style="color: #60a5fa; font-weight: bold;">85%</span>
         </div>
-        <input id="brightSlider" type="range" min="0.7" max="1.3" step="0.05" value="0.95"
+        <input id="brightSlider" type="range" min="0.6" max="1.3" step="0.05" value="0.85"
                aria-label="Game brightness"
                style="width: 100%; accent-color: #3b82f6; cursor: pointer;">
       </div>
@@ -1666,6 +1685,57 @@ function bwRequireAccount() {
   return false;
 }
 window.__bwRequireAccount = bwRequireAccount;
+/* v1.7.2 admin-only fly (Aniz checking/testing): enabled ONLY when the
+   server-verified profile says isAdmin (backend ADMIN_USERNAMES env or
+   is_admin row — never client-set). Normal players get no button, F is
+   refused, and bwToggleFly() from console returns false. A patched local
+   client can still fake it solo, but multiplayer server verifies isAdmin
+   itself and rejects non-admin fly movement. Lobby + practice + match
+   (admin only) all allowed. */
+let bwFlyOn = false;
+function bwIsAdmin() {
+  return !!(window.__bwAccount && window.__bwAccount.profile &&
+    window.__bwAccount.profile.isAdmin === true);
+}
+function bwFlyActive() { return bwFlyOn && bwIsAdmin(); }
+function bwFlySyncUI() {
+  const admin = bwIsAdmin();
+  if (!admin) bwFlyOn = false;
+  ['btnFly', 'btnFlyUp', 'btnFlyDown'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = admin ? 'block' : 'none';
+  });
+  const btn = document.getElementById('btnFly');
+  if (btn) btn.textContent = bwFlyOn ? '🕊 FLY ON' : '🕊 FLY';
+  const chip = document.getElementById('bwFlyChip');
+  if (chip) chip.style.display = (admin && bwFlyOn) ? 'block' : 'none';
+}
+window.__bwFlySyncUI = bwFlySyncUI;
+window.__bwFlyReset = function () { bwFlyOn = false; bwFlySyncUI(); };
+window.__bwFlyState = function () {
+  return { admin: bwIsAdmin(), fly: bwFlyActive() };
+};
+window.bwToggleFly = function (force) {
+  if (!bwIsAdmin()) {
+    bwFlyOn = false; bwFlySyncUI();
+    try { showToast('🕊 Fly is admin-only.'); } catch (e) {}
+    return false;
+  }
+  bwFlyOn = force === undefined ? !bwFlyOn : !!force;
+  try {
+    if (typeof player !== 'undefined' && player.vel) {
+      player.vel.y = 0;
+      if (player.pos) player.__fallPeakY = player.pos.y;
+    }
+  } catch (e) {}
+  bwFlySyncUI();
+  try {
+    showToast(bwFlyOn
+      ? '🕊 Admin fly ON — Space up · Shift down · F off'
+      : '🕊 Admin fly OFF');
+  } catch (e) {}
+  return bwFlyOn;
+};
 function bwAuthToken() {
   return (window.__bwAccount && window.__bwAccount.token) || null;
 }
@@ -2145,7 +2215,7 @@ function startMultiplayerGame(mapTheme) {
   try { camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
     camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = 0; } catch (e) {}
   if (window.__bwGraphics && window.__bwGraphics.setBrightness) {
-    let bv = 0.95; try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.7 && sv <= 1.3) bv = sv; } catch (e) {}
+    let bv = 0.85; try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.6 && sv <= 1.3) bv = sv; } catch (e) {} // v1.7.2 default 0.85, saved respected
     window.__bwGraphics.setBrightness(bv);
   }
   try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {}
@@ -2189,6 +2259,7 @@ function sendPlayerUpdate() {
     swingCombo: player.swingCombo,
     isBlocking: player.isBlocking,
     isSneaking: player.isSneaking,
+    flying: bwFlyActive(), // v1.7.2 admin fly; server re-verifies isAdmin
     emote: (window.__anim && window.__anim.currentEmote(performance.now() / 1000) || {}).kind || null,
     emoteP: (window.__anim && window.__anim.currentEmote(performance.now() / 1000) || {}).p,
     placeTimer: player.placeTimer,
@@ -2955,7 +3026,11 @@ if (isMobile) {
   renderDistIndex = 0; // Low fog density = farther clear, but we lower pixel ratio to compensate
   document.documentElement.classList.add('is-mobile');
 } else {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1)); // v1.4 low-spec default; quality/adaptive raises/lowers
+  // v1.7.2 light perf pass: start at the saved quality's pixel ratio
+  // (LOW 0.85 default) instead of 1.0 then dropping after 2s of sag.
+  let _q0 = 0;
+  try { _q0 = Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0)); } catch (e) {}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [0.85, 1.1, 1.35][_q0]));
 }
 renderer.shadowMap.enabled = false; // DISABLED shadows - causes lag
 
@@ -4605,8 +4680,8 @@ try {
   const bSlider = document.getElementById('brightSlider');
   const bLabel = document.getElementById('brightValue');
   if (bSlider && bLabel) {
-    let bright = 0.95; // v1.4.9 safe default (0.8+low exposure read as black on join)
-    try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.7 && sv <= 1.3) bright = sv; else if (sv >= 0.5 && sv < 0.7) bright = 0.95; } catch (e) {} // v1.4.9: old too-dark saved value migrated
+    let bright = 0.85; // v1.7.2: Aniz playtest — default a little lower
+    try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.6 && sv <= 1.3) bright = sv; } catch (e) {} // saved user value respected
     bSlider.value = bright;
     bLabel.textContent = Math.round(bright * 100) + '%';
     bSlider.addEventListener('input', () => {
@@ -4695,6 +4770,15 @@ document.addEventListener('keydown', e => {
     return;
   }
 
+  // v1.7.2 admin fly toggle: F in lobby/practice/match (admin only;
+  // bwToggleFly refuses normal players)
+  if (e.code === 'KeyF' && !e.repeat &&
+      (gameRunning || (window.__bwLobby && window.__bwLobby.active))) {
+    e.preventDefault();
+    window.bwToggleFly();
+    return;
+  }
+
   if (!gameRunning) return;
 
   if (e.key >= '1' && e.key <= '9') {
@@ -4738,7 +4822,7 @@ document.addEventListener('keydown', e => {
 // ---------------- MOBILE TOUCH CONTROLS ----------------
 // Joystick drives movement; right-side look pad drives yaw/pitch; buttons
 // mirror the keyboard (jump/sprint/sneak/attack/shop). Only active on touch.
-const mobileInput = { x: 0, z: 0, jump: false, sprint: false, sneak: false, lookX: 0, lookY: 0 };
+const mobileInput = { x: 0, z: 0, jump: false, sprint: false, sneak: false, lookX: 0, lookY: 0, flyUp: false, flyDown: false };
 
 function setupMobileControls() {
   if (!isMobile) return;
@@ -4805,9 +4889,12 @@ function setupMobileControls() {
       else if (key === 'attack') { doMobileAttack(); }
       else if (key === 'place') { doMobilePlace(); }
       else if (key === 'shop') { toggleShop(true); }
+      else if (key === 'fly') { window.bwToggleFly(); }
+      else if (key === 'flyUp') mobileInput.flyUp = true;
+      else if (key === 'flyDown') mobileInput.flyDown = true;
       else mobileInput[key] = true;
     }, { passive: false });
-    const end = () => { if (key === 'jump') mobileInput.jump = false; else if (key === 'attack') { window.__atkHeld = false; window.__holdMineChain = false; isMining = false; } else if (hold !== false) mobileInput[key] = false; };
+    const end = () => { if (key === 'flyUp') mobileInput.flyUp = false; else if (key === 'flyDown') mobileInput.flyDown = false; else if (key === 'jump') mobileInput.jump = false; else if (key === 'attack') { window.__atkHeld = false; window.__holdMineChain = false; isMining = false; } else if (hold !== false) mobileInput[key] = false; };
     el.addEventListener('touchend', e => { e.preventDefault(); end(); }, { passive: false });
     // a cancelled touch never fires touchend; without this a held button sticks on
     el.addEventListener('touchcancel', end);
@@ -4817,6 +4904,10 @@ function setupMobileControls() {
   bind('btnPlace', 'place');
   bind('btnCrouch', 'sneak');
   bind('btnShop', 'shop', false);
+  bind('btnFly', 'fly', false);       // v1.7.2 admin only (hidden otherwise)
+  bind('btnFlyUp', 'flyUp');
+  bind('btnFlyDown', 'flyDown');
+  bwFlySyncUI();
 }
 
 function doMobilePlace() {
@@ -5883,20 +5974,27 @@ function updatePlayer(dt) {
   const inputLen = Math.min(1, Math.hypot(inputX, inputZ)); // analog tilt = analog speed
   const movingForward = inputZ < -0.12;
 
+  // v1.7.2 admin fly: re-checked every frame against the verified
+  // profile — losing admin (logout/account switch) cuts fly instantly.
+  const flyActive = bwFlyActive();
+  if (bwFlyOn && !flyActive) { bwFlyOn = false; bwFlySyncUI(); }
+
   // Sneak & Sprint flags — resolved once per frame, before the speed is picked.
+  // While flying Shift means DOWN, not sneak.
   if (isMobile) {
-    player.isSneaking = mobileInput.sneak;
+    player.isSneaking = !flyActive && mobileInput.sneak;
     player.isSprinting = mobileInput.sprint && movingForward && !player.isSneaking;
   } else {
     // A long hold on W also sprints, so a missed double-tap can never leave you stuck at walk speed
     wHeldTime = keys['KeyW'] ? (wHeldTime + dt) : 0;
-    player.isSneaking = keys['ShiftLeft'] || keys['ShiftRight'];
+    player.isSneaking = !flyActive && (keys['ShiftLeft'] || keys['ShiftRight']);
     player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap || wHeldTime > 0.75) &&
       movingForward && !player.isSneaking && !player.isBlocking;
   }
 
   let targetSpeed;
-  if (player.isSneaking && player.onGround) targetSpeed = SNEAK_SPEED;
+  if (flyActive) targetSpeed = player.isSprinting ? 14 : 9; // admin fly speed
+  else if (player.isSneaking && player.onGround) targetSpeed = SNEAK_SPEED;
   else if (player.isSprinting) targetSpeed = SPRINT_SPEED;
   else targetSpeed = WALK_SPEED;
   if (performance.now() < (player.speedBoostUntil || 0)) targetSpeed *= 1.45;
@@ -5906,15 +6004,17 @@ function updatePlayer(dt) {
   if (inputLen > 0) {
     moveVec.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
     player.__moveDir = moveVec;
-    if (player.onGround) {
+    if (player.onGround || flyActive) {
       // Frame-rate independent exponential approach (the old accel*dt plus a
       // 0.72-per-frame ground drag capped real speed at ~46% of target:
       // walk felt like 2.0 b/s instead of 4.317 — the sticky movement).
       const k = 1 - Math.exp(-16 * dt);
       player.vel.x += (moveVec.x * targetSpeed - player.vel.x) * k;
       player.vel.z += (moveVec.z * targetSpeed - player.vel.z) * k;
-      player.stepTimer += dt * Math.hypot(player.vel.x, player.vel.z);
-      if (player.stepTimer >= 2.1) { player.stepTimer = 0; sfx.playStep(); }
+      if (player.onGround && !flyActive) {
+        player.stepTimer += dt * Math.hypot(player.vel.x, player.vel.z);
+        if (player.stepTimer >= 2.1) { player.stepTimer = 0; sfx.playStep(); }
+      }
     } else {
       // Air control: accelerate along input only up to target speed, so
       // knockback / sprint-jump momentum is never braked away (Minecraft).
@@ -5925,8 +6025,8 @@ function updatePlayer(dt) {
         player.vel.z += moveVec.z * add;
       }
     }
-  } else if (player.onGround) {
-    const k = Math.exp(-12 * dt); // ground friction, no double-drag
+  } else if (player.onGround || flyActive) {
+    const k = Math.exp(-12 * dt); // ground/fly friction, no double-drag
     player.vel.x *= k; player.vel.z *= k;
     if (Math.hypot(player.vel.x, player.vel.z) < 0.05) { player.vel.x = 0; player.vel.z = 0; }
   } else {
@@ -5938,11 +6038,23 @@ function updatePlayer(dt) {
   // until released. Buffer (0.13s) + coyote (0.11s) kept; coyote is zeroed
   // on jump and only refills while grounded, so holding can never double-jump.
   const jumpHeld = !!keys['Space'] || (isMobile && mobileInput.jump);
-  player.__coyote = player.onGround ? 0.11 : Math.max(0, (player.__coyote || 0) - dt);
+  if (flyActive) {
+    // Smooth vertical: Space / UP button rises, Shift / DOWN button sinks,
+    // hover otherwise. No gravity, no jump, no fall damage while flying.
+    const flyUp = jumpHeld || (isMobile && mobileInput.flyUp);
+    const flyDown = keys['ShiftLeft'] || keys['ShiftRight'] ||
+      (isMobile && (mobileInput.flyDown || mobileInput.sneak));
+    const targetVy = (flyUp ? 8 : 0) - (flyDown ? 8 : 0);
+    player.vel.y += (targetVy - player.vel.y) * (1 - Math.exp(-10 * dt));
+    player.__jumpBuffer = 0; player.__coyote = 0;
+    player.__fallSpeed = 0; player.__fallPeakY = player.pos.y;
+  }
+  player.__coyote = flyActive ? 0
+    : player.onGround ? 0.11 : Math.max(0, (player.__coyote || 0) - dt);
   if (jumpHeld) player.__jumpBuffer = 0.13;
   else player.__jumpBuffer = Math.max(0, (player.__jumpBuffer || 0) - dt);
   player.__spaceHeld = jumpHeld;
-  if (player.__jumpBuffer > 0 && (player.onGround || player.__coyote > 0)) {
+  if (!flyActive && player.__jumpBuffer > 0 && (player.onGround || player.__coyote > 0)) {
     player.vel.y = JUMP_VELOCITY * (performance.now() < (player.jumpBoostUntil || 0) ? 1.55 : 1);
     // Sprint-jump boost (Minecraft): small forward kick, capped so repeated
     // bunny-hops hold sprint speed instead of stacking to infinity.
@@ -5959,11 +6071,13 @@ function updatePlayer(dt) {
   }
   // Gravity (heavier fall + jump-cut only when Space released early;
   // while held for bunny-hop every jump is full height)
-  const jumpCut = !jumpHeld && player.vel.y > 2.5;
-  player.vel.y -= GRAVITY * (player.vel.y < 0 ? 1.35 : (jumpCut ? 2.1 : 1)) * dt;
-  player.__fallSpeed = player.onGround ? 0 : Math.max(0, -player.vel.y);
-  if (!player.onGround && player.vel.y < 0) player.__fallPeakY = Math.max(player.__fallPeakY ?? player.pos.y, player.pos.y);
-  if (player.onGround) player.__fallPeakY = player.pos.y;
+  if (!flyActive) {
+    const jumpCut = !jumpHeld && player.vel.y > 2.5;
+    player.vel.y -= GRAVITY * (player.vel.y < 0 ? 1.35 : (jumpCut ? 2.1 : 1)) * dt;
+    player.__fallSpeed = player.onGround ? 0 : Math.max(0, -player.vel.y);
+    if (!player.onGround && player.vel.y < 0) player.__fallPeakY = Math.max(player.__fallPeakY ?? player.pos.y, player.pos.y);
+    if (player.onGround) player.__fallPeakY = player.pos.y;
+  }
 
   // Minecraft AABB Move
   const dx = player.vel.x * dt;
@@ -6040,7 +6154,7 @@ function updatePlayer(dt) {
     // then gentle 4 HP per extra block, cap 80. Height from fall peak, not stale speed.
     const _fallH = Math.max(0, (player.__fallPeakY ?? player.pos.y) - player.pos.y);
     const _fs = player.__fallSpeed || 0;
-    if (gameRunning && !player.dead && _fallH > 8) {
+    if (gameRunning && !player.dead && !flyActive && _fallH > 8) {
       const _fd = Math.min(80, Math.round((_fallH - 8) * 4));
       if (_fd > 0) {
         player.hp -= _fd; markCombat(); player.hitRecoil = 0.15; sfx.playHurt();
@@ -7987,10 +8101,18 @@ function detectSilentCrash(now) {
 }
 
 let _menuLastRender = 0, _fpsAcc = 0, _fpsFrames = 0, _adaptLast = 0, _pixelScale = 1;
-window.__bwPerf = { fps: 0, drawCalls: 0, triangles: 0, pixelScale: 1, mode: 'menu' };
+// v1.7.2: FPS peak raised to 120 (Aniz). rAF follows the display, so a
+// 60Hz screen still shows 60 — nothing in code caps at 60 any more; on
+// 90/120Hz+ displays the loop runs up to 120 and only throttles above it.
+// Physics uses real dt (capped 0.08s), so timestep stays stable at 120.
+const BW_FPS_CAP = 120;
+let _lastFrameAt = 0, _refreshEst = 60;
+window.__bwPerf = { fps: 0, drawCalls: 0, triangles: 0, pixelScale: 1, mode: 'menu', cap: BW_FPS_CAP };
 function animate(now) {
   requestAnimationFrame(animate);
-  if (document.hidden) { lastTime = now; return; }        // tab hidden: zero work
+  if (document.hidden) { lastTime = now; _lastFrameAt = now; return; } // tab hidden: zero work
+  if (now - _lastFrameAt < 1000 / BW_FPS_CAP - 0.5) return; // 120 FPS peak cap
+  _lastFrameAt = now;
   const inLobby = !!(window.__bwLobby && window.__bwLobby.active);
   const overlayEl = document.getElementById('overlay');
   const inMenu = !gameRunning && !inLobby && overlayEl && overlayEl.style.display !== 'none'; // countdown = overlay hidden => full render, not menu throttle
@@ -8016,14 +8138,22 @@ function animate(now) {
   const dt = Math.min(realDt, 0.08); // physics step cap; timer below uses realDt so it never looks frozen at low FPS
   lastTime = now;
   // adaptive resolution: drop pixel scale when FPS sags, restore when headroom
-  if (gameRunning && dt > 0) {
-    _fpsAcc += dt; _fpsFrames++;
-    if (now - _adaptLast > 2000 && _fpsFrames > 20) {
+  // v1.7.2: measure with realDt (capped dt hid low FPS), react in ~1.2s,
+  // also adapt in the lobby. Same visuals, just resolution scaling.
+  if ((gameRunning || inLobby) && realDt > 0) {
+    _fpsAcc += realDt; _fpsFrames++;
+    if (now - _adaptLast > 1200 && _fpsFrames > 15) {
       const fps = _fpsFrames / _fpsAcc;
       window.__bwPerf.fps = Math.round(fps);
       const base = Math.min(window.devicePixelRatio || 1, [0.85, 1.1, 1.35][parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0]);
-      if (fps < 42 && _pixelScale > 0.55) _pixelScale = Math.max(0.55, _pixelScale - 0.15);
-      else if (fps > 57 && _pixelScale < 1) _pixelScale = Math.min(1, _pixelScale + 0.1);
+      // Adaptive target follows the display (up to the 120 cap), never
+      // assumes 60: drop when well under refresh, restore near refresh.
+      _refreshEst = Math.min(BW_FPS_CAP, Math.max(60, _refreshEst * 0.995, fps));
+      window.__bwPerf.target = Math.round(_refreshEst);
+      if (fps < Math.max(45, _refreshEst * 0.7) && _pixelScale > 0.5)
+        _pixelScale = Math.max(0.5, _pixelScale - 0.2);
+      else if (fps > _refreshEst * 0.95 && _pixelScale < 1)
+        _pixelScale = Math.min(1, _pixelScale + 0.1);
       else _pixelScale = _pixelScale;
       const _pr = base * _pixelScale;
       if (Math.abs(renderer.getPixelRatio() - _pr) > 0.01) {
@@ -8157,8 +8287,8 @@ requestAnimationFrame(animate);
 </script>
 <script src="enhance.js"></script>
 <script src="overhaul.js"></script>
-<script src="lobby.js?v=171"></script>
-<script src="account.js?v=171"></script>
+<script src="lobby.js?v=172"></script>
+<script src="account.js?v=172"></script>
 <script src="graphics.js"></script>
 <script src="animations.js"></script>
 <script src="qol.js"></script>

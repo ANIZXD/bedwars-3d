@@ -26,10 +26,9 @@
     // v1.4.9: safe floor. Old default 0.8 x exposure 0.82 + dim lights read
     // as a black screen on join; migrate too-dark saved values up.
     try { var v = parseFloat(localStorage.getItem('bwBrightness'));
-      if (v >= 0.7 && v <= 1.3) return v;
-      if (v >= 0.5 && v < 0.7) { localStorage.setItem('bwBrightness', '0.95'); return 0.95; }
-      return 0.95; }
-    catch (e) { return 0.95; }
+      if (v >= 0.6 && v <= 1.3) return v; // saved user value respected
+      return 0.85; } // v1.7.2 default a little lower (Aniz playtest)
+    catch (e) { return 0.85; }
   }
   var BRIGHT = brightness();
   renderer.toneMappingExposure = 1.02 * BRIGHT;
@@ -368,7 +367,7 @@
   window.__bwGraphics = {
     get quality() { return Q; },
     setQuality: function (q) { Q = Math.min(2, Math.max(0, q | 0)); applyAll(); },
-    setBrightness: function (v) { BRIGHT = Math.min(1.3, Math.max(0.7, +v || 0.95));
+    setBrightness: function (v) { BRIGHT = Math.min(1.3, Math.max(0.6, +v || 0.85));
       try { localStorage.setItem('bwBrightness', String(BRIGHT)); } catch (e) {} applyAll(); },
     get brightness() { return BRIGHT; },
     features: 'ACES+sRGB, procedural noise normal/roughness/AO, PCFSoft shadows, ' +

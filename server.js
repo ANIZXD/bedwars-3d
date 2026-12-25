@@ -6,12 +6,15 @@ const path = require('path');
 const crypto = require('crypto');
 
 // ---------------------------------------------------------------------------
-// Security model (v1.7.1: mandatory accounts)
+// Security model (v1.7.2: admin-only fly; v1.7.1: mandatory accounts)
 //
 // CREATE/JOIN/REJOIN require a Bed Wars account JWT, verified server-side
 // against the hosted backend profile endpoint (brief cache). The room
 // display name is the verified profile username — client-sent names are
-// ignored, so impersonation is refused. No admin/operator roles exist.
+// ignored, so impersonation is refused. The ONLY admin power is fly
+// (v1.7.2, Aniz checking/testing), granted solely by profile.isAdmin from
+// the backend (ADMIN_USERNAMES env / is_admin row); client-sent admin or
+// flying claims from non-admins are rejected below.
 // The rules enforced below:
 //
 //   1. Identity comes from ws.playerId / ws.roomCode only. A client-supplied
@@ -250,6 +253,22 @@ const SERVER_OWNED = ['iron', 'gold', 'diamond', 'emerald', 'swordTier', 'armorT
     'sharpness', 'protection', 'forgeLevel', 'kills', 'finalKills'];
 
 function applyPlayerUpdate(player, data, ws) {
+    // v1.7.2 admin fly: ONLY a server-verified admin (profile.isAdmin at
+    // CREATE/JOIN/REJOIN) may fly. A non-admin claiming flying is a cheat
+    // attempt; sustained hover/rise without falling is rejected too, so a
+    // patched client cannot fly silently. Legit jumps/pearls/TNT launches
+    // always come back down (vel.y turns strongly negative), so the hover
+    // window below never triggers for them.
+    const admin = player.isAdmin === true;
+    player.flying = admin && data.flying === true;
+    if (!admin && data.flying === true) {
+        const nowMs = Date.now();
+        if (nowMs - (player.__flyStrikeAt || 0) > 1000) {
+            player.__flyStrikeAt = nowMs;
+            strike(ws, 'non-admin claimed fly');
+        }
+        data = { ...data, flying: false };
+    }
     // Position/orientation are the client's to report (this game has no server
     // physics), but must be finite numbers or one client can break everyone's
     // rendering with NaN/Infinity.
@@ -261,11 +280,39 @@ function applyPlayerUpdate(player, data, ws) {
         };
     }
     if (data.vel && typeof data.vel === 'object') {
+        // Non-admin velocity caps: jump potion peaks ~13.5 up, sprint+speed
+        // ~8.7 across (knockback headroom included). Admin fly: 14/8.
         player.vel = {
             x: num(data.vel.x, -200, 200),
             y: num(data.vel.y, -200, 200),
             z: num(data.vel.z, -200, 200)
         };
+        if (!admin) {
+            player.vel.y = Math.min(player.vel.y, 14);
+            const hs = Math.hypot(player.vel.x, player.vel.z);
+            if (hs > 25) {
+                player.vel.x *= 25 / hs; player.vel.z *= 25 / hs;
+            }
+        }
+    }
+    if (!admin) {
+        // Sustained-hover rejection: airborne, not falling, well above the
+        // last grounded height, for >2s = fly cheat (patched client).
+        const nowMs = Date.now();
+        if (data.onGround) {
+            player.__groundY = player.pos.y;
+            player.__hoverSince = 0;
+        } else if (player.vel.y > -1.5 &&
+            player.pos.y > (player.__groundY ?? player.pos.y) + 2.5) {
+            if (!player.__hoverSince) player.__hoverSince = nowMs;
+            else if (nowMs - player.__hoverSince > 2000 &&
+                nowMs - (player.__flyStrikeAt || 0) > 1000) {
+                player.__flyStrikeAt = nowMs;
+                strike(ws, 'non-admin fly movement (sustained hover)');
+            }
+        } else {
+            player.__hoverSince = 0;
+        }
     }
     if (data.yaw !== undefined) player.yaw = num(data.yaw, -1e4, 1e4, player.yaw);
     if (data.pitch !== undefined) player.pitch = num(data.pitch, -Math.PI, Math.PI, player.pitch);
@@ -371,14 +418,14 @@ function sendToPlayer(player, message) {
 
 const ACCOUNT_API = (process.env.BW_ACCOUNT_API_URL ||
     'https://aniz-backends.onrender.com/bedwars').replace(/\/+$/, '');
-const authCache = new Map(); // sha256(token) -> {username, expiresAt}
+const authCache = new Map(); // sha256(token) -> {username, isAdmin, expiresAt}
 async function verifyAccount(authToken) {
     if (typeof authToken !== 'string' || authToken.length < 10 ||
         authToken.length > 4096) return null;
     const key = crypto.createHash('sha256').update(authToken).digest('hex');
     const hit = authCache.get(key);
-    if (hit && hit.expiresAt > Date.now()) return hit.username;
-    let username = null;
+    if (hit && hit.expiresAt > Date.now()) return hit;
+    let username = null, isAdmin = false;
     try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 65000); // backend wake
@@ -391,14 +438,15 @@ async function verifyAccount(authToken) {
             if (res.ok && data.ok && data.profile &&
                 typeof data.profile.username === 'string') {
                 username = cleanText(data.profile.username, NAME_MAX_LEN);
+                isAdmin = data.profile.isAdmin === true;
             }
         } finally { clearTimeout(timer); }
     } catch (_) { username = null; }
-    if (username) {
-        if (authCache.size > 1000) authCache.clear();
-        authCache.set(key, { username, expiresAt: Date.now() + 60000 });
-    }
-    return username || null;
+    if (!username) return null;
+    const identity = { username, isAdmin };
+    if (authCache.size > 1000) authCache.clear();
+    authCache.set(key, { ...identity, expiresAt: Date.now() + 60000 });
+    return identity;
 }
 function authRefused(ws) {
     sendToPlayer({ ws }, { type: 'ERROR', code: 'AUTH_REQUIRED',
@@ -414,8 +462,9 @@ async function handleCreateRoom(ws, data) {
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Server is full, try again shortly' });
         return;
     }
-    const playerName = await verifyAccount(data.authToken);
-    if (!playerName) { authRefused(ws); return; }
+    const identity = await verifyAccount(data.authToken);
+    if (!identity) { authRefused(ws); return; }
+    const playerName = identity.username;
     if (ws.playerId) { // re-check after the await (double-submit race)
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
         return;
@@ -442,6 +491,7 @@ async function handleCreateRoom(ws, data) {
     player.ws = ws;
     player.rejoinToken = generateRejoinToken();
     player.accountUsername = playerName;
+    player.isAdmin = identity.isAdmin === true; // v1.7.2 admin fly
     room.players.set(playerId, player);
     rooms.set(roomCode, room);
 
@@ -478,8 +528,9 @@ async function handleJoinRoom(ws, data) {
         return;
     }
 
-    const playerName = await verifyAccount(data.authToken);
-    if (!playerName) { authRefused(ws); return; }
+    const identity = await verifyAccount(data.authToken);
+    if (!identity) { authRefused(ws); return; }
+    const playerName = identity.username;
     const roomCode = cleanText(String(data.roomCode || ''), 8).toUpperCase();
     const room = rooms.get(roomCode);
 
@@ -524,6 +575,7 @@ async function handleJoinRoom(ws, data) {
     player.ws = ws;
     player.rejoinToken = generateRejoinToken();
     player.accountUsername = playerName;
+    player.isAdmin = identity.isAdmin === true; // v1.7.2 admin fly
     room.players.set(playerId, player);
 
     ws.playerId = playerId;
@@ -578,6 +630,7 @@ function handlePlayerUpdate(ws, data) {
             yaw: player.yaw,
             pitch: player.pitch,
             onGround: player.onGround,
+            flying: player.flying === true,
             hp: player.hp,
             dead: player.dead,
             bedAlive: player.bedAlive,
@@ -849,11 +902,12 @@ async function handleRejoinRoom(ws, data) {
         sendToPlayer({ ws }, { type: 'ERROR', message: 'Room expired — create or join a new room', code: 'ROOM_EXPIRED' });
         return;
     }
-    const username = await verifyAccount(data.authToken);
-    if (!username || !player.accountUsername ||
-        username.toLowerCase() !== player.accountUsername.toLowerCase()) {
+    const identity = await verifyAccount(data.authToken);
+    if (!identity || !player.accountUsername ||
+        identity.username.toLowerCase() !== player.accountUsername.toLowerCase()) {
         authRefused(ws); return;
     }
+    player.isAdmin = identity.isAdmin === true; // refresh admin fly flag
     clearTimeout(player.__graceTimer);
     if (player.ws && player.ws !== ws && player.ws.readyState === WebSocket.OPEN) {
         try { player.ws.close(1000, 'Rejoined elsewhere'); } catch (_) {}

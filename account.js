@@ -1,4 +1,5 @@
-/* Bed Wars 3D v1.7.1 — mandatory-account hardening + paid perks (cosmetics/supporter, one-time packs,
+/* Bed Wars 3D v1.7.2 — admin-only fly (profile.isAdmin from backend) +
+   v1.7.1 mandatory-account hardening + paid perks (cosmetics/supporter, one-time packs,
    NOT a subscription, never pay-to-win) + player accounts are MANDATORY (Aniz, 2026-12-25).
    First screen is the login/signup gate: no guest play, no skip.
    Backend: aniz-backends /bedwars/* (Supabase storage; Render disk is
@@ -63,6 +64,9 @@
   }
   function applyProfile(p) {
     profile = p || null;
+    /* v1.7.2 admin fly: buttons/chip follow the server-verified flag;
+       logout or a non-admin account cuts fly immediately. */
+    if (window.__bwFlySyncUI) window.__bwFlySyncUI();
     if (window.__bwLobby && window.__bwLobby.applyProfile) {
       window.__bwLobby.applyProfile(p);
     }
@@ -334,8 +338,9 @@
     var kd = profile.deaths ? (profile.kills / profile.deaths).toFixed(2)
       : String(profile.kills);
     var perks = perksOf(profile);
-    var badge = perks.seasonPass.active ? ' 🎟 SEASON PASS'
-      : perks.supporter ? ' ⭐ SUPPORTER' : '';
+    var badge = (profile.isAdmin ? ' 🛡 ADMIN' : '') +
+      (perks.seasonPass.active ? ' 🎟 SEASON PASS'
+      : perks.supporter ? ' ⭐ SUPPORTER' : '');
     var nameHtml = '<span' + (perks.nameColour === 'gold'
       ? ' style="color:#f5c542"' : '') + '>' + esc(profile.username) + '</span>';
     var nameInput = document.getElementById('playerNameInput');
@@ -352,6 +357,11 @@
       '<div>💀<br><b>' + profile.deaths + '</b> deaths</div>' +
       '<div>✨<br><b>' + profile.xp + '</b> XP</div>' +
       '<div>👕<br><b>' + esc(profile.equippedSkin) + '</b></div></div>' +
+      (profile.isAdmin
+        ? '<div style="font-size:12px;color:#93c5fd;margin-bottom:10px">' +
+          '🕊 Admin fly: press <b>F</b> in lobby/match · Space up · ' +
+          'Shift down (mobile: FLY / UP / DOWN buttons)</div>'
+        : '') +
       '<button id="bwLogoutBtn" class="btn btn-ghost" style="width:100%">LOG OUT</button>';
     document.getElementById('bwLogoutBtn').onclick = logout;
   }
@@ -442,6 +452,7 @@
     redeemPerkKey: redeemPerkKey, perkPacks: PERK_PACKS,
     get profile() { return profile; },
     get loggedIn() { return Boolean(token && profile); },
+    get isAdmin() { return Boolean(profile && profile.isAdmin === true); },
     get token() { return token && profile ? token : null; },
     api: API
   };
