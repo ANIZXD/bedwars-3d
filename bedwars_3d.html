@@ -1079,6 +1079,24 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
   .home-card{padding:11px 14px}
   #lobbyMapPreview{display:none!important}
 }
+
+/* v1.7.9 clean hub: only start/room options visible, rest behind tabs */
+#multiplayerCard,#soloCard{align-self:start}
+#bwHubTabs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.bw-hub-tab{background:#1f2937;border:1px solid #334155;color:#e5e7eb;font-weight:800;font-size:13px;letter-spacing:.04em;padding:10px 18px;border-radius:8px;cursor:pointer;box-shadow:none}
+.bw-hub-tab:hover{background:#273449}
+.bw-hub-tab.bw-active{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+#bwHubPanel{grid-column:1/-1;display:none;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:14px;max-height:min(54dvh,560px);overflow-y:auto}
+#bwHubPanel.bw-open{display:block}
+#bwHubPanelHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#bwHubPanelTitle{font-weight:900;letter-spacing:.14em;font-size:13px;color:#e5e7eb;text-transform:uppercase}
+#bwHubPanelClose{background:#1f2937;border:1px solid #334155;color:#e5e7eb;font-weight:800;font-size:12px;padding:7px 14px;border-radius:8px;cursor:pointer;box-shadow:none}
+#bwHubPanelClose:hover{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.bw-tab-section{display:none;gap:10px}
+.bw-tab-section.bw-active{display:grid;grid-template-columns:1fr}
+.bw-tab-section[data-bw-section="profile"].bw-active{grid-template-columns:1fr 1fr}
+.bw-tab-section .home-card{margin-top:0!important;min-width:0}
+@media (max-width:720px){.bw-tab-section[data-bw-section="profile"].bw-active{grid-template-columns:1fr}.bw-hub-tab{padding:9px 13px;font-size:12px}#bwHubPanel{max-height:58dvh}}
 </style>
 </head>
 <body>
@@ -1235,7 +1253,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.7.8 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.7.9 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1248,7 +1266,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       </div>
 
       <!-- Main Action Buttons -->
-      <div class="home-card">
+      <div class="home-card" id="multiplayerCard">
         <div class="section-title">MULTIPLAYER</div>
         <div class="btn-row" style="gap: 12px;">
           <button id="createLobbyBtn" class="btn btn-primary" style="flex: 1;">
@@ -1263,7 +1281,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       </div>
 
       <!-- Quick Play Card -->
-      <div class="home-card">
+      <div class="home-card" id="soloCard">
         <div class="section-title">SOLO</div>
         <button id="localPlayBtn" class="btn btn-ghost" style="width: 100%;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
@@ -1275,7 +1293,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       </div>
 
       <!-- Camera Settings Card -->
-      <div class="home-card">
+      <div class="home-card" id="cameraCard">
         <div class="section-title">CAMERA</div>
         <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #cbd5e1; margin-bottom: 8px;">
           <span>Look Sensitivity</span>
@@ -1294,7 +1312,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       </div>
 
       <!-- Server Status Card -->
-      <div class="home-card" style="margin-top: 8px;">
+      <div class="home-card" id="serverCard" style="margin-top: 8px;">
         <div class="section-title">SERVER</div>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 10px;">
@@ -1310,8 +1328,9 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.7.8</div>
+        <div class="section-title">📰 NEWS — V1.7.9</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>🧭 <b>Clean hub:</b> only Create / Join / Lobby / Solo up front — Profile, Perks, Skins, Settings, Server and News are now tabs below. Tap a tab to open, tap again or ✕ to hide.</li>
           <li>🇸🇬 <b>Singapore server:</b> multiplayer moved closer to India for much lower ping.</li>
           <li>🎨 <b>Clean UI:</b> flat colours, no gradients or glow.</li>
           <li>🛏️ <b>Last respawn fix:</b> if your bed breaks while you are dead, you still respawn one last time — the next death is final.</li>
@@ -8382,13 +8401,13 @@ _isGeneratingMap = false; // Enable block cap after initial generation
 updateHUD();
 requestAnimationFrame(animate);
 </script>
-<script src="enhance.js?v=178"></script>
+<script src="enhance.js?v=179"></script>
 <script src="overhaul.js"></script>
-<script src="lobby.js?v=178"></script>
-<script src="account.js?v=178"></script>
+<script src="lobby.js?v=179"></script>
+<script src="account.js?v=179"></script>
 <script src="graphics.js"></script>
-<script src="animations.js?v=178"></script>
-<script src="qol.js?v=178"></script>
+<script src="animations.js?v=179"></script>
+<script src="qol.js?v=179"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.
@@ -8465,6 +8484,78 @@ document.addEventListener('click', function (e) {
     else if ((t.id === 'backFromCreateBtn' || t.id === 'backFromJoinBtn') && view !== 'hubView' && typeof showMainHub === 'function') showMainHub();
   }, 60);
 }, true);
+</script>
+
+<script>
+/* v1.7.9 clean hub tabs (Aniz: everything stacked): default hub shows only
+   Create Room / Join Room / Enter Lobby / Solo. Profile, Perks, Skins,
+   Settings, Server, News live behind tab buttons; one panel open at a
+   time, tap tab again or the close button to hide it. Existing cards are
+   MOVED into the panel (ids/listeners preserved, nothing rebuilt). */
+(function(){
+  var hub=document.getElementById('hubView'); if(!hub||document.getElementById('bwHubTabs')) return;
+  var TABS=[
+    {id:'profile',label:'👤 PROFILE',cards:['nameCard','bwAccountCard']},
+    {id:'perks',label:'🛒 PERKS',cards:['bwPerksCard']},
+    {id:'skins',label:'👕 SKINS',cards:[]},
+    {id:'settings',label:'⚙ SETTINGS',cards:['cameraCard']},
+    {id:'server',label:'🌐 SERVER',cards:['serverCard']},
+    {id:'news',label:'📰 NEWS',cards:['bwNews']}
+  ];
+  var tabsEl=document.createElement('div'); tabsEl.id='bwHubTabs'; tabsEl.setAttribute('role','tablist');
+  var panel=document.createElement('div'); panel.id='bwHubPanel';
+  panel.innerHTML='<div id="bwHubPanelHead"><span id="bwHubPanelTitle"></span>'
+    +'<button id="bwHubPanelClose" type="button">✕ CLOSE</button></div>';
+  var sections={}, buttons={}, openId=null;
+  TABS.forEach(function(t){
+    var b=document.createElement('button'); b.type='button'; b.className='bw-hub-tab';
+    b.textContent=t.label; b.dataset.bwTab=t.id; b.setAttribute('role','tab');
+    b.setAttribute('aria-expanded','false');
+    b.onclick=function(){ open(openId===t.id?null:t.id); };
+    tabsEl.appendChild(b); buttons[t.id]=b;
+    var sec=document.createElement('div'); sec.className='bw-tab-section';
+    sec.dataset.bwSection=t.id; panel.appendChild(sec); sections[t.id]=sec;
+  });
+  /* Skins: shop itself is on Lobby Island (E key / walk up); tab explains + jumps there */
+  var skins=document.createElement('div'); skins.className='home-card';
+  skins.innerHTML='<div class="section-title">👕 SKINS</div>'
+    +'<div style="font-size:13px;color:#cbd5e1;line-height:1.6;margin-bottom:12px">'
+    +'The skin shop is on <b>Lobby Island</b> — walk to the shopkeeper or press <b>E</b> there. '
+    +'Coins and owned skins are saved on your account.</div>'
+    +'<button type="button" id="bwSkinsGoLobby" class="btn btn-primary" style="width:100%">🏝 ENTER LOBBY ISLAND</button>';
+  sections.skins.appendChild(skins);
+  skins.querySelector('#bwSkinsGoLobby').onclick=function(){
+    var lb=document.getElementById('bwLobbyBtn'); if(lb) lb.click();
+  };
+  function collect(){
+    TABS.forEach(function(t){ t.cards.forEach(function(id){
+      var el=document.getElementById(id);
+      if(el&&el.parentNode!==sections[t.id]) sections[t.id].appendChild(el);
+    }); });
+  }
+  var hint=document.getElementById('hubControlsHint');
+  if(hint&&hint.parentNode===hub){ hub.insertBefore(tabsEl,hint); hub.insertBefore(panel,hint); }
+  else { hub.appendChild(tabsEl); hub.appendChild(panel); }
+  collect();
+  function open(id){
+    collect(); openId=id;
+    TABS.forEach(function(t){
+      var on=t.id===id;
+      buttons[t.id].classList.toggle('bw-active',on);
+      buttons[t.id].setAttribute('aria-expanded',on?'true':'false');
+      sections[t.id].classList.toggle('bw-active',on);
+      if(on) document.getElementById('bwHubPanelTitle').textContent=t.label;
+    });
+    panel.classList.toggle('bw-open',!!id);
+  }
+  panel.querySelector('#bwHubPanelClose').onclick=function(){ open(null); };
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&openId&&document.body.getAttribute('data-hub-view')==='hubView'
+       &&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')) open(null);
+  });
+  window.__bwHubTabs={open:open,close:function(){open(null);},
+    get openId(){return openId;}};
+})();
 </script>
 </body>
 </html>
