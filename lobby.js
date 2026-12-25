@@ -15,12 +15,12 @@
   /* ---------------- skins (economy is server profile only) ---------------- */
   var SKINS = [
     { id: 'classic', name: 'Classic Aniz', price: 0, shirt: 0x2563eb, pants: 0x27355e, hair: 0x3a2412, accent: 0xffffff, shoe: 0xf1f3f5, acc: null },
-    { id: 'crimson', name: 'Crimson Rush', price: 150, shirt: 0xdc2626, pants: 0x1c2230, hair: 0x14100c, accent: 0xf5c542, shoe: 0xffffff, acc: 'cap' },
-    { id: 'emerald', name: 'Emerald Guard', price: 300, shirt: 0x159947, pants: 0x14532d, hair: 0x2a1a0c, accent: 0xf5c542, shoe: 0xf1f3f5, acc: 'scarf' },
-    { id: 'frost', name: 'Frost Walker', price: 450, shirt: 0x7dd3fc, pants: 0xe8f4fc, hair: 0xe8eef4, accent: 0x2563eb, shoe: 0xffffff, acc: 'halo' },
-    { id: 'shadow', name: 'Shadow Ops', price: 650, shirt: 0x1c2230, pants: 0x11151d, hair: 0x0c0e12, accent: 0xdc2626, shoe: 0x1c2230, acc: 'phones' },
-    { id: 'royal', name: 'Royal Knight', price: 1000, note: 'or ₹49 Knight Pack in Perks Shop', shirt: 0xd7dee8, pants: 0x3a4252, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: 'crown', knight: true }, // Crimson Knight full armour look (skin only, no protection)
-    { id: 'original-knight', name: 'Original Knight', price: 1000, shirt: 0xc3ccd8, pants: 0x5b6675, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: null, note: 'static lobby skin', knightModel: true } // Aniz's original knight GLB: static lobby preview/equip only (no rig/animations, rotated 180deg), base avatar in matches
+    { id: 'crimson', name: 'Crimson Rush', price: 750, shirt: 0xdc2626, pants: 0x1c2230, hair: 0x14100c, accent: 0xf5c542, shoe: 0xffffff, acc: 'cap' },
+    { id: 'emerald', name: 'Emerald Guard', price: 1500, shirt: 0x159947, pants: 0x14532d, hair: 0x2a1a0c, accent: 0xf5c542, shoe: 0xf1f3f5, acc: 'scarf' },
+    { id: 'frost', name: 'Frost Walker', price: 2500, shirt: 0x7dd3fc, pants: 0xe8f4fc, hair: 0xe8eef4, accent: 0x2563eb, shoe: 0xffffff, acc: 'halo' },
+    { id: 'shadow', name: 'Shadow Ops', price: 4000, shirt: 0x1c2230, pants: 0x11151d, hair: 0x0c0e12, accent: 0xdc2626, shoe: 0x1c2230, acc: 'phones' },
+    { id: 'royal', name: 'Royal Knight', price: 10000, note: 'or ₹49 Knight Pack in Perks Shop', shirt: 0xd7dee8, pants: 0x3a4252, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: 'crown', knight: true }, // Crimson Knight full armour look (skin only, no protection)
+    { id: 'original-knight', name: 'Original Knight', price: 15000, shirt: 0xc3ccd8, pants: 0x5b6675, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: null, note: 'static lobby skin', knightModel: true } // Aniz's original knight GLB: static lobby preview/equip only (no rig/animations, rotated 180deg), base avatar in matches
   ];
   /* localStorage coins/skins/stats are NEVER trusted at boot (forgeable):
      defaults until the server profile sets them via applyProfile(). */

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%230b1220%27/%3E%3Crect x=%278%27 y=%2734%27 width=%2748%27 height=%2712%27 fill=%27%23dc2626%27/%3E%3Crect x=%278%27 y=%2726%27 width=%2716%27 height=%2710%27 fill=%27%23ffffff%27/%3E%3Crect x=%278%27 y=%2746%27 width=%276%27 height=%2710%27 fill=%27%232563eb%27/%3E%3Crect x=%2750%27 y=%2746%27 width=%276%27 height=%2710%27 fill=%27%232563eb%27/%3E%3C/svg%3E">
 <title>Bed Wars 3D — Minecraft Movement & Voxel Edition</title>
 <style>
@@ -1097,6 +1097,123 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
 .bw-tab-section[data-bw-section="profile"].bw-active{grid-template-columns:1fr 1fr}
 .bw-tab-section .home-card{margin-top:0!important;min-width:0}
 @media (max-width:720px){.bw-tab-section[data-bw-section="profile"].bw-active{grid-template-columns:1fr}.bw-hub-tab{padding:9px 13px;font-size:12px}#bwHubPanel{max-height:58dvh}}
+
+/* v1.8.0 mobile HUD (Aniz): fits phone screen completely, no overflow/cutoff.
+   Every rule is html.is-mobile scoped — PC layout is byte-for-byte the v1.7.9
+   PC version (backed up in pc-version-v1.7.9/). Safe-area insets for notches. */
+html.is-mobile{--bw-safe-t:env(safe-area-inset-top,0px);--bw-safe-b:env(safe-area-inset-bottom,0px);--bw-safe-l:env(safe-area-inset-left,0px);--bw-safe-r:env(safe-area-inset-right,0px)}
+html.is-mobile body{width:100dvw;height:100dvh;overscroll-behavior:none;touch-action:none}
+html.is-mobile #toast{max-width:calc(100dvw - 24px);white-space:normal;text-align:center;top:calc(56px + var(--bw-safe-t));font-size:13px;padding:8px 14px;box-sizing:border-box}
+html.is-mobile #bwFlyChip{top:calc(96px + var(--bw-safe-t));right:calc(8px + var(--bw-safe-r));max-width:62dvw;font-size:10px}
+/* top bar: resources left (wrap, never under SHOP), SHOP + fullscreen right */
+html.is-mobile #resourcesHUD{top:calc(8px + var(--bw-safe-t));left:calc(8px + var(--bw-safe-l));max-width:calc(100dvw - 132px);flex-wrap:wrap}
+html.is-mobile #genTimerHUD{top:calc(40px + var(--bw-safe-t))!important;left:calc(8px + var(--bw-safe-l))!important;max-width:calc(100dvw - 132px);flex-wrap:wrap}
+html.is-mobile #btnShop{top:calc(8px + var(--bw-safe-t));right:calc(8px + var(--bw-safe-r));min-height:44px;padding:10px 18px}
+html.is-mobile #btnFullscreen{top:calc(60px + var(--bw-safe-t));right:calc(8px + var(--bw-safe-r));min-width:44px;min-height:44px}
+/* chat: under resources, clear of joystick/hotbar in both orientations */
+html.is-mobile #matchChatBtn{left:calc(8px + var(--bw-safe-l));bottom:auto;top:calc(72px + var(--bw-safe-t));min-height:40px;z-index:62}
+html.is-mobile #matchChat{left:calc(8px + var(--bw-safe-l));bottom:auto;top:calc(118px + var(--bw-safe-t));width:min(300px,calc(100dvw - 140px));z-index:62}
+html.is-mobile #matchChatMsgs{max-height:26dvh}
+html.is-mobile #matchChatInput{font-size:16px;min-height:44px;min-width:0}
+/* hub / gate / shop fit the phone, scroll inside instead of cutting off */
+html.is-mobile #overlayContent{width:100dvw;height:100dvh;max-height:100dvh;overflow-y:auto;overflow-x:hidden;justify-content:flex-start;padding:calc(12px + var(--bw-safe-t)) calc(12px + var(--bw-safe-r)) calc(16px + var(--bw-safe-b)) calc(12px + var(--bw-safe-l));-webkit-overflow-scrolling:touch}
+html.is-mobile #overlayTitle{font-size:clamp(26px,8.5dvw,40px);white-space:normal;line-height:1.05}
+html.is-mobile .hub-view{width:100%;min-width:0}
+html.is-mobile .home-card{width:100%;min-width:0;box-sizing:border-box}
+html.is-mobile .btn,html.is-mobile .bw-hub-tab{min-height:48px}
+html.is-mobile #bwHubTabs{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+html.is-mobile .bw-hub-tab{padding:10px 4px;font-size:12px;white-space:nowrap;overflow:hidden}
+html.is-mobile #bwHubPanel{max-height:none;overflow:visible;width:100%;box-sizing:border-box}
+html.is-mobile #bwGate{padding:12px;box-sizing:border-box}
+html.is-mobile #bwGateCard{width:min(420px,calc(100dvw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box}
+html.is-mobile .bw-gate-title{font-size:clamp(24px,8dvw,38px);white-space:normal}
+html.is-mobile input,html.is-mobile select{font-size:16px!important}
+html.is-mobile #shopModal{width:calc(100dvw - 16px);max-width:calc(100dvw - 16px);max-height:calc(100dvh - 16px);padding:12px;box-sizing:border-box}
+html.is-mobile #shopTabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+html.is-mobile .shop-tab{flex:0 0 auto;min-height:44px}
+html.is-mobile #shopPreviewCanvas{width:76px;height:76px}
+html.is-mobile #shopGrid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}
+html.is-mobile #bwEndScreen{padding:12px!important;box-sizing:border-box}
+html.is-mobile #bwEndTitle{font-size:clamp(28px,9dvw,42px)!important}
+html.is-mobile #bwRematchBtn,html.is-mobile #bwReturnLobbyBtn{min-height:52px}
+/* lobby waiting room stacks and scrolls on phones */
+html.is-mobile body[data-hub-view="lobbyHubView"] #lobbyHubView{display:flex!important;flex-direction:column;width:100%}
+html.is-mobile #lobbyChat{min-height:80px!important;max-height:28dvh!important}
+html.is-mobile .lobbyChatRow #lobbyChatInput{min-height:44px}
+html.is-mobile .lobbyChatRow #lobbyChatSendBtn{min-height:44px;padding:0 18px}
+/* touch cluster: thumb corners, nothing under the hotbar */
+html.is-mobile #touchActions{position:static}
+html.is-mobile .tbtn{box-sizing:border-box}
+html.is-mobile #btnAtkL{position:absolute;right:calc(12px + var(--bw-safe-r));bottom:calc(12px + var(--bw-safe-b));width:78px;height:78px}
+html.is-mobile #btnJump{position:absolute;right:calc(20px + var(--bw-safe-r));bottom:calc(100px + var(--bw-safe-b));width:58px;height:58px}
+html.is-mobile #btnPlace{position:absolute;right:calc(100px + var(--bw-safe-r));bottom:calc(12px + var(--bw-safe-b));width:58px;height:58px}
+html.is-mobile #btnCrouch{position:absolute;right:calc(100px + var(--bw-safe-r));bottom:calc(80px + var(--bw-safe-b));width:54px;height:54px}
+html.is-mobile #btnFly{right:calc(168px + var(--bw-safe-r));bottom:calc(12px + var(--bw-safe-b));width:54px;height:54px}
+html.is-mobile #btnFlyDown{right:calc(168px + var(--bw-safe-r));bottom:calc(76px + var(--bw-safe-b));width:54px;height:54px}
+html.is-mobile #btnFlyUp{right:calc(168px + var(--bw-safe-r));bottom:calc(140px + var(--bw-safe-b));width:54px;height:54px}
+html.is-mobile #joystick{left:calc(12px + var(--bw-safe-l));bottom:calc(12px + var(--bw-safe-b));width:104px;height:104px}
+html.is-mobile #lookPad{width:58%;top:0;bottom:0;right:0}
+/* hotbar: all 9 slots shrink to fit, never scroll off / cut */
+html.is-mobile #hotbar{width:100%;max-width:100%;overflow:hidden}
+html.is-mobile .slot{flex:1 1 0;width:auto;min-width:0;height:44px}
+html.is-mobile .slot-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.is-mobile .slot-icon{width:22px;height:22px}
+html.is-mobile .slot-emoji{font-size:18px;line-height:22px}
+html.is-mobile #healthBarBg{width:min(150px,34dvw)}
+html.is-mobile #armorBarBg{width:56px}
+/* PORTRAIT: health+hotbar sit above the thumb controls */
+@media (orientation:portrait){
+  html.is-mobile #bottomHUD{bottom:calc(168px + var(--bw-safe-b));width:calc(100dvw - 16px);max-width:calc(100dvw - 16px)}
+  html.is-mobile #lookPad{bottom:calc(248px + var(--bw-safe-b))}
+  html.is-mobile #bwHubTabs{grid-template-columns:repeat(3,1fr)}
+}
+/* LANDSCAPE: short screen — hotbar centre-bottom between the thumbs */
+@media (orientation:landscape){
+  html.is-mobile #bottomHUD{bottom:calc(6px + var(--bw-safe-b));width:min(46dvw,500px);max-width:min(46dvw,500px)}
+  html.is-mobile .slot{height:40px}
+  html.is-mobile #joystick{width:92px;height:92px;bottom:calc(8px + var(--bw-safe-b))}
+  html.is-mobile #joystickKnob{width:42px;height:42px;margin:-21px 0 0 -21px}
+  html.is-mobile #btnAtkL{width:68px;height:68px;bottom:calc(8px + var(--bw-safe-b))}
+  html.is-mobile #btnJump{width:52px;height:52px;bottom:calc(84px + var(--bw-safe-b));right:calc(16px + var(--bw-safe-r))}
+  html.is-mobile #btnPlace{width:52px;height:52px;right:calc(86px + var(--bw-safe-r));bottom:calc(8px + var(--bw-safe-b))}
+  html.is-mobile #btnCrouch{width:48px;height:48px;right:calc(86px + var(--bw-safe-r));bottom:calc(68px + var(--bw-safe-b))}
+  html.is-mobile #btnFly{right:calc(146px + var(--bw-safe-r));bottom:calc(8px + var(--bw-safe-b));width:48px;height:48px}
+  html.is-mobile #btnFlyDown{right:calc(146px + var(--bw-safe-r));bottom:calc(64px + var(--bw-safe-b));width:48px;height:48px}
+  html.is-mobile #btnFlyUp{right:calc(146px + var(--bw-safe-r));bottom:calc(120px + var(--bw-safe-b));width:48px;height:48px}
+  html.is-mobile #lookPad{bottom:calc(64px + var(--bw-safe-b))}
+  html.is-mobile #matchChatMsgs{max-height:20dvh}
+  html.is-mobile #bwHubTabs{grid-template-columns:repeat(6,1fr)}
+  html.is-mobile #overlayTitle{font-size:clamp(24px,7dvh,36px)}
+  html.is-mobile #shopGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* very small phones */
+@media (max-width:380px) and (orientation:portrait){
+  html.is-mobile #joystick{width:92px;height:92px}
+  html.is-mobile #btnAtkL{width:70px;height:70px}
+  html.is-mobile #btnPlace,html.is-mobile #btnCrouch{right:calc(90px + var(--bw-safe-r))}
+  html.is-mobile #bottomHUD{bottom:calc(156px + var(--bw-safe-b))}
+  html.is-mobile .slot-name{display:none}
+}
+
+/* v1.8.0 mobile: injected HUD chips (qol/enhance) must not overlap thumbs/hotbar */
+html.is-mobile #bwEnhBar,html.is-mobile #bwChip{display:none!important}
+html.is-mobile #bwSettingsBtn{top:calc(112px + var(--bw-safe-t))!important;bottom:auto!important;right:calc(8px + var(--bw-safe-r))!important;min-height:44px!important;padding:8px 12px!important;font-size:12px!important}
+html.is-mobile #bwCompass{top:calc(78px + var(--bw-safe-t));width:min(180px,50dvw)}
+html.is-mobile #bwTeam{top:calc(158px + var(--bw-safe-t));left:calc(8px + var(--bw-safe-l));font-size:10px;padding:6px 8px;max-width:48dvw;line-height:1.45}
+html.is-mobile #bwMap{top:calc(196px + var(--bw-safe-t));right:calc(8px + var(--bw-safe-r));width:84px;height:84px}
+html.is-mobile #bwFeed{top:calc(288px + var(--bw-safe-t));right:calc(8px + var(--bw-safe-r));max-width:52dvw;font-size:11px}
+html.is-mobile #toast{top:30dvh}
+html.is-mobile #connectionStatus{max-width:38dvw;white-space:normal;text-align:right;z-index:65}
+html.is-mobile .bwPanel .card{width:calc(100dvw - 24px);max-height:calc(100dvh - 24px);padding:16px;box-sizing:border-box}
+html.is-mobile .bwRow input[type=range]{width:min(150px,42dvw)}
+@media (orientation:landscape){
+  html.is-mobile #bwCompass{top:calc(8px + var(--bw-safe-t));width:min(300px,34dvw)}
+  html.is-mobile #bwTeam{top:calc(118px + var(--bw-safe-t));max-width:30dvw}
+  html.is-mobile #bwMap{top:calc(188px + var(--bw-safe-t));left:calc(8px + var(--bw-safe-l));right:auto;width:64px;height:64px}
+  html.is-mobile #bwFeed{display:none}
+  html.is-mobile #bwSettingsBtn{top:calc(112px + var(--bw-safe-t))!important}
+}
+html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:none!important}
 </style>
 </head>
 <body>
@@ -1253,7 +1370,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.7.9 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.8.0 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1328,8 +1445,10 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.7.9</div>
+        <div class="section-title">📰 NEWS — V1.8.0</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>👑 <b>Skin prices up:</b> skins are harder to earn now — Royal Knight 🪙10,000, Original Knight 🪙15,000. Knight Pack still unlocks Royal Knight.</li>
+          <li>📱 <b>Mobile HUD:</b> phone layout fits the whole screen — bigger thumb buttons, hotbar and chat never cut off, portrait and landscape.</li>
           <li>🧭 <b>Clean hub:</b> only Create / Join / Lobby / Solo up front — Profile, Perks, Skins, Settings, Server and News are now tabs below. Tap a tab to open, tap again or ✕ to hide.</li>
           <li>🇸🇬 <b>Singapore server:</b> multiplayer moved closer to India for much lower ping.</li>
           <li>🎨 <b>Clean UI:</b> flat colours, no gradients or glow.</li>
@@ -8401,13 +8520,13 @@ _isGeneratingMap = false; // Enable block cap after initial generation
 updateHUD();
 requestAnimationFrame(animate);
 </script>
-<script src="enhance.js?v=179"></script>
+<script src="enhance.js?v=180"></script>
 <script src="overhaul.js"></script>
-<script src="lobby.js?v=179"></script>
-<script src="account.js?v=179"></script>
+<script src="lobby.js?v=180"></script>
+<script src="account.js?v=180"></script>
 <script src="graphics.js"></script>
-<script src="animations.js?v=179"></script>
-<script src="qol.js?v=179"></script>
+<script src="animations.js?v=180"></script>
+<script src="qol.js?v=180"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.

@@ -210,6 +210,7 @@
   apply();
 
   var settingsBtn = document.createElement('button');
+  settingsBtn.id = 'bwSettingsBtn';
   settingsBtn.textContent = '⚙ Settings';
   settingsBtn.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:99976;min-height:44px;border-radius:999px;' +
     'border:1px solid rgba(96,165,250,.6);background:rgba(8,14,26,.85);color:#dbeafe;font:800 13px system-ui;padding:8px 16px;cursor:pointer';
