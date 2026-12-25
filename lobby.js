@@ -27,7 +27,8 @@
   var coins = lsGet('bwCoins', 500);
   var owned = lsGet('bwSkinsOwned', ['classic']);
   var equipped = lsGet('bwSkinEquipped', 'classic');
-  var stats = lsGet('bwStats', { wins: 0, games: 0, finalKills: 0 });
+  var stats = lsGet('bwStats', { wins: 0, games: 0, finalKills: 0, kills: 0, deaths: 0, xp: 0, level: 1 });
+  var accountProfile = null, matchDeaths = 0, matchStartAt = 0, wasDead = false;
   function saveEconomy() { lsSet('bwCoins', coins); lsSet('bwSkinsOwned', owned); lsSet('bwSkinEquipped', equipped); lsSet('bwStats', stats); }
   function skinById(id) { return SKINS.filter(function (s) { return s.id === id; })[0] || SKINS[0]; }
 
@@ -327,7 +328,8 @@
     ], '#2563eb'));
     board(L.x + 13.5, L.z - 3.5, -0.85, boardTexture('YOUR STATS', [
       ['🏆 Wins', String(stats.wins)], ['🎮 Games', String(stats.games)],
-      ['⚔ Final kills', String(stats.finalKills)], ['🪙 Coins', String(coins)],
+      ['⚔ Kills / deaths', (stats.kills || 0) + ' / ' + (stats.deaths || 0)],
+      ['⭐ Level ' + (stats.level || 1), (stats.xp || 0) + ' XP'], ['🪙 Coins', String(coins)],
       ['👕 Skins owned', owned.length + ' / ' + SKINS.length],
       ['✨ Equipped', skinById(equipped).name], ['', ''], ['Win = +100 coins', '']
     ], '#b45309'));
@@ -418,18 +420,31 @@
       rows + '<button id="bwSkinClose" style="width:100%;min-height:48px;border-radius:12px;border:1px solid #475569;' +
       'background:#111c30;color:#fff;font-weight:800;cursor:pointer;margin-top:6px">CLOSE (E)</button></div>';
     shopEl.querySelectorAll('[data-buy]').forEach(function (b) {
-      b.onclick = function () {
+      b.onclick = async function () {
         var s = skinById(b.getAttribute('data-buy'));
         if (coins < s.price || owned.indexOf(s.id) >= 0) return;
-        coins -= s.price; owned.push(s.id); equipped = s.id;
-        saveEconomy(); refreshCoins(); applyEquippedSkin(); buildLobby(); renderSkinShop();
+        if (window.__bwAccount && window.__bwAccount.loggedIn) {
+          try { await window.__bwAccount.buySkin(s.id); }
+          catch (e) { if (typeof showToast === 'function') showToast(e.message); return; }
+        } else {
+          coins -= s.price; owned.push(s.id); equipped = s.id;
+          saveEconomy(); refreshCoins(); applyEquippedSkin(); buildLobby();
+        }
+        renderSkinShop();
         if (typeof showToast === 'function') showToast('Skin unlocked: ' + s.name + ' 🎉');
       };
     });
     shopEl.querySelectorAll('[data-eq]').forEach(function (b) {
-      b.onclick = function () {
-        equipped = b.getAttribute('data-eq');
-        saveEconomy(); applyEquippedSkin(); buildLobby(); renderSkinShop();
+      b.onclick = async function () {
+        var id = b.getAttribute('data-eq');
+        if (window.__bwAccount && window.__bwAccount.loggedIn) {
+          try { await window.__bwAccount.equipSkin(id); }
+          catch (e) { if (typeof showToast === 'function') showToast(e.message); return; }
+        } else {
+          equipped = id;
+          saveEconomy(); applyEquippedSkin(); buildLobby();
+        }
+        renderSkinShop();
       };
     });
     document.getElementById('bwSkinClose').onclick = function () { toggleSkinShop(false); };
@@ -485,7 +500,8 @@
       var r = orig.apply(this, arguments);
       lobbyActive = false;
       coinsEl.style.display = 'none'; hintEl.style.display = 'none';
-      stats.games++; saveEconomy();
+      matchDeaths = 0; wasDead = false; matchStartAt = Date.now();
+      if (!accountProfile) { stats.games++; saveEconomy(); }
       if (typeof gameRunning !== 'undefined') gameRunning = false;
       countdownActive = true;
       cdEl.style.display = 'flex';
@@ -544,10 +560,25 @@
   if (typeof endGame === 'function') {
     var origEnd = endGame;
     endGame = function (isVictory) {
-      if (isVictory) { coins += 100; stats.wins++; }
-      else coins += 25;
-      if (typeof player !== 'undefined') stats.finalKills += player.finalKills || 0;
-      saveEconomy(); refreshCoins();
+      var kills = typeof player !== 'undefined' ? (player.kills || 0) : 0;
+      var finalKills = typeof player !== 'undefined' ? (player.finalKills || 0) : 0;
+      if (window.__bwAccount && window.__bwAccount.loggedIn) {
+        // Server computes + saves the reward (idempotent match id);
+        // local coins are NOT touched, profile refresh overwrites them.
+        window.__bwAccount.reportMatch({
+          result: isVictory ? 'win' : 'loss', kills: kills,
+          deaths: matchDeaths, finalKills: finalKills,
+          durationSec: Math.max(0, Math.round((Date.now() - matchStartAt) / 1000))
+        }).catch(function () {
+          if (typeof showToast === 'function') showToast('Match reward could not be saved (server waking?)');
+        });
+      } else {
+        if (isVictory) { coins += 100; stats.wins++; }
+        else coins += 25;
+        stats.finalKills += finalKills; stats.kills = (stats.kills || 0) + kills;
+        stats.deaths = (stats.deaths || 0) + matchDeaths;
+        saveEconomy(); refreshCoins();
+      }
       return origEnd(isVictory);
     };
   }
@@ -598,6 +629,10 @@
       }
     });
 
+    if (typeof player !== 'undefined' && typeof gameRunning !== 'undefined' && gameRunning) {
+      if (player.dead && !wasDead) matchDeaths++;
+      wasDead = !!player.dead;
+    }
     var ovEl = document.getElementById('overlay');
     var inMenu = typeof gameRunning !== 'undefined' && !gameRunning && !lobbyActive && !countdownActive && !preview && (!ovEl || ovEl.style.display !== 'none'); // v1.4.9: never menu-orbit during match countdown (black join)
     if (inMenu && typeof camera !== 'undefined') {
@@ -691,8 +726,17 @@
     }
   }
 
+  function applyProfile(p) {
+    accountProfile = p || null;
+    if (p) {
+      coins = p.coins; owned = p.ownedSkins.slice(); equipped = p.equippedSkin;
+      stats = { wins: p.wins, games: p.games, finalKills: p.finalKills,
+        kills: p.kills, deaths: p.deaths, xp: p.xp, level: p.level };
+      saveEconomy(); refreshCoins(); applyEquippedSkin(); buildLobby();
+    }
+  }
   window.__bwLobby = {
-    enter: enterLobby, skins: SKINS, rebuild: buildLobby,
+    enter: enterLobby, skins: SKINS, rebuild: buildLobby, applyProfile: applyProfile,
     get coins() { return coins; }, get equipped() { return equipped; },
     get active() { return lobbyActive; }
   };

@@ -25,6 +25,21 @@ or multiplayer rooms with 4-digit codes.
     in the app or on the website. The app switches automatically.
   - Switch with the 🌐/🏠 button or press **H** for help.
 
+## v1.6.0 — player accounts (2026-12-25)
+
+- Optional username+password account (hub ACCOUNT card): coins, owned/
+  equipped skins, wins/games, kills/deaths, final kills, XP + level are
+  saved on the hosted backend (aniz-backends `/bedwars/*`, Supabase
+  tables `bedwars_*`) and load on any device. Guest play unchanged —
+  local coins/skins, no account needed, works if backend is down.
+- Security: scrypt password hashes, JWT + revocable server session,
+  login lockout, rate limits, username unique case-insensitively.
+  Skin prices and match rewards are computed server-side (capped,
+  idempotent per match) — the client never names its own payout.
+- Deploy needs: aniz-backends redeploy with `src/bedwars.mjs` +
+  run `sql/004_bedwars.sql` once in Supabase. Until then accounts
+  return 503 and the game stays in guest mode.
+
 ## v1.5.3 — same room = same game (2026-12-25)
 
 - ROOT CAUSE (Aniz: "even if we start in same room we wont be in same
