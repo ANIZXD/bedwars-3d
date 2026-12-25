@@ -146,7 +146,7 @@ const server = http.createServer((req, res) => {
     sendFile(res, filePath);
 });
 
-const wss = new WebSocket.Server({ server, maxPayload: MAX_FRAME_BYTES });
+const wss = new WebSocket.Server({ server, maxPayload: MAX_FRAME_BYTES, perMessageDeflate: { threshold: 256 } }); // v1.7.5 compress state frames
 // The EADDRINUSE error surfaces on the WebSocketServer instance, so it must
 // be handled here too or Node treats it as an unhandled 'error' event and crashes.
 wss.on('error', (err) => {
@@ -617,6 +617,15 @@ function handlePlayerUpdate(ws, data) {
 
     applyPlayerUpdate(player, data, ws);
 
+    // v1.7.5 ping: idle dedupe — unchanged state rebroadcasts at 2Hz heartbeat, not 20Hz
+    const r3 = (v) => Math.round((+v || 0) * 1000) / 1000;
+    const heldItem = Array.isArray(player.inventory) ? (player.inventory[player.selectedSlot] || null) : null;
+    const sig = [r3(player.pos&&player.pos.x),r3(player.pos&&player.pos.y),r3(player.pos&&player.pos.z),r3(player.yaw),player.hp,player.dead,heldItem,player.armorTier].join('|');
+    const nowB = Date.now();
+    const active = (player.swingTimer>0)||(player.placeTimer>0)||(player.hitRecoil>0);
+    if (!active && player._lastSig === sig && nowB - (player._lastBcast||0) < 500) return;
+    player._lastSig = sig; player._lastBcast = nowB;
+
     // Broadcast to other players in room
     broadcastToRoom(roomCode, {
         type: 'PLAYER_UPDATE',
@@ -625,10 +634,10 @@ function handlePlayerUpdate(ws, data) {
         team: player.team,
         playerState: {
             team: player.team, // v1.5.3: client read playerState.team (was undefined -> '(undefined)' + wrong colour)
-            pos: player.pos,
-            vel: player.vel,
-            yaw: player.yaw,
-            pitch: player.pitch,
+            pos: player.pos ? { x: r3(player.pos.x), y: r3(player.pos.y), z: r3(player.pos.z) } : player.pos,
+            vel: player.vel ? { x: r3(player.vel.x), y: r3(player.vel.y), z: r3(player.vel.z) } : player.vel,
+            yaw: r3(player.yaw),
+            pitch: r3(player.pitch),
             onGround: player.onGround,
             flying: player.flying === true,
             hp: player.hp,
@@ -646,7 +655,7 @@ function handlePlayerUpdate(ws, data) {
             protection: player.protection,
             forgeLevel: player.forgeLevel,
             selectedSlot: player.selectedSlot,
-            inventory: player.inventory,
+            heldItem, // v1.7.5 full inventory was ~half the frame; remote only renders held item
             swingTimer: player.swingTimer,
             placeTimer: player.placeTimer,
             hitRecoil: player.hitRecoil
@@ -1274,6 +1283,7 @@ function handleKnockback(ws, data) {
 }
 
 wss.on('connection', (ws, req) => {
+    try { ws._socket && ws._socket.setNoDelay(true); } catch (e) {} // v1.7.5 no Nagle delay on small frames
     console.log('New connection from:', req.socket.remoteAddress);
 
     if (wss.clients.size > MAX_CONNECTIONS) {
