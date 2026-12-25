@@ -1,37 +1,171 @@
-# Bed Wars 3D
+# Bed Wars 3D — Desktop App
 
-Multiplayer voxel Bed Wars. The game is entirely client-side three.js; the Node
-server only serves the files and relays WebSocket messages between players, so
-no GPU is needed anywhere.
+Copyright © 2026 Aniz (ANIZXD). All rights reserved.
 
-See [CONTEXT.md](CONTEXT.md) for the full project context, controls and changelog.
+Voxel Bed Wars: protect your bed, break theirs. Practice vs Bot offline,
+or multiplayer rooms with 4-digit codes.
 
-## Run locally
+## Play (Windows)
+
+1. Extract the zip into a fresh folder.
+2. Double-click **`start-app.cmd`**.
+   - First run ever downloads the shared app engine (Electron) once —
+     Grab and ClipIt reuse the same copy, so if you already have either,
+     Bed Wars opens instantly with no download.
+   - The game opens in its own app window. No browser tab.
+3. `start-browser.cmd` is a fallback that runs it in your browser instead.
+
+## Modes
+
+- **Practice vs Bot** — offline, no server needed.
+- **Multiplayer rooms** — host gets a 4-digit code, friend joins, host starts.
+  - Rooms always use the **Online** server (Render:
+    https://bedwars-3d-bc3l.onrender.com — free tier may take ~30s to wake)
+    so the same code always means the same match, whether your friend is
+    in the app or on the website. The app switches automatically.
+  - Switch with the 🌐/🏠 button or press **H** for help.
+
+## v1.5.0 — 1.4.9 fixes promoted (2026-12-25)
+
+- Version bump to 1.5.0, carrying the v1.4.9 fix round: HELD_POSE TDZ
+  abort fixed (dead CREATE/JOIN, `--ms` ping, black canvas, frozen timer),
+  public host always Online (`wss://bedwars-3d-bc3l.onrender.com`, stored
+  local ignored), ping immediate + every 2s with server echo, exclusive
+  hub/create/join views with offline connecting/waking feedback, brightness
+  safe floor, camera at spawn + deadline countdown with failsafe GO,
+  timer on real dt, spawn yaw faces enemy.
+
+## v1.4.1 — no lobby sword, blocky knight sword, water effect removed (FPS), stable grass
+
+## v1.4.0 — Mature character, smarter bot, utility items, FPS
+
+- Character redesigned mature (taller, smaller head, coat, sharp face);
+  knight armour/sword models unchanged. Held items visible 1st/3rd person
+  and in enemy hands; **V** switches camera (no F5).
+- Bot AI state machine: gathers, shops, bridges straight, defends/attacks
+  bed, strafes, retreats/heals, telegraphed swings you can dodge, hit
+  direction arc, fireballs at range. Difficulty scales over time.
+- Generator drops magnet to you with +1 popup + sound; hologram labels.
+- Block breaking: crack stages, chip particles, hit sounds, shake.
+- Shop: right-click the shopkeeper (or E near him). Every item always
+  visible, greyed with price when you can't afford it. New utility: TNT,
+  fireball, ender pearl, jump/speed potions, bridge egg, water bucket,
+  sponge, pop-up tower, bow + arrows, crossbow, spear, knockback stick.
+  More blocks (glass, ladder), diamond tools, tiered team upgrades.
+- Performance: Low quality default, menu throttled ~15fps, hidden tab
+  paused, adaptive resolution. HUD compact bottom-centre hotbar.
+
+## Equipment tiers (shop)
+
+Armour is equipment worn over your character — the base character never changes:
+
+| Tier | Armour | Visual |
+|---|---|---|
+| 0 | None | base character |
+| 1 | Chainmail (40 iron) | procedural grey set |
+| 2 | Iron (12 gold) | procedural dark set |
+| 3 | Diamond Knight Armour (6 emerald) | **Aniz's textured knight armour** overlay, team-coloured cloth/gems |
+
+| Tier | Sword | Visual |
+|---|---|---|
+| 1 | Wood (start) | wood sword model |
+| 2 | Stone (10 iron) | sabre model |
+| 3 | Iron (7 gold) | knight sword model |
+| 4 | Knight Sword T3 (4 emerald) | **Aniz's original knight-sword-t3** model |
+
+## Controls
+
+WASD move · Space jump · Shift sneak · double-tap W sprint · left click
+attack/break · right click place · 1–9/wheel hotbar · Q bare hand ·
+E/B shop · V camera · F6 render distance · H help. Mobile touch controls
+(joystick + buttons) work in the web version.
+
+## Graphics
+
+QUALITY button (top-left) cycles Low/Balanced/High pixel ratio and is saved.
+FPS counter next to it. Instanced block rendering keeps it light on
+low-spec laptops.
+
+## Develop
 
 ```bash
-npm install
-npm start          # http://localhost:3000
+npm start        # game server on :3000 (PORT=8793 for app parity)
+npm run check    # static package checks
+npm test         # server + websocket room smoke tests
+build-app.cmd    # Windows NSIS installer (developer only)
 ```
 
-`PORT` is honoured: `PORT=3100 npm start`.
+Web version: same `game/` folder deploys to Render (`server.js` + `ws`).
+The app zip vendors `ws` (MIT, see `vendor/ws/LICENSE`) so the bundled
+server runs with zero install.
 
-## Deploy (Render, free tier)
+## v1.3.0 — Game-feel + QoL revamp
 
-`render.yaml` describes the service, so it is one click:
+- **Movement**: coyote time, jump buffering, variable jump height
+  (release Space = short hop), heavier fall gravity, landing squash +
+  dust, step assist (walk up 1-block ledges), strafe camera lean,
+  sprint FOV kick from your FOV setting, hold-right-click bridging with
+  a translucent grid-snap place preview.
+- **Combat feedback**: hitmarkers (hit / crit / kill variants), floating
+  damage numbers, combo-scaled knockback, enemy hit flash + particles,
+  pitch-varied swing/hit sounds, kill banner + kill feed, final-kill
+  burst + victory emote, bed-break announcement banner.
+- **Health**: smooth HUD bar with delayed ghost damage bar, overhead
+  enemy name + team-colour health bars, low-HP red vignette + heartbeat.
+- **QoL**: settings panel (sensitivity, FOV, volume, quality, shake /
+  head-bob / damage-number / minimap toggles, crosshair style, mobile
+  button size + opacity), pause menu with keybind list, compass with
+  objective markers (mid / diamond / beds), minimap, team status panel,
+  FPS + ping chip, respawn countdown UI, quick-chat buttons, shop
+  can't-afford shake + error buzz. Settings persist in localStorage.
 
-1. Render → **New → Blueprint** → pick this repo → **Apply**.
+## v1.2.0 — Animation pass
 
-Without the blueprint: **New → Web Service**, Runtime **Node**, Build `npm install`,
-Start `npm start`. Either way the public URL serves the game and its WebSocket on
-the same origin, so rooms work without extra config.
+- **Procedural animation engine** (`game/animations.js`) drives player, bot,
+  remote players and lobby skin displays: idle breathing + look-around,
+  walk/run limb swing with bob, lean and torso counter-rotation, sneak
+  crouch, jump/fall poses, 3-swing slash combo (diagonal, backhand,
+  overhead crit spin) with sword trails, block guard, place push, mining
+  chop loop, hurt flinch + knockback, death fall, respawn rise with
+  squash pop. All eased — no snap-to-zero limbs.
+- **Emotes**: `Z` wave · `X` dance · `C` sit · `G` victory (also auto on
+  match win). Synced in multiplayer along with swing combo, blocking,
+  sneaking and place state.
+- Shopkeeper breathes, sways, spins its emerald emblem and bows when you
+  come near / open the shop. Skin displays are full turntables that wave;
+  portal veils shimmer; countdown numbers scale-pulse; bed hologram and
+  generator gems keep spinning/bobbing.
+- Animation contact sheets (frame strips) in `previews/anim-*.png`,
+  rendered by `scripts/render-animations.mjs`.
 
-Any Node host with WebSocket support works the same way (Railway, Koyeb, Fly.io,
-a VPS). Static-only hosts (Netlify, Cloudflare Pages, GitHub Pages) will load the
-game but rooms will not connect — Practice vs Bot still works.
+## v1.1.1 — Axe tools + item/UI previews
 
-## Notes
+- **Axes added**: Wood Axe (10 iron) and Iron Axe (20 iron) in the shop
+  Tools tab — smooth bevelled held models, shop icons, server-validated
+  purchases. Tool breaking speeds now differ: axe chops wood, pickaxe
+  mines stone-like blocks, shears shred wool; higher tiers + Haste stack.
+  Buying a better tool replaces the old one of the same type.
+- Preview photos of every item and UI surface in `previews/`.
 
-- The client connects to `wss://<same host>` when the page is served over https,
-  and `ws://localhost:3000` when opened from `file://`.
-- Free Render instances sleep after ~15 min idle; the first load takes ~30 s to
-  wake.
+## v1.1.0 — Lobby Island + visual overhaul
+
+- **Lobby Island is the first map**: hub menu orbits it; **ENTER LOBBY
+  ISLAND** walks you in — mode portals (Practice / Create / Join), skin
+  shop (6 skins, coins in localStorage, win = +100), knight showcase,
+  how-to + stats boards, parkour. Portal → teleport to match spawn →
+  **5-second countdown** (frozen) → GO. Practice and multiplayer both.
+- **New match map dressing**: round shaped islands with tapered undersides,
+  keep walls with team banners, shop stall, generator forge, upgrade
+  totems, diamond crystal shrines, emerald temple mid, floating rocks.
+  Gameplay coordinates unchanged.
+- **Smoother models**: rounded character (shoulder/hip pivots, armour
+  tiers 1–2 smooth sets, tier 3 = knight armour), shopkeeper, held items,
+  resource drops; bed is a Blender-built GLB (`scripts/blender_models.py`,
+  bevel + subdivision + smooth shading) with procedural fallback.
+- **Graphics (QUALITY-gated, default Balanced)**: ACES filmic tone mapping
+  + sRGB, procedural-noise normal/roughness/AO maps, soft directional
+  shadows, fake-SSS crystal shader, fresnel + caustics void-sea (planar
+  reflection render target on High), volumetric fog layers + light shafts
+  (approximation), emissive bloom composite (Balanced light / High strong).
+  Low turns shadows/bloom/reflection/fog layers off for weak laptops.
+- Preview photos in `previews/` (lobby, skin shop, portals, map, models).
