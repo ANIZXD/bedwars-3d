@@ -4,7 +4,7 @@
    hitmarker. Does not touch gameplay, economy, or server validation. */
 (function () {
   'use strict';
-  var ONLINE_WS = 'wss://bedwars-3d-bc3l.onrender.com';
+  var ONLINE_WS = 'wss://bedwars-3d-sg.onrender.com';
 
   /* ---------- server mode toggle (read by connectWebSocket) ---------- */
   window.__bwIsPublicHost = window.__bwIsPublicHost || function () {

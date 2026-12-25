@@ -372,9 +372,9 @@
   /* ---------------- DOM: enter-lobby button, skin shop, countdown ---------------- */
   var css = document.createElement('style');
   css.textContent =
-    '#bwLobbyBtn{width:100%;margin-top:10px;padding:14px;border-radius:12px;border:1px solid #60a5fa;' +
-    'background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;font-weight:800;font-size:15px;cursor:pointer;min-height:52px}' +
-    '#bwLobbyBtn:hover{filter:brightness(1.15)}' +
+    '#bwLobbyBtn{width:100%;margin-top:10px;padding:14px;border-radius:12px;border:1px solid #1d4ed8;' +
+    'background:#1d4ed8;color:#fff;font-weight:800;font-size:15px;cursor:pointer;min-height:52px}' +
+    '#bwLobbyBtn:hover{background:#1e40af}' +
     '#bwCoins{position:fixed;top:10px;right:12px;z-index:99990;background:rgba(8,14,26,.85);color:#f5c542;' +
     'border:1px solid rgba(245,197,66,.55);border-radius:999px;padding:8px 16px;font:800 15px system-ui,sans-serif;display:none}' +
     '#bwLobbyHint{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:99990;display:none;' +
@@ -387,7 +387,7 @@
     '.bwSkinRow{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid rgba(148,163,184,.3);border-radius:12px;margin-bottom:9px}' +
     '.bwSwatch{width:42px;height:42px;border-radius:11px;border:2px solid rgba(255,255,255,.35);flex:none}' +
     '.bwSkinRow .nm{flex:1;font-weight:800}.bwSkinRow .pr{color:#f5c542;font-weight:800}' +
-    '.bwSkinRow button{min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid #60a5fa;background:#2563eb;color:#fff;font-weight:800;cursor:pointer}' +
+    '.bwSkinRow button{min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid #60a5fa;background:#1d4ed8;color:#fff;font-weight:800;cursor:pointer}' +
     '.bwSkinRow button:disabled{background:#1e293b;border-color:#475569;color:#94a3b8;cursor:default}' +
     '#bwCountdown{position:fixed;inset:0;z-index:99997;display:none;align-items:center;justify-content:center;pointer-events:none;' +
     'font-family:system-ui,sans-serif;text-align:center}' +
@@ -445,8 +445,8 @@
       var btn = isEq ? '<button disabled>EQUIPPED ✓</button>'
         : isOwned ? '<button data-eq="' + s.id + '">EQUIP</button>'
         : '<button data-buy="' + s.id + '"' + (coins < s.price ? ' disabled' : '') + '>BUY 🪙 ' + s.price + '</button>';
-      return '<div class="bwSkinRow"><div class="bwSwatch" style="background:linear-gradient(135deg,#' +
-        s.shirt.toString(16).padStart(6, '0') + ' 55%,#' + s.pants.toString(16).padStart(6, '0') + ' 55%)"></div>' +
+      return '<div class="bwSkinRow"><div class="bwSwatch" style="background:#' +
+        s.shirt.toString(16).padStart(6, '0') + ';border-bottom:10px solid #' + s.pants.toString(16).padStart(6, '0') + '"></div>' +
         '<div class="nm">' + s.name + ((s.note || s.acc) ? ' <span style="color:#94a3b8;font-weight:600">· ' + (s.note || s.acc) + '</span>' : '') + '</div>' +
         '<div class="pr">' + (isOwned ? '' : '🪙 ' + s.price) + '</div>' + btn + '</div>';
     }).join('');

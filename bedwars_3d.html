@@ -188,7 +188,7 @@
   }
   #healthBarFill {
     width: 100%; height: 100%;
-    background: linear-gradient(90deg, #ef4444, #22c55e);
+    background:#22c55e;
     transition: width 0.15s ease;
   }
   #healthText { font-weight: bold; font-size: 12px; min-width: 55px; text-align: right; }
@@ -200,10 +200,10 @@
     padding: 3px 12px;
     border-radius: 16px;
     border: 1px solid rgba(255,255,255,0.15);
-    font-weight: bold; font-size: 12px; color: #a78bfa;
+    font-weight: bold; font-size: 12px; color:#93c5fd;
   }
   #armorBarBg { width: 80px; height: 8px; background: #1e293b; border-radius: 4px; overflow: hidden; }
-  #armorBarFill { width: 0%; height: 100%; background: linear-gradient(90deg, #a855f7, #6366f1); transition: width 0.2s ease; }
+  #armorBarFill { width: 0%; height: 100%; background:#3b82f6; transition: width 0.2s ease; }
   #armorText { min-width: 50px; text-align: right; }
 
   /* MINECRAFT HOTBAR */
@@ -258,7 +258,7 @@
 
   /* SHOP MODAL */
   #shopModal {
-    position: absolute; top: 50%; left: 50%; background: linear-gradient(160deg,#0b1220,#111c30 60%,#1a1030); border:2px solid #3b82f6; border-radius:18px;
+    position: absolute; top: 50%; left: 50%; background:#111827; border:1px solid #334155; border-radius:18px;
     transform: translate(-50%, -50%);
     width: 720px; max-width: 94vw; max-height: 88vh;
     background: var(--panel);
@@ -315,7 +315,7 @@
   }
   .shop-item::before {
     content: ''; position: absolute; inset: 0;
-    background: linear-gradient(135deg, rgba(212,175,106,0.06) 0%, transparent 60%);
+    background:transparent;
     opacity: 0; transition: opacity 0.15s;
   }
   .shop-item:hover { border-color: var(--accent-2); transform: translateY(-2px); box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
@@ -349,13 +349,13 @@
     background: rgba(5, 8, 16, 0.9);
     display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
     z-index: 200;
-    backdrop-filter: blur(6px);
+    
     overflow-y: auto;
     overscroll-behavior: contain;
   }
   #overlayTitle {
     font-size: 48px; font-weight: 900;
-    color: #facc15; text-shadow: 0 0 20px rgba(250, 204, 21, 0.5);
+    color: #facc15; 
     margin-bottom: 8px; letter-spacing: 3px;
   }
   #overlaySub { font-size: 16px; color: #cbd5e1; margin-bottom: 18px; }
@@ -386,11 +386,11 @@
     padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer;
   }
   #startBtn {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
-    color: #fff; border: 2px solid #60a5fa;
+    background:#1d4ed8;
+    color:#fff; border:1px solid #1d4ed8;
     padding: 12px 36px; border-radius: 25px;
     font-size: 17px; font-weight: bold; cursor: pointer;
-    box-shadow: 0 0 20px rgba(37, 99, 235, 0.6);
+    box-shadow:none;
     transition: transform 0.15s;
   }
   #startBtn:hover { transform: scale(1.04); }
@@ -404,29 +404,10 @@
 
   #overlayBg {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    background:
-      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(250, 204, 21, 0.15), transparent),
-      radial-gradient(ellipse 60% 40% at 80% 100%, rgba(59, 130, 246, 0.1), transparent),
-      radial-gradient(ellipse 60% 40% at 20% 100%, rgba(239, 68, 68, 0.1), transparent),
-      linear-gradient(180deg, #050810 0%, #0a0f1a 50%, #050810 100%);
-    backdrop-filter: blur(4px);
+    background:#0b0f17;
     overflow: hidden;
   }
-  #overlayBg::before {
-    content: '';
-    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    background-image:
-      radial-gradient(circle at 20% 20%, rgba(250, 204, 21, 0.03) 1px, transparent 1px),
-      radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.03) 1px, transparent 1px),
-      radial-gradient(circle at 40% 60%, rgba(239, 68, 68, 0.03) 1px, transparent 1px);
-    background-size: 200px 200px, 300px 300px, 150px 150px;
-    animation: grainShift 20s linear infinite;
-  }
-  @keyframes grainShift {
-    0% { transform: translate(0, 0); }
-    100% { transform: translate(50px, 50px); }
-  }
-
+  
   #overlayContent {
     position: relative; z-index: 2;
     display: flex; flex-direction: column; align-items: center;
@@ -438,25 +419,7 @@
   }
 
   /* Logo / Title */
-  #overlayTitle {
-    font-family: 'Minecraft', 'Consolas', monospace;
-    font-size: clamp(36px, 6vw, 56px);
-    font-weight: 900;
-    letter-spacing: 4px;
-    background: linear-gradient(135deg, #facc15 0%, #fde047 30%, #facc15 60%, #f59e0b 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    text-shadow:
-      0 0 40px rgba(250, 204, 21, 0.4),
-      0 4px 8px rgba(0, 0, 0, 0.5);
-    margin-bottom: 4px;
-    animation: titlePulse 3s ease-in-out infinite;
-  }
-  @keyframes titlePulse {
-    0%, 100% { filter: brightness(1) drop-shadow(0 0 20px rgba(250, 204, 21, 0.3)); }
-    50% { filter: brightness(1.15) drop-shadow(0 0 40px rgba(250, 204, 21, 0.5)); }
-  }
+  #overlayTitle{font-family:'Minecraft','Consolas',monospace;font-size:clamp(36px,6vw,56px);font-weight:900;letter-spacing:3px;color:#f8fafc;margin-bottom:4px}
 
   #overlaySub {
     font-size: 14px;
@@ -503,30 +466,16 @@
   .home-card {
     width: 100%;
     max-width: 420px;
-    background: linear-gradient(145deg, rgba(15, 23, 42, 0.95), rgba(10, 15, 30, 0.98));
+    background:#111827;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 16px;
     padding: 28px;
-    box-shadow:
-      0 20px 50px rgba(0, 0, 0, 0.6),
-      0 0 0 1px rgba(255, 255, 255, 0.03) inset,
-      0 0 60px rgba(250, 204, 21, 0.05);
-    backdrop-filter: blur(12px);
+    box-shadow:none;
+    
     position: relative;
     overflow: hidden;
   }
-  .home-card::before {
-    content: '';
-    position: absolute; top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.35), transparent);
-    background-size: 300% 100%;
-    animation: borderFlow 4s linear infinite;
-  }
-  @keyframes borderFlow {
-    0% { background-position: 0% 50%; }
-    100% { background-position: 300% 50%; }
-  }
-
+  
   /* Section styling */
   .section-title {
     font-size: 11px;
@@ -543,7 +492,7 @@
     content: '';
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    background:#334155;
   }
 
   /* Inputs */
@@ -562,7 +511,7 @@
   }
   .styled-input:focus {
     border-color: #3b82f6;
-    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15), 0 0 20px rgba(59, 130, 246, 0.1);
+    box-shadow:none;
     background: rgba(5, 8, 16, 0.95);
   }
   .styled-input::placeholder {
@@ -584,7 +533,7 @@
     content: '';
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(71, 85, 105, 0.5), transparent);
+    background:#334155;
   }
 
   /* Button styles */
@@ -605,14 +554,7 @@
     position: relative;
     overflow: hidden;
   }
-  .btn::before {
-    content: '';
-    position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-    transition: left 0.4s ease;
-  }
-  .btn:hover::before { left: 100%; }
-
+  
   .btn-primary {
     flex: 1;
     background: #2f4467;
@@ -647,8 +589,8 @@
 
   .btn-accent {
     width: 100%;
-    background: #6b5a2e;
-    color: #f3e9d2;
+    background:#1d4ed8;
+    color:#fff;
     padding: 16px;
     font-size: 15px;
     box-shadow:
@@ -656,7 +598,7 @@
       0 0 0 1px rgba(180, 155, 90, 0.3) inset;
   }
   .btn-accent:hover {
-    background: #8a7640;
+    background:#1e40af;
     transform: translateY(-1px);
     box-shadow:
       0 6px 20px rgba(15, 23, 42, 0.5),
@@ -678,13 +620,13 @@
 
   .btn-danger {
     width: 100%;
-    background: linear-gradient(135deg, #ef4444, #dc2626);
-    color: #fff;
-    box-shadow: 0 4px 20px rgba(239, 68, 68, 0.4);
+    background:#b91c1c;
+    color:#fff;
+    box-shadow:none;
   }
   .btn-danger:hover {
     transform: translateY(-2px);
-    box-shadow: 0 8px 30px rgba(239, 68, 68, 0.5);
+    box-shadow:none;
   }
 
   /* Button row */
@@ -722,7 +664,7 @@
   }
   #mapSelect:focus {
     border-color: #3b82f6;
-    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+    box-shadow:none;
   }
 
   /* Lobby Section */
@@ -758,7 +700,7 @@
     font-size: 20px;
     font-weight: 900;
     letter-spacing: 4px;
-    text-shadow: 0 0 10px rgba(250, 204, 21, 0.5);
+    
   }
 
   #waitingStatus {
@@ -839,21 +781,21 @@
   }
 
   .player-slot.red {
-    background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(239, 68, 68, 0.05));
+    background:#1f2937;
     border: 1px solid rgba(239, 68, 68, 0.3);
     color: #fca5a5;
   }
   .player-slot.red::before { background: #ef4444; }
-  .player-slot.red .avatar { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+  .player-slot.red .avatar { background:#b91c1c; color:#fff; }
   .player-slot.red .team-badge { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
 
   .player-slot.blue {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05));
+    background:#1f2937;
     border: 1px solid rgba(59, 130, 246, 0.3);
     color: #93c5fd;
   }
   .player-slot.blue::before { background: #3b82f6; }
-  .player-slot.blue .avatar { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
+  .player-slot.blue .avatar { background:#1d4ed8; color:#fff; }
   .player-slot.blue .team-badge { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
 
   .player-slot.empty {
@@ -1067,20 +1009,20 @@
   html.is-mobile #overlaySub { font-size: 12px; }
   html.is-mobile #connectionStatus { font-size: 10px; padding: 3px 8px; top: 10px; right: 8px; }
 /* hubRevamp14: landing screen */
-#overlayTitle{white-space:nowrap;font-size:clamp(40px,7.5vw,80px);letter-spacing:.04em;background:linear-gradient(180deg,#fff,#93c5fd 55%,#2563eb);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 24px rgba(37,99,235,.55));margin:0}
+#overlayTitle{white-space:nowrap;font-size:clamp(40px,7.5vw,80px);letter-spacing:.04em;color:#f8fafc}
 #overlaySub{font-size:clamp(14px,2.2vw,19px);color:#cbd5e1;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-#versionBadge{display:inline-block;margin-top:10px;padding:5px 14px;border-radius:999px;background:rgba(220,38,38,.16);border:1px solid rgba(248,113,113,.5);color:#fca5a5;font-weight:800;font-size:12px;letter-spacing:.08em}
+#versionBadge{display:inline-block;margin-top:10px;padding:5px 14px;border-radius:999px;background:#1f2937;border:1px solid #475569;color:#e5e7eb;font-weight:800;font-size:12px;letter-spacing:.08em}
 /* v1.6.1 mandatory account gate: first screen, no guest/skip */
-#bwGate{position:fixed;inset:0;z-index:90000;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 30%,rgba(37,99,235,.35),rgba(5,8,16,.96) 70%)}
+#bwGate{position:fixed;inset:0;z-index:90000;display:flex;align-items:center;justify-content:center;padding:16px;background:#0b0f17}
 #bwGateCard{width:min(420px,100%);text-align:center}
 #bwGateCard .styled-input{box-sizing:border-box}
 body.bw-gated #overlayContent{visibility:hidden}
-.bw-gate-title{white-space:nowrap;font-size:clamp(30px,6vw,44px);letter-spacing:.04em;font-weight:900;background:linear-gradient(180deg,#fff,#93c5fd 55%,#2563eb);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 24px rgba(37,99,235,.55));margin:0}
+.bw-gate-title{white-space:nowrap;font-size:clamp(30px,6vw,44px);letter-spacing:.04em;font-weight:900;color:#f8fafc}
 .bw-gate-sub{font-size:13px;color:#cbd5e1;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:14px}
-.home-card{background:linear-gradient(160deg,rgba(13,20,38,.92),rgba(10,14,28,.88));border:1px solid rgba(96,165,250,.28);border-radius:18px;box-shadow:0 18px 44px rgba(0,0,0,.45);backdrop-filter:blur(8px)}
-.btn-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);box-shadow:0 10px 26px rgba(37,99,235,.45)}
-.btn-secondary{background:linear-gradient(135deg,#dc2626,#991b1b);box-shadow:0 10px 26px rgba(220,38,38,.4)}
-.section-title{letter-spacing:.22em;color:#7dd3fc}
+.home-card{background:#111827;border:1px solid #334155;border-radius:12px;box-shadow:none}
+.btn-primary{background:#1d4ed8;color:#fff;box-shadow:none}.btn-primary:hover{background:#1e40af}
+.btn-secondary{background:#b91c1c;color:#fff;box-shadow:none}.btn-secondary:hover{background:#991b1b}
+.section-title{letter-spacing:.22em;color:#94a3b8}
 
 /* v1.4.8 lobby fit (Aniz): no whole-page scroll, compact panels, chat on right */
 #overlayBg,#particleCanvas{pointer-events:none!important}
@@ -1293,7 +1235,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.7.6 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.7.8 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1359,7 +1301,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
             <div id="serverStatusDot" class="dot" style="width: 10px; height: 10px; background: #facc15; animation: pulseDot 1.5s ease-in-out infinite;"></div>
             <div>
               <div style="font-weight: 600; color: #f8fafc; font-size: 13px;">Multiplayer Server</div>
-              <div id="serverUrl" style="font-size: 11px; color: #64748b;">wss://bedwars-3d-bc3l.onrender.com</div>
+              <div id="serverUrl" style="font-size: 11px; color: #64748b;">wss://bedwars-3d-sg.onrender.com</div>
             </div>
           </div>
           <span id="serverPing" style="font-size: 12px; font-weight: 700; color: #facc15; font-family: monospace;">--ms</span>
@@ -1368,8 +1310,10 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.7.6</div>
+        <div class="section-title">📰 NEWS — V1.7.8</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>🇸🇬 <b>Singapore server:</b> multiplayer moved closer to India for much lower ping.</li>
+          <li>🎨 <b>Clean UI:</b> flat colours, no gradients or glow.</li>
           <li>🛏️ <b>Last respawn fix:</b> if your bed breaks while you are dead, you still respawn one last time — the next death is final.</li>
           <li>📶 <b>Lower ping:</b> compressed, slimmer multiplayer updates + smoother ping display.</li>
           <li>🦾 <b>Character fix:</b> sword arm now holds forward, not behind the back. Lobby chat layout fixed too.</li>
@@ -1491,7 +1435,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
         <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
           <div style="display: flex; align-items: center; gap: 10px; font-family: 'Minecraft', monospace;">
             <span style="color: #64748b; font-size: 14px;">ROOM</span>
-            <span id="displayRoomCode" style="font-size: 28px; font-weight: 900; letter-spacing: 6px; color: #facc15; text-shadow: 0 0 20px rgba(250,204,21,0.5);"></span>
+            <span id="displayRoomCode" style="font-size: 28px; font-weight: 900; letter-spacing: 6px; color: #facc15; "></span>
             <button id="copyRoomCodeBtn" class="btn btn-ghost" style="padding: 8px 12px; font-size: 11px; width: auto; background: rgba(250,204,21,0.15); border-color: rgba(250,204,21,0.3); color: #facc15;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               COPY
@@ -1562,10 +1506,10 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       </div>
 
       <div class="home-card" style="text-align: center;">
-        <div id="countdownNumber" style="font-family: 'Minecraft', monospace; font-size: 80px; font-weight: 900; color: #facc15; text-shadow: 0 0 40px rgba(250,204,21,0.6); line-height: 1;">3</div>
+        <div id="countdownNumber" style="font-family: 'Minecraft', monospace; font-size: 80px; font-weight: 900; color: #facc15;  line-height: 1;">3</div>
         <div style="margin-top: 16px; font-size: 14px; color: #94a3b8;">Match starting in...</div>
         <div style="margin-top: 20px; height: 6px; background: rgba(5,8,16,0.6); border-radius: 3px; overflow: hidden;">
-          <div id="countdownBar" style="width: 100%; height: 100%; background: linear-gradient(90deg, #facc15, #f59e0b); transform-origin: left; transform: scaleX(1); transition: transform 1s linear;"></div>
+          <div id="countdownBar" style="width: 100%; height: 100%; background:#eab308; transform-origin: left; transform: scaleX(1); transition: transform 1s linear;"></div>
         </div>
       </div>
 
@@ -1573,13 +1517,13 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
         <div class="section-title">YOUR TEAM</div>
         <div id="countdownTeamInfo" style="display: flex; align-items: center; justify-content: center; gap: 16px;">
           <div style="text-align: center;">
-            <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #2563eb); display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; font-weight: 900; font-size: 20px; font-family: 'Minecraft', monospace;">B</div>
+            <div style="width: 60px; height: 60px; border-radius: 50%; background:#1d4ed8; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; font-weight: 900; font-size: 20px; font-family: 'Minecraft', monospace;">B</div>
             <div style="font-weight: 700; color: #60a5fa;">BLUE</div>
             <div style="font-size: 11px; color: #64748b;">Defend bed at +Z</div>
           </div>
-          <div style="width: 2px; height: 60px; background: linear-gradient(180deg, transparent, rgba(250,204,21,0.5), transparent);"></div>
+          <div style="width: 2px; height: 60px; background:#334155;"></div>
           <div style="text-align: center;">
-            <div style="width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #ef4444, #dc2626); display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; font-weight: 900; font-size: 20px; font-family: 'Minecraft', monospace;">R</div>
+            <div style="width: 60px; height: 60px; border-radius: 50%; background:#b91c1c; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; font-weight: 900; font-size: 20px; font-family: 'Minecraft', monospace;">R</div>
             <div style="font-weight: 700; color: #f87171;">RED</div>
             <div style="font-size: 11px; color: #64748b;">Defend bed at -Z</div>
           </div>
@@ -1622,12 +1566,12 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
 <!-- v1.7.3 END SCREEN: match end NEVER goes to the webpage/hub overlay.
      REMATCH restarts the same mode, RETURN TO LOBBY goes to Lobby Island. -->
 <div id="bwEndScreen" style="display:none;position:fixed;inset:0;z-index:99995;background:rgba(5,8,16,0.72);align-items:center;justify-content:center;padding:18px;box-sizing:border-box">
-  <div style="width:min(440px,100%);background:rgba(10,16,30,0.96);border:1px solid rgba(96,165,250,0.45);border-radius:18px;padding:28px 24px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,0.6)">
+  <div style="width:min(440px,100%);background:#111827;border:1px solid #334155;border-radius:12px;padding:28px 24px;text-align:center;box-shadow:none">
     <h1 id="bwEndTitle" style="margin:0;font-size:42px;letter-spacing:1px;color:#4ade80">VICTORY!</h1>
     <div id="bwEndSub" style="margin-top:8px;font-size:14px;color:#cbd5e1"></div>
     <div id="bwEndStats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0"></div>
-    <button id="bwRematchBtn" onclick="bwRematch()" style="width:100%;padding:16px;font-size:16px;font-weight:900;border:0;border-radius:12px;background:linear-gradient(135deg,#2563eb,#dc2626);color:#fff;cursor:pointer">🔁 REMATCH</button>
-    <button id="bwReturnLobbyBtn" onclick="bwReturnToLobby()" style="width:100%;margin-top:10px;padding:15px;font-size:15px;font-weight:900;border:1px solid rgba(96,165,250,0.6);border-radius:12px;background:rgba(15,23,42,0.9);color:#dbeafe;cursor:pointer">🏝 RETURN TO LOBBY</button>
+    <button id="bwRematchBtn" onclick="bwRematch()" style="width:100%;padding:16px;font-size:16px;font-weight:900;border:0;border-radius:10px;background:#1d4ed8;color:#fff;cursor:pointer">🔁 REMATCH</button>
+    <button id="bwReturnLobbyBtn" onclick="bwReturnToLobby()" style="width:100%;margin-top:10px;padding:15px;font-size:15px;font-weight:900;border:1px solid #475569;border-radius:10px;background:#1f2937;color:#f8fafc;cursor:pointer">🏝 RETURN TO LOBBY</button>
     <div id="bwEndNote" style="margin-top:12px;font-size:12px;color:#94a3b8"></div>
   </div>
 </div>
@@ -1714,7 +1658,7 @@ function bwWsUrl() {
   // Render page, anywhere) talks to the Render game server; only a local/LAN
   // page in Local mode uses its own server. (Old code used location.host on
   // any website, so a Vercel-hosted page tried wss://vercel... and rooms split.)
-  if (mode === 'online' || !isLocalHost) return 'wss://bedwars-3d-bc3l.onrender.com';
+  if (mode === 'online' || !isLocalHost) return 'wss://bedwars-3d-sg.onrender.com';
   return host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : 'ws://localhost:8793';
 }
 /* Mandatory account guard (v1.7.1): every play entry point checks the
@@ -7446,7 +7390,7 @@ function ensureOnlineForRooms(action) {
   // Session-only switch (not persisted — only an explicit toggle persists).
   window.__bwSessionOnline = true;
   { const b = document.getElementById('bwServerBtn'); if (b) b.textContent = '🌐 ONLINE';
-    const u = document.getElementById('serverUrl'); if (u) u.textContent = 'wss://bedwars-3d-bc3l.onrender.com';
+    const u = document.getElementById('serverUrl'); if (u) u.textContent = 'wss://bedwars-3d-sg.onrender.com';
     if (typeof updateServerPing === 'function') updateServerPing(null); }
   pendingRoomAction = action; armPendingRoomTimeout(action); wsConnected = false;
   showToast('🌐 Switching to ONLINE server so friends can join your room...');
@@ -8438,13 +8382,13 @@ _isGeneratingMap = false; // Enable block cap after initial generation
 updateHUD();
 requestAnimationFrame(animate);
 </script>
-<script src="enhance.js"></script>
+<script src="enhance.js?v=178"></script>
 <script src="overhaul.js"></script>
-<script src="lobby.js?v=176"></script>
-<script src="account.js?v=176"></script>
+<script src="lobby.js?v=178"></script>
+<script src="account.js?v=178"></script>
 <script src="graphics.js"></script>
-<script src="animations.js?v=176"></script>
-<script src="qol.js?v=176"></script>
+<script src="animations.js?v=178"></script>
+<script src="qol.js?v=178"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.
