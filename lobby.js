@@ -442,7 +442,7 @@
     if (typeof bot !== 'undefined' && bot.mesh) bot.mesh.visible = false;
     applyEquippedSkin();
     var cv = document.querySelector('canvas');
-    if (cv && cv.requestPointerLock) cv.requestPointerLock();
+    if (cv && cv.requestPointerLock) { try { cv.requestPointerLock()?.catch?.(function(){}); } catch(e){} }
   }
   function exitLobbyToMenu() {
     lobbyActive = false;
@@ -475,24 +475,46 @@
       if (typeof gameRunning !== 'undefined') gameRunning = false;
       countdownActive = true;
       cdEl.style.display = 'flex';
-      var n = 5, numEl = cdEl.querySelector('.num'), lblEl = cdEl.querySelector('.lbl');
-      lblEl.textContent = 'MATCH STARTS IN'; numEl.textContent = n; pulseNum(numEl);
+      var numEl = cdEl.querySelector('.num'), lblEl = cdEl.querySelector('.lbl');
+      lblEl.textContent = 'MATCH STARTS IN'; numEl.textContent = 5; pulseNum(numEl);
       if (typeof sfx !== 'undefined' && sfx.playTone) sfx.playTone(660, 'sine', 0.15, 0.2);
+      // Camera at spawn during countdown (world must be visible, not black):
+      // gameRunning is paused, so updatePlayer will not move the camera.
+      var snapCam = function () {
+        try {
+          if (typeof camera !== 'undefined' && typeof player !== 'undefined') {
+            camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
+            camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch || 0;
+          }
+        } catch (e) {}
+      };
+      snapCam();
+      // Deadline-based (not decrement-per-tick): a throttled/slow interval can
+      // never stretch the countdown or leave gameRunning=false with a frozen
+      // timer. Failsafe timeout forces GO even if the interval is starved.
+      var deadline = Date.now() + 5000, lastN = 5, done = false;
+      var finish = function () {
+        if (done) return; done = true;
+        clearInterval(iv);
+        lblEl.textContent = ''; numEl.textContent = 'GO!'; pulseNum(numEl);
+        numEl.style.color = '#4ade80';
+        if (typeof sfx !== 'undefined' && sfx.playTone) sfx.playTone(1180, 'sine', 0.3, 0.25);
+        snapCam();
+        if (typeof gameRunning !== 'undefined') gameRunning = true;
+        countdownActive = false;
+        setTimeout(function () { cdEl.style.display = 'none'; numEl.style.color = '#fff'; }, 650);
+      };
       var iv = setInterval(function () {
-        n--;
-        if (n > 0) {
-          numEl.textContent = n; pulseNum(numEl);
+        snapCam();
+        var remain = deadline - Date.now();
+        if (remain <= 0) { finish(); return; }
+        var n = Math.ceil(remain / 1000);
+        if (n !== lastN) {
+          lastN = n; numEl.textContent = n; pulseNum(numEl);
           if (typeof sfx !== 'undefined' && sfx.playTone) sfx.playTone(660, 'sine', 0.15, 0.2);
-        } else {
-          clearInterval(iv);
-          lblEl.textContent = ''; numEl.textContent = 'GO!'; pulseNum(numEl);
-          numEl.style.color = '#4ade80';
-          if (typeof sfx !== 'undefined' && sfx.playTone) sfx.playTone(1180, 'sine', 0.3, 0.25);
-          if (typeof gameRunning !== 'undefined') gameRunning = true;
-          countdownActive = false;
-          setTimeout(function () { cdEl.style.display = 'none'; numEl.style.color = '#fff'; }, 650);
         }
-      }, 1000);
+      }, 200);
+      setTimeout(finish, 5400); // failsafe GO
       return r;
     };
   }

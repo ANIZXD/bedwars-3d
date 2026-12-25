@@ -7,8 +7,21 @@
   var ONLINE_WS = 'wss://bedwars-3d-bc3l.onrender.com';
 
   /* ---------- server mode toggle (read by connectWebSocket) ---------- */
+  window.__bwIsPublicHost = window.__bwIsPublicHost || function () {
+    var host = window.location.hostname || '';
+    return !!host && host !== 'localhost' && host !== '127.0.0.1' &&
+      !/^192\.168\./.test(host) && !/^10\./.test(host) && !/^172\.(1[6-9]|2\d|3[01])\./.test(host);
+  };
+  // Public website: ALWAYS Online (stored 'local' from the app must not leak
+  // in). Local/file: only an explicit toggle persists.
   window.__bwServerMode = function () {
-    try { return localStorage.getItem('bwServerMode') || 'local'; } catch (e) { return 'local'; }
+    if (window.__bwIsPublicHost()) return 'online';
+    if (window.__bwSessionOnline) return 'online';
+    try {
+      if (localStorage.getItem('bwServerModeExplicit') === '1')
+        return localStorage.getItem('bwServerMode') === 'online' ? 'online' : 'local';
+    } catch (e) {}
+    return 'local';
   };
 
   /* ---------- help / quality / server overlay ---------- */
@@ -63,13 +76,16 @@
     document.getElementById('bwServerBtn').textContent = online ? '🌐 ONLINE' : '🏠 LOCAL';
     document.getElementById('bwSrvLocal').className = online ? '' : 'on';
     document.getElementById('bwSrvOnline').className = online ? 'on' : '';
-    document.getElementById('bwServerNote').textContent = online
+    document.getElementById('bwServerNote').textContent = window.__bwIsPublicHost()
+      ? 'Online: you are on the website, so rooms always live on the Render server (free tier can take ~30s to wake). Local/LAN is only in the desktop app.'
+      : online
       ? 'Online: rooms live on the Render server (free tier can take ~30s to wake). Switching reloads the game.'
       : 'Local: rooms live on this PC — friends on the same Wi-Fi can join. Practice vs Bot works either way. Switching reloads the game.';
   }
   function setServer(mode) {
+    if (window.__bwIsPublicHost() && mode === 'local') { serverLabel(); return; } // website is always Online
     if (window.__bwServerMode() === mode) { toggleHelp(false); return; }
-    try { localStorage.setItem('bwServerMode', mode); } catch (e) {}
+    try { localStorage.setItem('bwServerMode', mode); localStorage.setItem('bwServerModeExplicit', '1'); } catch (e) {}
     location.reload();
   }
   function toggleHelp(show) {

@@ -229,7 +229,7 @@
   });
   pauseEl.querySelector('#bwResume').onclick = function () {
     pauseEl.style.display = 'none';
-    var c = document.querySelector('canvas'); if (c) c.requestPointerLock();
+    var c = document.querySelector('canvas'); if (c) { try { c.requestPointerLock()?.catch?.(function(){}); } catch(e){} }
   };
   pauseEl.querySelector('#bwPauseSettings').onclick = function () {
     pauseEl.style.display = 'none'; renderSettings(); settingsEl.style.display = 'flex';

@@ -250,7 +250,7 @@
     font-size: 15px; font-weight: bold;
     text-shadow: 1px 1px 2px #000;
     box-shadow: 0 4px 16px rgba(0,0,0,0.6);
-    z-index: 50;
+    z-index: 99999; /* above hub overlay (200): offline room feedback must be visible */
     opacity: 0;
     transition: opacity 0.3s ease;
     pointer-events: none;
@@ -1085,6 +1085,8 @@ body:not([data-hub-view]) #hubView,body[data-hub-view="hubView"] #hubView{displa
 #createRoomView .home-card,#joinRoomView .home-card{margin-top:0!important}
 #confirmCreateBtn,#confirmJoinBtn{padding:13px!important}
 /* lobby: room/players/waiting left, chat right full height */
+body[data-hub-view]:not([data-hub-view="hubView"]) #hubView{display:none!important}
+body[data-hub-view="createRoomView"] #createRoomView,body[data-hub-view="joinRoomView"] #joinRoomView,body[data-hub-view="countdownView"] #countdownView,body[data-hub-view="gameOverView"] #gameOverView{display:flex!important}
 body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(270px,.85fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head head" "room chat" "players chat" "waiting chat";align-content:center}
 #lobbyHubView .hub-header{grid-area:head}
 #roomInfoCard{grid-area:room}
@@ -1248,7 +1250,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">v1.4.9 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.4.9 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1314,7 +1316,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
             <div id="serverStatusDot" class="dot" style="width: 10px; height: 10px; background: #facc15; animation: pulseDot 1.5s ease-in-out infinite;"></div>
             <div>
               <div style="font-weight: 600; color: #f8fafc; font-size: 13px;">Multiplayer Server</div>
-              <div style="font-size: 11px; color: #64748b;">ws://localhost:3000</div>
+              <div id="serverUrl" style="font-size: 11px; color: #64748b;">wss://bedwars-3d-bc3l.onrender.com</div>
             </div>
           </div>
           <span id="serverPing" style="font-size: 12px; font-weight: 700; color: #facc15; font-family: monospace;">--ms</span>
@@ -1599,13 +1601,32 @@ let remotePlayers = new Map(); // playerId -> { mesh, marker, playerName, team, 
 let wsLastSent = 0;
 const WS_SEND_INTERVAL = 50; // ms - send updates 20 times per second
 
+let pendingRoomAction = null; // declared here: ws.onopen (this script) reads it before the hub script runs
 let wsGeneration = 0;
 let wsIntentionalClose = false;
-function bwWsUrl() {
-  let mode = 'local'; try { mode = localStorage.getItem('bwServerMode') || 'local'; } catch (e) {}
+function bwIsPublicHost() {
   const host = window.location.hostname || '';
-  const isLocalHost = !host || host === 'localhost' || host === '127.0.0.1' ||
-    /^192\.168\./.test(host) || /^10\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+  return !!host && host !== 'localhost' && host !== '127.0.0.1' &&
+    !/^192\.168\./.test(host) && !/^10\./.test(host) && !/^172\.(1[6-9]|2\d|3[01])\./.test(host);
+}
+function bwServerMode() {
+  // Public website (Render/Vercel/any real host): ALWAYS Online. A stored
+  // 'local' from the desktop app must never make the website try localhost.
+  if (bwIsPublicHost()) return 'online';
+  if (window.__bwSessionOnline) return 'online';
+  // Local/file/app: only an explicit user toggle is persisted/respected.
+  try {
+    if (localStorage.getItem('bwServerModeExplicit') === '1')
+      return localStorage.getItem('bwServerMode') === 'online' ? 'online' : 'local';
+  } catch (e) {}
+  return 'local';
+}
+window.__bwServerMode = bwServerMode;
+window.__bwIsPublicHost = bwIsPublicHost;
+function bwWsUrl() {
+  const mode = bwServerMode();
+  const host = window.location.hostname || '';
+  const isLocalHost = !bwIsPublicHost();
   // Rooms must land on ONE shared server. Any public web host (Vercel site,
   // Render page, anywhere) talks to the Render game server; only a local/LAN
   // page in Local mode uses its own server. (Old code used location.host on
@@ -1616,6 +1637,7 @@ function bwWsUrl() {
 function connectWebSocket() {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   const wsUrl = bwWsUrl();
+  { const u = document.getElementById('serverUrl'); if (u) u.textContent = wsUrl; }
   const gen = ++wsGeneration;
   console.log('Connecting to WebSocket:', wsUrl);
   try {
@@ -1626,10 +1648,10 @@ function connectWebSocket() {
       if (gen !== wsGeneration) { try { sock.close(); } catch (e) {} return; }
       wsConnected = true;
       if (typeof updateConnectionStatus === 'function') updateConnectionStatus('connected');
-      showToast('Connected to server!');
+      try { showToast('Connected to server!'); } catch (e) {} // toast state lives in later script
       if (typeof startPingInterval === 'function') startPingInterval();
       if (pendingRoomAction) {
-        const a = pendingRoomAction; pendingRoomAction = null;
+        const a = pendingRoomAction; pendingRoomAction = null; clearTimeout(window.__pendingRoomTimer);
         showToast('🌐 Online! ' + (a === 'create' ? 'Creating your room...' : 'Joining room...'));
         setTimeout(() => a === 'create' ? createRoom() : joinRoom(), 350);
       }
@@ -2004,12 +2026,12 @@ function startMultiplayerGame(mapTheme) {
   // Position player based on team (updated for new island distance: 60 instead of 45)
   if (myTeam === 'blue') {
     player.pos.set(0.5, 1.0, 60.5);
-    player.yaw = Math.PI;
+    player.yaw = 0; // face mid/enemy (-Z), not own wall
     player.bedAlive = true;
     bot.bedAlive = true;
   } else {
     player.pos.set(0.5, 1.0, -60.5);
-    player.yaw = 0;
+    player.yaw = Math.PI; // face mid/enemy (+Z)
     player.bedAlive = true;
     bot.bedAlive = true;
   }
@@ -2054,7 +2076,7 @@ function startMultiplayerGame(mapTheme) {
     let bv = 0.95; try { const sv = parseFloat(localStorage.getItem('bwBrightness')); if (sv >= 0.7 && sv <= 1.3) bv = sv; } catch (e) {}
     window.__bwGraphics.setBrightness(bv);
   }
-  try { canvas.requestPointerLock(); } catch (e) {}
+  try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {}
   showToast('MATCH STARTED! GATHER RESOURCES & DEFEND YOUR BED!');
   setTimeout(() => { try { sendPlayerUpdate(); } catch (e) {} }, 300);
 }
@@ -3677,6 +3699,10 @@ const botMarkerMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
 bot.marker = new THREE.Mesh(botMarkerGeo, botMarkerMat);
 bot.marker.position.set(0, 2.08, 0); // Above bot head
 bot.mesh.add(bot.marker);
+// HELD_POSE must be initialized BEFORE bot.held below: makeHeldItemHolder()
+// reads it, and a TDZ ReferenceError here aborted the whole main script
+// (dead hub buttons, no ping, animate() never started -> black + frozen timer).
+const HELD_POSE = { pos: [0.02, -0.76, -0.05], rot: [-0.82, 0.08, 0.14], scale: 0.82 };
 // What the bot is carrying, so you can read its intent at a glance.
 bot.held = makeHeldItemHolder();
 
@@ -4113,8 +4139,7 @@ let heldItem3PRoot = null;
 // character front = -Z) like Minecraft 3rd person — not horizontal, never
 // trailing behind the back. A spring wrist-lag (animateHeldWrist) makes the
 // item trail/overshoot arm motion instead of looking glued to the hand.
-const HELD_POSE = { pos: [0.02, -0.76, -0.05], rot: [-0.82, 0.08, 0.14], scale: 0.82 };
-heldItem3P.position.set(...HELD_POSE.pos);
+heldItem3P.position.set(...HELD_POSE.pos); // HELD_POSE declared earlier (bot holder needs it)
 heldItem3P.rotation.set(...HELD_POSE.rot);
 heldItem3P.scale.setScalar(HELD_POSE.scale);
 // Spring wrist: item rotation chases the pose target, kicked by how fast the
@@ -4747,7 +4772,7 @@ document.addEventListener('mousemove', e => {
   };
   btn.addEventListener('click', e => {
     e.stopPropagation();
-    try { canvas.requestPointerLock(); } catch (_) {}
+    try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (_) {}
   });
   document.addEventListener('pointerlockchange', sync);
   // shortcut: 500ms poll instead of hooking every path that starts/ends a match
@@ -4812,7 +4837,7 @@ function doSwingAttack() {
 }
 canvas.addEventListener('mousedown', e => {
   if (document.pointerLockElement !== canvas) {
-    try { canvas.requestPointerLock(); } catch (_) {}
+    try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (_) {}
   }
   sfx.init();
 
@@ -6121,7 +6146,7 @@ function respawnPlayer() {
   player.pos.set(0.5, 1.0, spawnZ);
   player.vel.set(0, 0, 0);
   player.onGround = true;
-  player.yaw = (myTeam === 'red') ? 0 : Math.PI;
+  player.yaw = (myTeam === 'red') ? Math.PI : 0; // face mid/enemy
   player.pitch = 0;
   updateHUD();
   showToast('RESPAWNED! Defend your bed!');
@@ -6621,7 +6646,7 @@ function toggleShop(forceState = null) {
   } else {
     modal.style.display = 'none';
     hideShopPreview();
-    canvas.requestPointerLock();
+    try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {}
   }
 }
 
@@ -6868,7 +6893,7 @@ function startMatch() {
   player.bedAlive = true;
 
   player.pos.set(0.5, 5.0, 60.5);
-  player.yaw = Math.PI;
+  player.yaw = 0; // blue faces mid/enemy (-Z)
 
   player.vel.set(0, 0, 0);
   player.onGround = true;
@@ -6898,9 +6923,13 @@ function startMatch() {
 
   const selectedTheme = document.getElementById('mapSelect').value;
   generateMap(selectedTheme);
+  // Camera at spawn immediately: countdown pauses gameRunning, so without
+  // this the frame stays on the menu-orbit camera (black/void join).
+  try { camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
+    camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = 0; } catch (e) {}
   updateInHandItem();
   updateHUD();
-  canvas.requestPointerLock();
+  try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {}
   showToast('MATCH STARTED! GATHER RESOURCES & DEFEND YOUR BED!');
 }
 
@@ -6922,8 +6951,9 @@ let lastPingTime = 0;
 
 // Hub view management
 function showHubView(viewId) {
+  document.body.setAttribute('data-hub-view', viewId);
   // Hide all views
-  document.querySelectorAll('.hub-view').forEach(v => v.style.display = 'none');
+  document.querySelectorAll('.hub-view').forEach(v => { v.style.display = 'none'; v.classList.remove('active'); });
   // Show target view
   const targetView = document.getElementById(viewId);
   if (targetView) {
@@ -6976,15 +7006,31 @@ function updateServerPing(ping) {
     el.style.color = ping == null ? '#facc15' : (ping < 90 ? '#4ade80' : (ping < 200 ? '#facc15' : '#f87171')); }
 }
 
-// Create room
-let pendingRoomAction = null;
+// Create room (pendingRoomAction declared with the socket state above)
+function armPendingRoomTimeout(action) {
+  clearTimeout(window.__pendingRoomTimer);
+  window.__pendingRoomTimer = setTimeout(() => {
+    if (pendingRoomAction === action && !wsConnected)
+      showToast('⚠️ Server still waking up (Render free tier ~30s). Keep this open — or press again to retry.');
+  }, 8000);
+}
 function ensureOnlineForRooms(action) {
-  let mode = 'local'; try { mode = localStorage.getItem('bwServerMode') || 'local'; } catch (e) {}
-  const onWeb = location.hostname && !['localhost','127.0.0.1'].includes(location.hostname);
-  if (onWeb || mode === 'online') { if (!wsConnected) { pendingRoomAction = action; connectWebSocket(); return false; } return true; }
+  const mode = bwServerMode();
+  if (bwIsPublicHost() || mode === 'online') {
+    if (!wsConnected) {
+      pendingRoomAction = action; armPendingRoomTimeout(action);
+      showToast('🌐 Connecting to online server… your room will open automatically.');
+      connectWebSocket(); return false;
+    }
+    return true;
+  }
   // In the app on Local: rooms would be invisible to friends on the website.
-  try { localStorage.setItem('bwServerMode', 'online'); } catch (e) {}
-  pendingRoomAction = action; wsConnected = false;
+  // Session-only switch (not persisted — only an explicit toggle persists).
+  window.__bwSessionOnline = true;
+  { const b = document.getElementById('bwServerBtn'); if (b) b.textContent = '🌐 ONLINE';
+    const u = document.getElementById('serverUrl'); if (u) u.textContent = 'wss://bedwars-3d-bc3l.onrender.com';
+    if (typeof updateServerPing === 'function') updateServerPing(null); }
+  pendingRoomAction = action; armPendingRoomTimeout(action); wsConnected = false;
   showToast('🌐 Switching to ONLINE server so friends can join your room...');
   wsIntentionalClose = true; wsGeneration++; // old socket's onclose must not schedule a rival reconnect
   try { if (ws) ws.close(); } catch (e) {}
@@ -7020,7 +7066,6 @@ function createRoom() {
 
 // Join room
 function joinRoom() {
-  if (!ensureOnlineForRooms('join')) return;
   const codeInput = document.getElementById('joinRoomCodeInput');
   const nameInput = document.getElementById('joinPlayerNameInput');
 
@@ -7032,6 +7077,7 @@ function joinRoom() {
     codeInput.focus();
     return;
   }
+  if (!ensureOnlineForRooms('join')) return; // validate first: instant visible feedback offline
 
   myPlayerName = playerName;
   isMultiplayer = true;
@@ -7379,7 +7425,7 @@ function closeMatchChatInput(relock) {
   const input = document.getElementById('matchChatInput'); if (input) input.blur();
   setTimeout(() => { window.__bwSuppressPause = false; }, 400);
   pokeMatchChat();
-  if (relock && gameRunning && !isMobile) { try { canvas.requestPointerLock(); } catch (e) {} }
+  if (relock && gameRunning && !isMobile) { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {} }
 }
 function sendMatchChat() {
   const input = document.getElementById('matchChatInput');
@@ -7425,7 +7471,7 @@ function startLocalGame() {
   player.dead = false;
   player.bedAlive = true;
   player.pos.set(0.5, 1.0, 60.5);
-  player.yaw = Math.PI;
+  player.yaw = 0; // blue faces mid/enemy (-Z), not own wall
   player.vel.set(0, 0, 0);
   player.onGround = true;
   player.pitch = 0;
@@ -7458,9 +7504,12 @@ function startLocalGame() {
 
   const selectedTheme = document.getElementById('mapSelect').value;
   generateMap(selectedTheme);
+  // Camera at spawn immediately (countdown pauses gameRunning/updatePlayer).
+  try { camera.position.set(player.pos.x, player.pos.y + 1.62, player.pos.z);
+    camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = 0; } catch (e) {}
   updateInHandItem();
   updateHUD();
-  canvas.requestPointerLock();
+  try { canvas.requestPointerLock()?.catch?.(() => {}); } catch (e) {}
   updateScoreboardNames();
   if (typeof showMatchChat === 'function') showMatchChat(true);
   showToast('LOCAL GAME STARTED! PRACTICE MODE');
@@ -7521,8 +7570,15 @@ function initializeHubUI() {
   if (!joinLobbyBtn) console.error('[HUB] joinLobbyBtn NOT FOUND!');
   if (!localPlayBtn) console.error('[HUB] localPlayBtn NOT FOUND!');
 
-  if (createLobbyBtn) createLobbyBtn.addEventListener('click', () => showHubView('createRoomView'));
-  if (joinLobbyBtn) joinLobbyBtn.addEventListener('click', () => showHubView('joinRoomView'));
+  const openRoomView = (view) => {
+    showHubView(view);
+    if (!wsConnected) {
+      showToast('🌐 Connecting to online server… set up your room, it will connect automatically.');
+      connectWebSocket();
+    }
+  };
+  if (createLobbyBtn) createLobbyBtn.addEventListener('click', () => openRoomView('createRoomView'));
+  if (joinLobbyBtn) joinLobbyBtn.addEventListener('click', () => openRoomView('joinRoomView'));
   if (localPlayBtn) {
     localPlayBtn.onclick = () => {
       console.log('[HUB] Local Play clicked');
@@ -7625,8 +7681,9 @@ function initializeHubUI() {
     });
   }
 
+  { const u = document.getElementById('serverUrl'); if (u) u.textContent = bwWsUrl(); }
   // Initialize connection status
-  updateConnectionStatus('connecting');
+  updateConnectionStatus(wsConnected ? 'connected' : 'connecting');
 
   // Start ping interval
   startPingInterval();
@@ -7719,7 +7776,8 @@ function animate(now) {
   requestAnimationFrame(animate);
   if (document.hidden) { lastTime = now; return; }        // tab hidden: zero work
   const inLobby = !!(window.__bwLobby && window.__bwLobby.active);
-  const inMenu = !gameRunning && !inLobby;
+  const overlayEl = document.getElementById('overlay');
+  const inMenu = !gameRunning && !inLobby && overlayEl && overlayEl.style.display !== 'none'; // countdown = overlay hidden => full render, not menu throttle
   window.__bwPerf.mode = gameRunning ? 'game' : (inLobby ? 'lobby' : 'menu');
   if (window.__bwPerf.mode !== window.__bwPerf._lastMode) {
     window.__bwPerf._lastMode = window.__bwPerf.mode;
@@ -7738,7 +7796,8 @@ function animate(now) {
   }
   if (inMenu && now - _menuLastRender < 66) return;        // menu backdrop ~15fps, not full render
   _menuLastRender = now;
-  const dt = Math.min((now - lastTime) / 1000, 0.08);
+  const realDt = Math.min((now - lastTime) / 1000, 1);
+  const dt = Math.min(realDt, 0.08); // physics step cap; timer below uses realDt so it never looks frozen at low FPS
   lastTime = now;
   // adaptive resolution: drop pixel scale when FPS sags, restore when headroom
   if (gameRunning && dt > 0) {
@@ -7761,7 +7820,7 @@ function animate(now) {
   }
   if (gameRunning) {
     try {
-      gameTime += dt;
+      gameTime += realDt;
       const mins = Math.floor(gameTime / 60);
       const secs = Math.floor(gameTime % 60);
       document.getElementById('sbTime').innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
