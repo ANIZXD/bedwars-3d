@@ -25,6 +25,29 @@ or multiplayer rooms with 4-digit codes.
     in the app or on the website. The app switches automatically.
   - Switch with the 🌐/🏠 button or press **H** for help.
 
+## v1.5.2 — sword 1 click = 1 swing/hit, knight = lobby skin (2026-12-25)
+
+- Sword (all melee): 1 click = 1 swing/hit. Holding M1 no longer
+  auto-swings; each swing needs a fresh click/tap. You CAN hit during
+  cooldown, but not spam-fast: clicks inside the minimum swing interval
+  (sword 0.27s, axe 0.41s, spear 0.38s, shears 0.22s) do not swing.
+  Damage scales with the cooldown bar: partial bar = less damage
+  (Wood Sword 40: min-interval hit ~17, half bar 19, 3/4 bar 28,
+  near-full 39), FULL bar = CRITICAL 1.5x (Wood Sword 60). An air swing
+  still counts and resets the bar/interval. Bow still needs a full bar
+  to start drawing.
+- Hold-to-mine is kept for tools only: shears/axe/pickaxe still chain
+  block-to-block while held if the original press started mining; that
+  chain deals no entity damage and produces no swing. Sword/empty-hand
+  mining needs a new click per block. Mobile attack: one tap = one swing.
+- Knight: the original knight GLB (single static mesh, no rig/animations,
+  exported backwards) is removed from Iron armour — Iron is now the
+  normal animated steel armour set in matches (shop preview too). The
+  knight is the 'Original Knight' lobby skin (🪙1000, like Royal Knight):
+  static turntable preview on its skin-shop pedestal and equippable in
+  the lobby (rotated 180° so its front faces front); in a match it falls
+  back to the base avatar, so no unanimated model in gameplay.
+
 ## v1.5.1 — cooldown hard-gate, held viewmodel 0.68, Roblox-clean character, Bridge Egg 3-wide team wool, heal after 10s out of combat (Heal Pool 5s at base, Golden Apple instant), fall safe ≤8 blocks height-based, bot anim smoothing, bow FOV zoom+model, arrow tip forward, spear blade+stick/pickup, 27-slot inventory (`/Tab, Q drop, click swap), axe model, TNT place/fuse/explosion fixed, multiplayer block-state sync (server BLOCK_SYNC), death/void failsafe + respawn — cooldown + held item + character (2026-12-25)
 
 - Hard attack cooldown gate all weapons/tools/bow: spam clicks do nothing while bar refills, weak-hit damage scale capped, full damage only charged, hold M1 loops at cooldown rate, bar always visible in match (green when charged). Mining re-click keeps progress.

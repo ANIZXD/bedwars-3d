@@ -1250,7 +1250,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.5.1 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.5.2 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -2054,6 +2054,7 @@ function startMultiplayerGame(mapTheme) {
   player.finalKills = 0;
   player.swordTier = 1;
   player.armorTier = 0;
+  if (playerModel && playerModel.equipArmor) playerModel.equipArmor(0); // match: base avatar, no lobby knight
   player.sharpness = 0;
   player.protection = 0;
   player.forgeLevel = 0;
@@ -2668,8 +2669,10 @@ const MAX_HP = 200;
 // Every sword has its own strength (damage per hit, before armour/sharpness)
 const SWORD_DAMAGE = [0, 40, 60, 90, 130]; // wood, stone sabre, iron knight, diamond knight
 const SWORD_NAMES = ['', 'Wood Sword', 'Stone Sabre', 'Iron Knight Sword', 'Diamond Knight Sword'];
-/* Minecraft-style attack cooldown: full damage only when charged.
-   Spam clicks = weak hits (20% floor) + small swing, not full-damage flailing. */
+/* Attack cooldown bar (v1.5.2 exact, Aniz): 1 click = 1 swing/hit.
+   You CAN hit during cooldown, but not spam-fast: a minimum swing
+   interval gates clicks. Damage scales with the bar -- partial bar =
+   less damage, FULL bar = CRITICAL (1.5x). Holding never auto-swings. */
 function weaponCooldownSec(slot) {
   if (!slot) return 0.45;
   if (slot.type === 'weapon') return 0.60;
@@ -2686,12 +2689,38 @@ function attackCharge() {
   const left = (player.__atkCdUntil || 0) - performance.now() / 1000;
   return left <= 0 ? 1 : Math.max(0, 1 - left / dur);
 }
+const FULL_BAR_CRIT_MULT = 1.5; // full cooldown bar = critical, +50% damage
+function minSwingIntervalSec(slot) {
+  // Fastest possible swing rate: sword 0.27s, axe 0.41s, spear 0.38s,
+  // shears 0.22s. Clicks inside this window do not swing at all.
+  return Math.max(0.22, weaponCooldownSec(slot) * 0.45);
+}
+function swingDamageMult(charge) {
+  if (charge >= 0.999) return FULL_BAR_CRIT_MULT;      // full bar: CRITICAL
+  return 0.3 + 0.7 * charge * charge;                  // partial bar: scaled down
+  // e.g. sword (40 dmg): min-interval hit ~17, half bar 19, 3/4 bar 28,
+  // near-full 39, full-bar crit 60.
+}
 function consumeAttack(slot) {
   const charge = attackCharge();
   const dur = weaponCooldownSec(slot);
+  const now = performance.now() / 1000;
   player.__atkCdDur = dur;
-  player.__atkCdUntil = performance.now() / 1000 + dur;
-  return charge >= 0.999 ? 1 : charge * charge * 0.35; // spam = weak (max 35% at near-full, ~0 instant re-click); full only charged
+  player.__atkCdUntil = now + dur;
+  player.__lastSwingAt = now;
+  player.__pendingCrit = charge >= 0.999;
+  return swingDamageMult(charge);
+}
+// v1.5.2: a swing consumes its cooldown immediately (even on an air miss),
+// so the damage code in tryAttackOrStartMine must reuse that same charge
+// instead of consuming a second time (which would read as ~0 charge).
+function takeAttackMult(slot) {
+  if (player.__pendingAtkMult != null && performance.now() / 1000 - (player.__pendingAtkAt || 0) < 0.25) {
+    const m = player.__pendingAtkMult;
+    player.__pendingAtkMult = null;
+    return m;
+  }
+  return consumeAttack(slot);
 }
 function updateAttackCdBar() {
   const bar = document.getElementById('attackCd'); if (!bar) return;
@@ -3418,9 +3447,12 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
      every base mesh is hidden and a complete knight set is built on the
      same limb pivots (so walk/swing/jump animations still drive it).
      Nothing of the base body shows through -> no clipping / z-fighting.
-     Sets: 1 Chain Knight (bronze/grey), 2 Iron Knight (steel),
-     3 Diamond Knight (cyan), 'crimson' Crimson Knight (Royal Knight skin
-     look, no protection). Permanent until match reset / tier change. */
+     Sets: 1 Chain (bronze/grey), 2 Iron (steel, normal armour look),
+     3 Diamond (cyan), 'crimson' Crimson Knight (Royal Knight skin look,
+     no protection), 'original-knight' = Aniz's original knight GLB as a
+     LOBBY skin only (single static mesh, no rig/animations, exported
+     backwards so it is rotated 180deg; never used for armour in a match).
+     Permanent until match reset / tier change. */
   const baseMeshes = [];
   group.traverse(o => { if (o.isMesh) baseMeshes.push(o); });
   const ARMOUR_SETS = {
@@ -3434,30 +3466,30 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
   function equipArmor(tier) {
     armorPieces.forEach(pc => { pc.parent && pc.parent.remove(pc); });
     armorPieces = [];
-    const key = (tier === 'crimson') ? 'crimson' : (tier | 0);
-    armourSetName = ARMOUR_SETS[key] ? key : null;
+    const key = (tier === 'crimson' || tier === 'original-knight') ? tier : (tier | 0);
+    armourSetName = (key === 'original-knight' || ARMOUR_SETS[key]) ? key : null;
     const showBase = !armourSetName;
     baseMeshes.forEach(m => { m.visible = showBase; });
     group.userData.armourSet = armourSetName;
     if (!armourSetName) return;
-    // IRON armour (tier 2) = Aniz's ORIGINAL knight model from the start of
-    // the project (game-models/knight-armour, knight_armour_textured.glb).
-    // It is an equipable skin only: the default/base character is unchanged
-    // at tier 0, chain/diamond/crimson keep their procedural sets. The glb
-    // is a single static mesh (no rig), scaled to character height; limb
-    // pivots still drive the held item. Falls back to the procedural iron
-    // set until the glb has loaded, then re-equips (see loadKnightTemplate).
-    if (key === 2 && window.__knightTemplate) {
+    // v1.5.2: IRON armour (tier 2) is the normal procedural steel set
+    // below (animated on the limb pivots) -- the original knight GLB is
+    // NOT armour anymore (no animations, exported backwards). It lives
+    // on only as the 'original-knight' lobby skin: static preview/equip
+    // in the lobby, rotated 180deg so its front faces front. If the GLB
+    // has not loaded yet, fall through to the procedural iron set.
+    if (key === 'original-knight' && window.__knightTemplate) {
       const knight = window.__knightTemplate.clone(true);
       knight.scale.setScalar(0.52); // model is 3.72 tall -> ~1.93, character height
+      knight.rotation.y = Math.PI;  // exported backwards: front is back
       knight.position.set(0, 0, 0);
       knight.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
       group.add(knight);
       armorPieces.push(knight);
-      group.userData.armourSet = 'iron-original-knight';
+      group.userData.armourSet = 'original-knight';
       return;
     }
-    const S = ARMOUR_SETS[key];
+    const S = ARMOUR_SETS[key] || ARMOUR_SETS[2]; // original-knight pending GLB load -> iron set placeholder
     const plate = phongMat(S.plate, S.shine); plate.specular = new THREE.Color(0x39424e);
     const dark = phongMat(S.dark, 22); dark.specular = new THREE.Color(0x22282f);
     const trim = phongMat(S.trim, 55); trim.specular = new THREE.Color(0x554a2a);
@@ -3526,10 +3558,12 @@ function buildSteveMesh(shirtColor, headbandColor = null) {
 
 // ===================== KNIGHT ARMOR MODEL (Blender glb) =====================
 // Aniz's original textured knight armour (game-models/knight-armour, the
-// model made at the very start of the project). It is EQUIPABLE equipment,
-// not the base character: equipping IRON armour (tier 2) replaces the
-// avatar with this knight model. Tier 0 keeps the default character;
-// chain (1), diamond (3) and crimson use the procedural sets.
+// model made at the very start of the project). v1.5.2: it is a LOBBY
+// SKIN only ('Original Knight' in the skin shop, static preview/equip in
+// the lobby, rotated 180deg -- single mesh, no rig, exported backwards).
+// Armour tiers 1/2/3 in a match all use the animated procedural sets;
+// iron is the normal steel armour look. In a match the Original Knight
+// skin falls back to the base avatar (no unanimated model in gameplay).
 let knightTemplate = null;      // loaded gltf scene (hidden template we clone)
 let knightReady = false;
 let knightLoadPromise = null;
@@ -3626,26 +3660,15 @@ if (typeof THREE !== 'undefined') {
   loadSwordsTemplate();
 }
 
-// Tier "looks" for the knight's plate set, mirroring the shop's armor tiers.
-// tint recolors the plate materials (armor_white/light/mid) only — the team
-// accent (plume, cape, sash, belt) and the dark under-layer keep their colors.
-// Each tier is picked to read clearly against the base white plate.
-const KNIGHT_TIER_LOOKS = {
-  0: { tint: null, metalness: 0.0, roughness: 0.8, emissive: 0x000000 },      // base plate (white/grey, no purchased armor)
-  1: { tint: 0xb8863f, metalness: 0.35, roughness: 0.75, emissive: 0x000000 },  // chain: warm bronze
-  2: { tint: 0xf2f5f8, metalness: 0.95, roughness: 0.18, emissive: 0x0a0a0f },  // iron: polished bright steel (mirror-ish)
-  3: { tint: 0x66e6ef, metalness: 0.7, roughness: 0.2, emissive: 0x11d8df }     // diamond: vivid glowing cyan
-};
-const KNIGHT_PLATE_MATS = { armor_white: 1, armor_light: 1, armor_mid: 1 };
-
 // Build a knight mesh instance. Tints accent materials (plume/sash/belt/cape/trim)
 // to the team colour so red vs blue teams read at a glance. Falls back to Steve
 // synchronously if the model isn't loaded yet.
 function buildKnightMesh(teamColor, fallbackSteve, tier) {
   // v1.4.1 armour redesign: equipping armour replaces the base avatar
-  // completely (full knight set on the same pivots, base hidden).
-  // Tier 0 = base avatar (or Crimson Knight look for Royal Knight skin),
-  // 1 Chain Knight, 2 Iron Knight, 3 Diamond Knight. Permanent for match.
+  // completely (full set on the same pivots, base hidden).
+  // Tier 0 = base avatar (Crimson look for Royal Knight skin; Original
+  // Knight GLB only outside a match, as a lobby skin), 1 Chain, 2 Iron
+  // (normal steel set), 3 Diamond. Permanent for match.
   const base = fallbackSteve || buildSteveMesh(teamColor);
   if (base.__armourWrapped) { base.equipArmor(tier || 0); return base; }
   base.__armourWrapped = true;
@@ -3655,10 +3678,12 @@ function buildKnightMesh(teamColor, fallbackSteve, tier) {
     t = (t === 'crimson') ? 'crimson' : (t | 0);
     if (t === 0 && window.__bwSkinKnight && base === playerModel) {
       fullEquip('crimson');           // Royal Knight skin = Crimson Knight look, no protection
+    } else if (t === 0 && window.__bwSkinOriginalKnight && base === playerModel && !gameRunning) {
+      fullEquip('original-knight');   // Original Knight lobby skin (static GLB, lobby/menu only)
     } else {
       fullEquip(t);
     }
-    base.armourTier = (t === 'crimson') ? 0 : t;
+    base.armourTier = (t === 'crimson' || t === 'original-knight') ? 0 : t;
     base.armourMesh = null;           // no overlay shell anymore
   };
   base.equipArmor(tier || 0);
@@ -3693,6 +3718,7 @@ bot.mesh = botModel.group;
   if (typeof THREE !== 'undefined' && typeof buildSteveMesh === 'function') {
   loadKnightTemplate().then(() => {
     if (!knightReady) return;
+    if (window.__bwLobby && window.__bwLobby.rebuild) { try { window.__bwLobby.rebuild(); } catch (e) {} } // Original Knight pedestal preview
     const teamColors = { 'blue': 0x0284c7, 'red': 0xdc2626 };
     upgradeModelToKnight(playerModel, 0x0284c7, 'player', player.armorTier);
     upgradeModelToKnight(botModel, 0xdc2626, 'bot', bot.armorTier);
@@ -4596,7 +4622,7 @@ document.addEventListener('keydown', e => {
       const next = ((window.__armorPrevTier || 0) + 1) % 4;
       window.__armorPrevTier = next;
       playerModel.equipArmor(next);
-      const names = ['Base', 'Chain Knight', 'Iron Knight', 'Diamond Knight'];
+      const names = ['Base', 'Chain Armour', 'Iron Armour', 'Diamond Armour'];
       showToast(`Armor preview: ${names[next]}`);
     }
     return;
@@ -4714,7 +4740,7 @@ function setupMobileControls() {
       else if (key === 'shop') { toggleShop(true); }
       else mobileInput[key] = true;
     }, { passive: false });
-    const end = () => { if (key === 'jump') mobileInput.jump = false; else if (key === 'attack') { window.__atkHeld = false; isMining = false; } else if (hold !== false) mobileInput[key] = false; };
+    const end = () => { if (key === 'jump') mobileInput.jump = false; else if (key === 'attack') { window.__atkHeld = false; window.__holdMineChain = false; isMining = false; } else if (hold !== false) mobileInput[key] = false; };
     el.addEventListener('touchend', e => { e.preventDefault(); end(); }, { passive: false });
     // a cancelled touch never fires touchend; without this a held button sticks on
     el.addEventListener('touchcancel', end);
@@ -4741,6 +4767,7 @@ function doMobilePlace() {
 
 function doMobileAttack() {
   window.__atkHeld = true;
+  window.__holdMineChain = false; // one tap = one swing; set again only if this tap starts tool-mining
   doSwingAttack();
 }
 
@@ -4764,6 +4791,7 @@ window.addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
   sprintTap = false;
   window.__atkHeld = false;
+  window.__holdMineChain = false;
   isMining = false;
   player.isBlocking = false;
   if (typeof cancelBowDraw === 'function') cancelBowDraw();
@@ -4841,36 +4869,51 @@ document.addEventListener('mousemove', e => {
 })();
 
 function doSwingAttack() {
-  if (!gameRunning || player.dead || shopOpen) return;
-  if (typeof matchChatOpen !== 'undefined' && matchChatOpen) return;
+  if (!gameRunning || player.dead || shopOpen) return false;
+  if (typeof matchChatOpen !== 'undefined' && matchChatOpen) return false;
   const slot = player.inventory[player.selectedSlot];
   const isSword = slot && slot.type === 'weapon';
   const charge = attackCharge();
-  // v1.5.1 HARD cooldown gate (Aniz: spam click did everything): while the
-  // bar is refilling, clicks do NOT swing/damage/sound at all. Only mining
-  // a block/bed may start (continuous, progress-based, not click damage).
-  // Holding M1 fires again the moment charge hits full (loop below).
-  if (charge < 0.999) {
+  // v1.5.2 ONE CLICK = ONE SWING/HIT (Aniz, sword especially): a swing
+  // only ever comes from a fresh click/tap; holding M1 does nothing
+  // extra (hold auto-loop removed, all melee). You CAN swing during
+  // cooldown once the minimum swing interval has passed -- damage then
+  // scales with the bar, full bar = critical. Clicks faster than the
+  // minimum interval do not swing/damage/sound; only mining a block/bed
+  // may start, progress-based.
+  const sinceSwing = performance.now() / 1000 - (player.__lastSwingAt || -9);
+  if (sinceSwing < minSwingIntervalSec(slot)) {
     const h = getRaycastHit();
     const miningHit = h && (h.block || (bot.bedAlive && bedMeshFor(enemyTeam()) && entityHit(bedMeshFor(enemyTeam()), h)));
     if (miningHit && !(slot && slot.type === 'utility' && (slot.util === 'spear' || slot.util === 'kb_stick'))) {
-      tryAttackOrStartMine(); return;
+      tryAttackOrStartMine({ miningOnly: true });
+      // Hold-to-mine chaining is tools-only (shears/axe/pickaxe block-to-
+      // block). A sword/melee press never chains into another swing.
+      window.__holdMineChain = !!(isMining && slot && slot.type === 'tool');
+      return false;
     }
-    updateAttackCdBar(); return;
+    updateAttackCdBar(); return false;
   }
-  const isCrit = !player.onGround && player.vel.y < -0.2 && charge > 0.85;
+  // Consume/reset the bar NOW, hit or miss: an air swing still counts
+  // and restarts the minimum swing interval.
+  player.__pendingAtkMult = consumeAttack(slot);
+  player.__pendingAtkAt = performance.now() / 1000;
+  window.__bwSwingCount = (window.__bwSwingCount || 0) + 1; // 1 click = 1 swing (headless-verifiable)
+  const isCrit = charge >= 0.999 || (!player.onGround && player.vel.y < -0.2 && charge > 0.85); // full bar = critical
   if (isSword && charge > 0.35) {
     player.swingCombo = isCrit ? 2 : (player.swingCombo + 1) % 3;
     player.swingDuration = player.swingCombo === 2 ? 0.28 : 0.22;
     player.swingTimer = player.swingDuration;
     triggerSwordSlash(player.swingCombo, isCrit);
   } else {
-    // weak/spam swing: small, clean, no slash trail, combo does not advance
     player.swingDuration = 0.14;
     player.swingTimer = 0.14;
   }
   sfx.playSwing();
   tryAttackOrStartMine();
+  player.__pendingAtkMult = null; player.__pendingCrit = false; // unused on a miss/mining start; never leak to a later hit
+  window.__holdMineChain = !!(isMining && slot && slot.type === 'tool');
+  return true;
 }
 canvas.addEventListener('mousedown', e => {
   if (document.pointerLockElement !== canvas) {
@@ -4880,6 +4923,7 @@ canvas.addEventListener('mousedown', e => {
 
   if (e.button === 0) {
     window.__atkHeld = true;
+    window.__holdMineChain = false; // fresh click: exactly one swing from doSwingAttack
     doSwingAttack();
   } else if (e.button === 2) {
     e.preventDefault();
@@ -4893,6 +4937,7 @@ canvas.addEventListener('mousedown', e => {
 canvas.addEventListener('mouseup', e => {
   if (e.button === 0) {
     window.__atkHeld = false;
+    window.__holdMineChain = false;
     isMining = false;
     miningProgress = 0;
     document.getElementById('breakProgress').style.display = 'none';
@@ -4993,18 +5038,19 @@ function entityHit(root, hit) {
   return false;
 }
 
-function tryAttackOrStartMine() {
+function tryAttackOrStartMine(opts) {
+  const miningOnly = !!(opts && opts.miningOnly); // hold-mining chain / cooldown-gate mining: never deal entity damage
   { const _sl = player.inventory[player.selectedSlot];
-  if (_sl && _sl.type === 'utility' && (_sl.util === 'spear' || _sl.util === 'kb_stick')) {
+  if (!miningOnly && _sl && _sl.type === 'utility' && (_sl.util === 'spear' || _sl.util === 'kb_stick')) {
     const reach = _sl.util === 'spear' ? 5.2 : 3.6;
-    const _mult = consumeAttack(_sl);
+    const _mult = takeAttackMult(_sl);
     player.swingTimer = 0.34; player.swingDuration = 0.34; // thrust animation
     const aimed = (pos) => { const to = pos.clone().sub(player.pos); const d = to.length();
       return d < reach && (d < 1.2 || to.normalize().dot(lookDir()) > 0.45); };
     if (isMultiplayer && wsConnected) {
       let best = null, bestD = 1e9;
       remotePlayers.forEach((rp, id) => { if (rp.pos && aimed(rp.pos)) { const d = player.pos.distanceTo(rp.pos); if (d < bestD) { bestD = d; best = id; } } });
-      if (best) { sendGameAction('ATTACK', { targetId: best, damage: Math.round((_sl.util === 'spear' ? 28 : 8) * _mult), knockback: (_sl.util === 'spear' ? 10 : 17) * (0.4 + 0.6 * _mult) });
+      if (best) { sendGameAction('ATTACK', { targetId: best, damage: Math.round((_sl.util === 'spear' ? 28 : 8) * _mult), knockback: (_sl.util === 'spear' ? 10 : 17) * (0.4 + 0.6 * Math.min(1, _mult)) });
         sfx.playHit(); showToast(_sl.util === 'spear' ? 'Spear thrust!' : 'LAUNCHED!'); return; }
     } else if (bot && !bot.dead && aimed(bot.pos)) {
       const pRed = [0,0.2,0.4,0.6][bot.armorTier] || 0;
@@ -5016,8 +5062,8 @@ function tryAttackOrStartMine() {
   if (!hit) return;
 
   // 1. Attack Bot (single player) OR Attack Remote Player (multiplayer)
-  if (!isMultiplayer && !bot.dead && bot.mesh && entityHit(bot.mesh, hit)) {
-    const dmg = Math.round(swordDamage(player.swordTier, player.sharpness) * consumeAttack(player.inventory[player.selectedSlot]));
+  if (!miningOnly && !isMultiplayer && !bot.dead && bot.mesh && entityHit(bot.mesh, hit)) {
+    const dmg = Math.round(swordDamage(player.swordTier, player.sharpness) * takeAttackMult(player.inventory[player.selectedSlot]));
 
     let pRed = bot.armorTier === 1 ? 0.2 : (bot.armorTier === 2 ? 0.4 : (bot.armorTier === 3 ? 0.6 : 0));
     const finalDmg = Math.round(dmg * (1 - pRed));
@@ -5033,17 +5079,17 @@ function tryAttackOrStartMine() {
     bot.vel.z += kb.z * kbPow;
     bot.vel.y = Math.max(bot.vel.y, 4.6);
 
-    if (window.__qol) window.__qol.hit(bot.hp <= 0 ? 'kill' : (!player.onGround && player.vel.y < -0.2 ? 'crit' : 'hit'), finalDmg);
+    if (window.__qol) window.__qol.hit(bot.hp <= 0 ? 'kill' : ((player.__pendingCrit || (!player.onGround && player.vel.y < -0.2)) ? 'crit' : 'hit'), finalDmg);
     spawnBreakParticles(bot.pos.clone().setY(bot.pos.y + 1.1), 0xef4444, 10);
     if (bot.hp <= 0) handleBotDeath();
     return;
   }
 
   // Multiplayer: Attack remote players
-  if (isMultiplayer && wsConnected) {
+  if (!miningOnly && isMultiplayer && wsConnected) {
     remotePlayers.forEach((remotePlayer, remotePlayerId) => {
       if (remotePlayer.mesh && entityHit(remotePlayer.mesh, hit)) {
-        const dmg = Math.round(swordDamage(player.swordTier, player.sharpness) * consumeAttack(player.inventory[player.selectedSlot]));
+        const dmg = Math.round(swordDamage(player.swordTier, player.sharpness) * takeAttackMult(player.inventory[player.selectedSlot]));
 
         // Send attack to server
         sendGameAction('ATTACK', {
@@ -5055,7 +5101,7 @@ function tryAttackOrStartMine() {
         // Local feedback
         player.hitRecoil = 0.12;
         sfx.playHit();
-        if (window.__qol) window.__qol.hit('hit', dmg);
+        if (window.__qol) window.__qol.hit(player.__pendingCrit ? 'crit' : 'hit', dmg);
         if (remotePlayer.__anim) remotePlayer.__anim.hurt = 1;
         return;
       }
@@ -5089,6 +5135,10 @@ function tryAttackOrStartMine() {
   if (hit.block) {
     miningTarget = { gx: hit.block.gx, gy: hit.block.gy, gz: hit.block.gz, isBed: false, type: hit.block.type, isProtected: hit.block.isProtected };
     if (_prevTarget && !_prevTarget.isBed && _prevTarget.gx === miningTarget.gx && _prevTarget.gy === miningTarget.gy && _prevTarget.gz === miningTarget.gz) miningProgress = _prevProg;
+  } else {
+    // Aimed at an entity/air, not a block: no mining, no stale target.
+    isMining = false; miningTarget = null; miningProgress = 0;
+    document.getElementById('breakProgress').style.display = 'none';
   }
 }
 
@@ -5230,7 +5280,7 @@ function releaseBowDraw() {
   arrows.count--; if (arrows.count <= 0) player.inventory[player.inventory.indexOf(arrows)] = null;
   const speed = kind === 'crossbow' ? 18 + power * 42 : 12 + power * 38;
   const dmg = Math.round((kind === 'crossbow' ? 12 + power * 52 : 8 + power * 40) * (power >= 0.99 ? 1.25 : 1));
-  player.__atkCdDur = 0.5; player.__atkCdUntil = performance.now() / 1000 + 0.5;
+  player.__atkCdDur = 0.5; player.__atkCdUntil = performance.now() / 1000 + 0.5; player.__lastSwingAt = performance.now() / 1000;
   launchProjectile(kind === 'crossbow' ? 'bolt' : 'arrow', speed, 0xe5e7eb, 0.09, { power, dmg });
   sfx.playBowShoot(power);
   if (isMultiplayer && wsConnected) sendGameAction('UTILITY_USE', { util: kind });
@@ -6524,7 +6574,7 @@ const shopCatalog = {
   ],
   armor: [
     { id: 'chain_armor', name: 'Chain Knight Armour', desc: 'Full set replaces your avatar · 20% Damage Reduction', cost: 40, res: 'iron', tier: 1, type: 'armor' },
-    { id: 'iron_armor', name: 'Iron Knight Armour', desc: 'Original knight model replaces your avatar · 40% Damage Reduction', cost: 12, res: 'gold', tier: 2, type: 'armor' },
+    { id: 'iron_armor', name: 'Iron Armour', desc: 'Normal iron armour set · 40% Damage Reduction', cost: 12, res: 'gold', tier: 2, type: 'armor' },
     { id: 'dia_armor', name: 'Diamond Knight Armour', desc: 'Full Diamond Knight set replaces your avatar · 60% Damage Reduction', cost: 6, res: 'emerald', tier: 3, type: 'armor' }
   ],
   tools: [
@@ -6771,24 +6821,12 @@ function updateShopPreview() {
 
   let show = false, title = '', desc = '';
   if (currentTab === 'armor') {
-    const tier = 2; // iron look as the representative armor
-    if (knightTemplate) {
-      setShopPreviewModel(knightTemplate.clone(true), true);
-      shopPreviewModel.traverse(o => { if (o.isMesh) { o.material = Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone(); } });
-      // tint plates to the iron tier look
-      const L = (typeof KNIGHT_TIER_LOOKS !== 'undefined' && KNIGHT_TIER_LOOKS[tier]) || { tint: 0xf2f5f8, metalness: 0.95, roughness: 0.18, emissive: 0x0a0a0f };
-      shopPreviewModel.traverse(o => {
-        if (!o.isMesh) return;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) { if (!m) continue;
-          if (m.name === 'accent_red') continue;
-          if ((typeof KNIGHT_PLATE_MATS !== 'undefined' && KNIGHT_PLATE_MATS[m.name]) || m.name === 'armor_dark') m.color.setHex(L.tint);
-          if ('metalness' in m) m.metalness = L.metalness;
-          if ('roughness' in m) m.roughness = L.roughness;
-        }
-      });
-      show = true; title = 'Iron Armor'; desc = '40% damage reduction. Tints the knight plate set; buy it in the shop to equip on your character.';
-    }
+    // Preview the actual in-match iron set (procedural, animated pivots).
+    // The original knight GLB is a lobby skin now, not armour.
+    const previewModel = buildSteveMesh(0x2563eb);
+    previewModel.equipArmor(2);
+    setShopPreviewModel(previewModel.group, true);
+    show = true; title = 'Iron Armour'; desc = '40% damage reduction. Normal iron armour set, equipped on your character in the match.';
   } else if (currentTab === 'weapons') {
     if (window.__swords && window.__swords[3]) {
       setShopPreviewModel(window.__swords[3].clone(true), false);
@@ -7481,6 +7519,7 @@ function openMatchChatInput() {
   document.getElementById('matchChatRow').style.display = 'flex';
   for (const k in keys) keys[k] = false;
   window.__atkHeld = false;
+  window.__holdMineChain = false;
   window.__bwSuppressPause = true;
   if (document.exitPointerLock) document.exitPointerLock();
   pokeMatchChat();
@@ -7563,6 +7602,7 @@ function startLocalGame() {
   bot.diamond = 0; bot.emerald = 0; bot.state = 'GATHER'; bot.stateTimer = 0;
   bot.__bedHits = 0; bot.__bedWalled = false; bot.__apples = 0; bot.__pick = 0; bot.__pendingHit = null;
   if (botModel.equipArmor) botModel.equipArmor(0);
+  if (playerModel && playerModel.equipArmor) playerModel.equipArmor(player.armorTier || 0); // match look, no lobby knight
 
   // UI
   document.getElementById('overlay').style.display = 'none';
@@ -7921,11 +7961,20 @@ function animate(now) {
         camera.position.y += (Math.random() - 0.5) * 2 * amp;
       }
 
-      // Hold M1: keep attacking at cooldown rate; keep mining block-to-block
-      // (shears on wool etc.) without re-clicking or switching slots.
-      if (window.__atkHeld && !player.dead && !shopOpen && !(typeof matchChatOpen !== 'undefined' && matchChatOpen)) {
-        if (!isMining && attackCharge() >= 1) doSwingAttack();
-        else if (!isMining && miningTarget) { /* next block handled by swing above */ }
+      // v1.5.2 ONE CLICK = ONE SWING: holding M1 NEVER auto-swings (sword
+      // or any melee) -- each swing needs a fresh click (partial-bar
+      // swings allowed after the min interval). Only hold behaviour left
+      // is tool mining chaining
+      // block-to-block (shears/axe/pickaxe), and only when the original
+      // press itself started mining (__holdMineChain); it deals no entity
+      // damage and produces no swing.
+      if (window.__atkHeld && window.__holdMineChain && !isMining && !player.dead && !shopOpen && !(typeof matchChatOpen !== 'undefined' && matchChatOpen)) {
+        const _hSlot = player.inventory[player.selectedSlot];
+        if (_hSlot && _hSlot.type === 'tool') {
+          const _h = getRaycastHit();
+          const _miningHit = _h && (_h.block || (bot.bedAlive && bedMeshFor(enemyTeam()) && entityHit(bedMeshFor(enemyTeam()), _h)));
+          if (_miningHit) tryAttackOrStartMine({ miningOnly: true });
+        }
       }
       updateAttackCdBar();
       // Send player state to server in multiplayer

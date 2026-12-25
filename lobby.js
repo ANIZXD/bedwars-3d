@@ -19,7 +19,8 @@
     { id: 'emerald', name: 'Emerald Guard', price: 300, shirt: 0x159947, pants: 0x14532d, hair: 0x2a1a0c, accent: 0xf5c542, shoe: 0xf1f3f5, acc: 'scarf' },
     { id: 'frost', name: 'Frost Walker', price: 450, shirt: 0x7dd3fc, pants: 0xe8f4fc, hair: 0xe8eef4, accent: 0x2563eb, shoe: 0xffffff, acc: 'halo' },
     { id: 'shadow', name: 'Shadow Ops', price: 650, shirt: 0x1c2230, pants: 0x11151d, hair: 0x0c0e12, accent: 0xdc2626, shoe: 0x1c2230, acc: 'phones' },
-    { id: 'royal', name: 'Royal Knight', price: 1000, shirt: 0xd7dee8, pants: 0x3a4252, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: 'crown', knight: true } // Crimson Knight full armour look (skin only, no protection)
+    { id: 'royal', name: 'Royal Knight', price: 1000, shirt: 0xd7dee8, pants: 0x3a4252, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: 'crown', knight: true }, // Crimson Knight full armour look (skin only, no protection)
+    { id: 'original-knight', name: 'Original Knight', price: 1000, shirt: 0xc3ccd8, pants: 0x5b6675, hair: 0x3a2412, accent: 0xf5c542, shoe: 0x2a2f3a, acc: null, note: 'static lobby skin', knightModel: true } // Aniz's original knight GLB: static lobby preview/equip only (no rig/animations, rotated 180deg), base avatar in matches
   ];
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -91,6 +92,7 @@
   function applyEquippedSkin() {
     var skin = skinById(equipped);
     window.__bwSkinKnight = !!skin.knight;
+    window.__bwSkinOriginalKnight = !!skin.knightModel;
     if (typeof playerModel !== 'undefined') {
       applySkin(playerModel, skin);
       if (playerModel.equipArmor) playerModel.equipArmor(typeof player !== 'undefined' ? (player.armorTier || 0) : 0);
@@ -251,10 +253,10 @@
     ], { w: 6, border: '#f5c542' });
     shopSign.position.set(L.x - 11.5, L.y + 6.4, L.z + 6.5); group.add(shopSign);
     SKINS.forEach(function (skin, i) {
-      var a = (-0.62 + i * 0.248) * Math.PI;               // arc facing plaza
-      var px = L.x - 11.5 + Math.sin(a) * 0 + (i - 2.5) * 2.35;
-      var pz = L.z + 7.5 - Math.abs(i - 2.5) * 0.55;
-      var g = new THREE.Group(); g.position.set(px, L.y + 1, pz); g.rotation.y = (i - 2.5) * 0.14; // face plaza (-Z)
+      var mid = (SKINS.length - 1) / 2;
+      var px = L.x - 11.5 + (i - mid) * 2.35;
+      var pz = L.z + 7.5 - Math.abs(i - mid) * 0.55;
+      var g = new THREE.Group(); g.position.set(px, L.y + 1, pz); g.rotation.y = (i - mid) * 0.14; // face plaza (-Z)
       group.add(g);
       M(new THREE.CylinderGeometry(0.95, 1.15, 0.5, 18), matStoneDark, 0, 0.25, 0, g);
       var trim = M(new THREE.TorusGeometry(0.98, 0.07, 8, 28), owned.indexOf(skin.id) >= 0 ? matGold : matStone, 0, 0.52, 0, g);
@@ -265,9 +267,21 @@
         applySkin(model, skin);
         if (skin.knight && typeof buildKnightMesh === 'function') { model = buildKnightMesh(0xf5c542, model, 'crimson'); } // Crimson Knight full set
         model.group.position.y = 0.5;
-        g.add(model.group);
-        displays.push({ skin: skin, model: model, group: g, x: px, z: pz });
-        animated.push({ obj: model.group, kind: 'display', baseY: 0.5, phase: i * 1.1, model: model });
+        if (skin.knightModel && window.__knightTemplate) {
+          // Original Knight: static GLB preview on the turntable (no rig,
+          // exported backwards -> rotate 180deg so the front faces front)
+          var holder = new THREE.Group(); holder.position.y = 0.5;
+          var knight = window.__knightTemplate.clone(true);
+          knight.scale.setScalar(0.52); knight.rotation.y = Math.PI;
+          knight.traverse(function (o) { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+          holder.add(knight); g.add(holder);
+          displays.push({ skin: skin, model: model, group: g, x: px, z: pz });
+          animated.push({ obj: holder, kind: 'display', baseY: 0.5, phase: i * 1.1, model: model });
+        } else {
+          g.add(model.group);
+          displays.push({ skin: skin, model: model, group: g, x: px, z: pz });
+          animated.push({ obj: model.group, kind: 'display', baseY: 0.5, phase: i * 1.1, model: model });
+        }
       }
       var tag = textSprite([
         { text: skin.name, bold: true, size: 38 },
@@ -396,7 +410,7 @@
         : '<button data-buy="' + s.id + '"' + (coins < s.price ? ' disabled' : '') + '>BUY 🪙 ' + s.price + '</button>';
       return '<div class="bwSkinRow"><div class="bwSwatch" style="background:linear-gradient(135deg,#' +
         s.shirt.toString(16).padStart(6, '0') + ' 55%,#' + s.pants.toString(16).padStart(6, '0') + ' 55%)"></div>' +
-        '<div class="nm">' + s.name + (s.acc ? ' <span style="color:#94a3b8;font-weight:600">· ' + s.acc + '</span>' : '') + '</div>' +
+        '<div class="nm">' + s.name + ((s.note || s.acc) ? ' <span style="color:#94a3b8;font-weight:600">· ' + (s.note || s.acc) + '</span>' : '') + '</div>' +
         '<div class="pr">' + (isOwned ? '' : '🪙 ' + s.price) + '</div>' + btn + '</div>';
     }).join('');
     shopEl.innerHTML = '<div class="card"><h2>👕 SKIN SHOP</h2>' +
@@ -678,7 +692,7 @@
   }
 
   window.__bwLobby = {
-    enter: enterLobby, skins: SKINS,
+    enter: enterLobby, skins: SKINS, rebuild: buildLobby,
     get coins() { return coins; }, get equipped() { return equipped; },
     get active() { return lobbyActive; }
   };
