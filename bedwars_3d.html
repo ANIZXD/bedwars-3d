@@ -1115,6 +1115,11 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
 #waitingCard{grid-area:waiting;margin-top:0!important}
 #lobbyChatCard{grid-area:chat;margin-top:0!important;display:flex;flex-direction:column;min-height:0}
 #lobbyChat{flex:1 1 auto;min-height:60px!important;max-height:none!important}
+/* v1.7.4 lobby chat: normal row input+send, chips wrap below */
+.lobbyChatRow{flex:0 0 auto;align-items:stretch}
+.lobbyChatRow #lobbyChatInput{flex:1 1 auto!important;min-width:0;width:auto}
+.lobbyChatRow #lobbyChatSendBtn{flex:0 0 auto;width:auto!important;height:auto;align-self:stretch}
+#lobbyChatCard .bwQuick{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #lobbyMapPreview{height:52px!important;margin-top:4px!important}
 #playersList{min-height:0!important;margin:6px 0}
 #waitingStatus{padding:10px!important}
@@ -1288,7 +1293,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS 3D</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.7.3 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.7.4 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1363,8 +1368,9 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.7.3</div>
+        <div class="section-title">📰 NEWS — V1.7.4</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>🦾 <b>Character fix:</b> sword arm now holds forward, not behind the back. Lobby chat layout fixed too.</li>
           <li>🏁 <b>Game over screen:</b> REMATCH or RETURN TO LOBBY — no more going back to the webpage.</li>
           <li>🔁 <b>Rematch</b> restarts the same mode (bot, or the same multiplayer room).</li>
           <li>🏝 <b>Waiting room:</b> press ENTER LOBBY ISLAND WHILE WAITING to walk around while your friend joins — the game does not start yet.</li>
@@ -1505,7 +1511,7 @@ body[data-hub-view="lobbyHubView"] #lobbyHubView{display:grid!important;grid-tem
       <div class="home-card" id="lobbyChatCard" style="margin-top: 12px;">
         <div class="section-title">LOBBY CHAT</div>
         <div id="lobbyChat" style="min-height: 80px; max-height: 160px; overflow-y: auto; font-size: 12px; color: #94a3b8; display: flex; flex-direction: column; gap: 6px; word-break: break-word;"></div>
-        <div style="display: flex; gap: 8px; margin-top: 12px;">
+        <div class="lobbyChatRow" style="display: flex; gap: 8px; margin-top: 12px;">
           <input type="text" id="lobbyChatInput" class="styled-input" placeholder="Type a message..." style="flex: 1; text-align: left; padding: 10px 14px; font-size: 13px;" maxlength="100">
           <button id="lobbyChatSendBtn" class="btn btn-primary" style="width: auto; padding: 10px 16px;">SEND</button>
         </div>
@@ -8424,11 +8430,11 @@ requestAnimationFrame(animate);
 </script>
 <script src="enhance.js"></script>
 <script src="overhaul.js"></script>
-<script src="lobby.js?v=173"></script>
-<script src="account.js?v=173"></script>
+<script src="lobby.js?v=174"></script>
+<script src="account.js?v=174"></script>
 <script src="graphics.js"></script>
-<script src="animations.js"></script>
-<script src="qol.js?v=173"></script>
+<script src="animations.js?v=174"></script>
+<script src="qol.js?v=174"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.

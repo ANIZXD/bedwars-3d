@@ -143,6 +143,11 @@
     // apply with smoothing (attacks/flinch/emotes snap, locomotion glides)
     var k = direct ? 1 - Math.exp(-dt * 26) : 1 - Math.exp(-dt * 13); // v1.5.1 eased attack/flinch, no snap
     function rot(obj, axis, target) {
+      // v1.7.4 (Aniz screenshot): character front is -Z, so a limb pointing
+      // down (-Y) swings FORWARD with positive rotation.x. Pose targets above
+      // were authored negative=forward, which put the sword arm BEHIND the
+      // back. Negate X here so idle/walk/jump/swing all go forward.
+      if (axis === 'x') target = -target;
       if (obj) obj.rotation[axis] = lerp(obj.rotation[axis], target, k);
     }
     rot(model.leftArm, 'x', T[0]);  rot(model.leftArm, 'z', T[1]);

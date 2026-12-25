@@ -254,7 +254,10 @@
       };
       wrap.appendChild(b);
     });
-    input.parentNode.appendChild(wrap);
+    // v1.7.4: chips go BELOW the input+send row (in the card), never inside
+    // the flex row -- inside, they squeezed input narrow and SEND tall.
+    var card = document.getElementById('lobbyChatCard') || input.parentNode.parentNode;
+    card.appendChild(wrap);
   })();
 
   /* overhead enemy health bars (bot + remotes): name + team colour + HP */
