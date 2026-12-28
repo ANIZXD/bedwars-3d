@@ -938,7 +938,13 @@
     color: var(--text); font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
     font-family: inherit; touch-action: none; user-select: none;
   }
-  .tbtn:active { background: rgba(212,175,106,0.5); }
+  .tbtn:active { background: rgba(37,99,235,0.65); }
+  .tbtn { display: flex; align-items: center; justify-content: center; padding: 0; color: #fff; }
+  .tbtn svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  #btnAtkL svg { width: 52%; height: 52%; }
+  #btnShop svg { width: 24px; height: 24px; }
+  .tbtn.on { background: #2563eb; border-color: #fff; color: #fff; }
+  .tbtn-atk.on, #btnCrouch.on { background: #dc2626; }
   .tbtn-atk { border-color: rgba(198,93,93,0.5); }
   #touchActions #btnAtkL { width: 84px; height: 84px; font-size: 12px; }
   #touchActions #btnJump { width: 58px; height: 58px; font-size: 10px; }
@@ -949,6 +955,19 @@
   }
   #btnPlace { bottom: 14px; }
   #btnCrouch { bottom: 90px; font-size: 9px; }
+  /* v1.8.2 dedicated AUTO-BRIDGE toggle (mobile only: lives in
+     #touchControls, which is display:none on PC). Dashed = off,
+     solid blue + white ring = on. */
+  #btnAutoBridge {
+    position: absolute; right: 110px; bottom: 166px; width: 64px; height: 64px;
+    border: 2px dashed rgba(147,197,253,0.65); color: #bfdbfe;
+  }
+  #btnAutoBridge.on { border: 2px solid #fff; box-shadow: 0 0 0 3px #2563eb, 0 0 14px rgba(37,99,235,.8); }
+  /* v1.8.2 customize-buttons mode: drag targets get a dashed outline,
+     joystick/look pad stop eating drags */
+  body.bw-customizing #touchControls { display: block !important; z-index: 99990; background: rgba(2,6,16,.45); }
+  body.bw-customizing #lookPad, body.bw-customizing #joystick { pointer-events: none; opacity: .3; }
+  body.bw-customizing .tbtn { outline: 2px dashed #60a5fa; outline-offset: 3px; cursor: grab; }
   /* v1.7.2 admin fly buttons: display:none until profile.isAdmin (JS) */
   #btnFly, #btnFlyUp, #btnFlyDown {
     position: absolute; right: 186px; width: 64px; height: 64px; font-size: 10px;
@@ -1144,10 +1163,11 @@ html.is-mobile .lobbyChatRow #lobbyChatSendBtn{min-height:44px;padding:0 18px}
 /* touch cluster: thumb corners, nothing under the hotbar */
 html.is-mobile #touchActions{position:static}
 html.is-mobile .tbtn{box-sizing:border-box}
-html.is-mobile #btnAtkL{position:absolute;right:calc(12px + var(--bw-safe-r));bottom:calc(12px + var(--bw-safe-b));width:78px;height:78px}
-html.is-mobile #btnJump{position:absolute;right:calc(20px + var(--bw-safe-r));bottom:calc(100px + var(--bw-safe-b));width:58px;height:58px}
+html.is-mobile #touchActions #btnAtkL{position:absolute;right:calc(12px + var(--bw-safe-r));bottom:calc(12px + var(--bw-safe-b));width:78px;height:78px}
+html.is-mobile #touchActions #btnJump{position:absolute;right:calc(20px + var(--bw-safe-r));bottom:calc(100px + var(--bw-safe-b));width:58px;height:58px}
 html.is-mobile #btnPlace{position:absolute;right:calc(100px + var(--bw-safe-r));bottom:calc(12px + var(--bw-safe-b));width:58px;height:58px}
 html.is-mobile #btnCrouch{position:absolute;right:calc(100px + var(--bw-safe-r));bottom:calc(80px + var(--bw-safe-b));width:54px;height:54px}
+html.is-mobile #btnAutoBridge{position:absolute;left:calc(16px + var(--bw-safe-l));right:auto;bottom:calc(118px + var(--bw-safe-b));width:48px;height:48px} /* above joystick, clear of hotbar */
 html.is-mobile #btnFly{right:calc(168px + var(--bw-safe-r));bottom:calc(12px + var(--bw-safe-b));width:54px;height:54px}
 html.is-mobile #btnFlyDown{right:calc(168px + var(--bw-safe-r));bottom:calc(76px + var(--bw-safe-b));width:54px;height:54px}
 html.is-mobile #btnFlyUp{right:calc(168px + var(--bw-safe-r));bottom:calc(140px + var(--bw-safe-b));width:54px;height:54px}
@@ -1173,10 +1193,11 @@ html.is-mobile #armorBarBg{width:56px}
   html.is-mobile .slot{height:40px}
   html.is-mobile #joystick{width:92px;height:92px;bottom:calc(8px + var(--bw-safe-b))}
   html.is-mobile #joystickKnob{width:42px;height:42px;margin:-21px 0 0 -21px}
-  html.is-mobile #btnAtkL{width:68px;height:68px;bottom:calc(8px + var(--bw-safe-b))}
-  html.is-mobile #btnJump{width:52px;height:52px;bottom:calc(84px + var(--bw-safe-b));right:calc(16px + var(--bw-safe-r))}
+  html.is-mobile #touchActions #btnAtkL{width:68px;height:68px;bottom:calc(8px + var(--bw-safe-b))}
+  html.is-mobile #touchActions #btnJump{width:52px;height:52px;bottom:calc(84px + var(--bw-safe-b));right:calc(16px + var(--bw-safe-r))}
   html.is-mobile #btnPlace{width:52px;height:52px;right:calc(86px + var(--bw-safe-r));bottom:calc(8px + var(--bw-safe-b))}
   html.is-mobile #btnCrouch{width:48px;height:48px;right:calc(86px + var(--bw-safe-r));bottom:calc(68px + var(--bw-safe-b))}
+  html.is-mobile #btnAutoBridge{width:48px;height:48px;left:auto;right:calc(86px + var(--bw-safe-r));bottom:calc(124px + var(--bw-safe-b))}
   html.is-mobile #btnFly{right:calc(146px + var(--bw-safe-r));bottom:calc(8px + var(--bw-safe-b));width:48px;height:48px}
   html.is-mobile #btnFlyDown{right:calc(146px + var(--bw-safe-r));bottom:calc(64px + var(--bw-safe-b));width:48px;height:48px}
   html.is-mobile #btnFlyUp{right:calc(146px + var(--bw-safe-r));bottom:calc(120px + var(--bw-safe-b));width:48px;height:48px}
@@ -1189,7 +1210,7 @@ html.is-mobile #armorBarBg{width:56px}
 /* very small phones */
 @media (max-width:380px) and (orientation:portrait){
   html.is-mobile #joystick{width:92px;height:92px}
-  html.is-mobile #btnAtkL{width:70px;height:70px}
+  html.is-mobile #touchActions #btnAtkL{width:70px;height:70px}
   html.is-mobile #btnPlace,html.is-mobile #btnCrouch{right:calc(90px + var(--bw-safe-r))}
   html.is-mobile #bottomHUD{bottom:calc(156px + var(--bw-safe-b))}
   html.is-mobile .slot-name{display:none}
@@ -1214,6 +1235,8 @@ html.is-mobile .bwRow input[type=range]{width:min(150px,42dvw)}
   html.is-mobile #bwSettingsBtn{top:calc(112px + var(--bw-safe-t))!important}
 }
 html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:none!important}
+/* lobby goals panel: never taller than the (short) landscape screen */
+html.is-mobile #bwGoals{max-height:calc(100dvh - 20px);overflow-y:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch}
 </style>
 </head>
 <body>
@@ -1305,17 +1328,18 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
 <div id="touchControls" style="display:none;">
   <div id="joystick"><div id="joystickKnob"></div></div>
   <div id="lookPad"></div>
-  <button id="btnShop" class="tbtn">SHOP</button>
+  <button id="btnShop" class="tbtn" aria-label="Shop" title="Shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg></button>
   <div id="touchActions">
-    <button id="btnJump" class="tbtn">JUMP</button>
-    <button id="btnAtkL" class="tbtn tbtn-atk">ATTACK</button>
+    <button id="btnJump" class="tbtn" aria-label="Jump" title="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6"/><path d="m6 11 6-6 6 6"/><path d="M5 22h14"/></svg></button>
+    <button id="btnAtkL" class="tbtn tbtn-atk" aria-label="Attack" title="Attack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 17 7"/><path d="M13 4l7 7-4 1-4-4 1-4Z"/><path d="m6 14 4 4"/><path d="M3 21l3-3"/></svg></button>
   </div>
-  <button id="btnPlace" class="tbtn">PLACE</button>
-  <button id="btnCrouch" class="tbtn">CROUCH</button>
+  <button id="btnPlace" class="tbtn" aria-label="Place block" title="Place block (hold to bridge)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/></svg></button>
+  <button id="btnCrouch" class="tbtn" aria-label="Crouch" title="Crouch" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m6 10 6 6 6-6"/><path d="M5 21h14"/></svg></button>
+  <button id="btnAutoBridge" class="tbtn" aria-label="Auto-bridge assist" title="Auto-bridge assist (tap to toggle, then hold Place while moving)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h5v-4h5v-4h5V8h3"/><path d="m15 3 3 3-3 3"/><path d="M3 20v-3M8 16v-3M13 12V9"/></svg></button>
   <!-- v1.7.2 admin-only fly (hidden for normal players) -->
-  <button id="btnFly" class="tbtn">🕊 FLY</button>
-  <button id="btnFlyUp" class="tbtn">⬆ UP</button>
-  <button id="btnFlyDown" class="tbtn">⬇ DOWN</button>
+  <button id="btnFly" class="tbtn" aria-label="Toggle fly" title="Toggle fly" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-6 0-12 5-14 13l-2 3 3-2C15 16 20 10 20 4Z"/><path d="M6 17C9 12 13 8 18 6"/></svg></button>
+  <button id="btnFlyUp" class="tbtn" aria-label="Fly up" title="Fly up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7"/><path d="m5 21 7-7 7 7"/></svg></button>
+  <button id="btnFlyDown" class="tbtn" aria-label="Fly down" title="Fly down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 7 7 7-7"/><path d="m5 9 7 7 7-7"/></svg></button>
 </div>
 <div id="bwFlyChip">🕊 ADMIN FLY ON · Space up · Shift down · F off</div>
 
@@ -1370,7 +1394,7 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.8.1 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.8.2 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1385,6 +1409,10 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
       <!-- Main Action Buttons -->
       <div class="home-card" id="multiplayerCard">
         <div class="section-title">MULTIPLAYER</div>
+        <button id="quickPlayBtn" class="btn btn-primary" style="width:100%;margin-bottom:12px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/></svg>
+          QUICK PLAY — FIND A MATCH
+        </button>
         <div class="btn-row" style="gap: 12px;">
           <button id="createLobbyBtn" class="btn btn-primary" style="flex: 1;">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -1402,10 +1430,19 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
         <div class="section-title">SOLO</div>
         <button id="localPlayBtn" class="btn btn-ghost" style="width: 100%;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-          PRACTICE VS BOT (Offline)
+          PLAY VS BOT
         </button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:12px;color:#cbd5e1;">
+          <label for="botDifficultySelect">Bot difficulty</label>
+          <select id="botDifficultySelect" aria-label="Bot difficulty"
+            style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:7px 10px;font-weight:700;">
+            <option value="easy">Easy</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
         <div style="margin-top: 10px; font-size: 11px; color: #64748b; text-align: center;">
-          No connection required • Good for learning mechanics
+          Bot matches pay 25% coins/XP and don't count as wins — real players pay full.
         </div>
       </div>
 
@@ -1445,8 +1482,12 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.8.1</div>
+        <div class="section-title">📰 NEWS — V1.8.2</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>⚡ <b>Quick Play:</b> one tap finds a match — no player in 25s and a bot match starts automatically.</li>
+          <li>🤖 <b>Smarter bots:</b> they defend their bed, build walls, bridge and attack — Easy / Normal / Hard.</li>
+          <li>📱 <b>Mobile controls:</b> icon buttons, auto-bridge assist button, and drag buttons anywhere with Customize buttons in Settings.</li>
+          <li>🎁 <b>Daily reward + goals:</b> claim coins daily in the lobby, track your next skin and Top Players.</li>
           <li>🛏️ <b>New name:</b> the game is now just <b>Bed Wars</b> everywhere.</li>
           <li>🚀 <b>Lag fix:</b> lobby moved far from the match map, match map only renders in a match and lobby only in the lobby, fewer particles/shadows on mobile.</li>
           <li>🏆 <b>Auto-win:</b> if your opponent leaves mid-match, wait a few seconds and you win automatically.</li>
@@ -1705,6 +1746,21 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
   </div>
 </div>
 
+<!-- QUICK PLAY queue: waiting state, player count, cancel, bot fallback -->
+<div id="bwQueue" style="display:none;position:fixed;inset:0;z-index:99994;background:rgba(5,8,16,0.72);align-items:center;justify-content:center;padding:18px;box-sizing:border-box">
+  <div style="width:min(420px,100%);background:#111827;border:1px solid #334155;border-radius:12px;padding:28px 24px;text-align:center">
+    <h2 id="bwQueueTitle" style="margin:0;font-size:28px;letter-spacing:1px;color:#f8fafc">FINDING A MATCH…</h2>
+    <div id="bwQueueSub" style="margin-top:10px;font-size:14px;color:#cbd5e1">Waiting for another player to join.</div>
+    <div style="display:flex;justify-content:center;gap:18px;margin:20px 0;font-family:monospace">
+      <div><div id="bwQueueCount" style="font-size:30px;font-weight:900;color:#60a5fa">1/2</div><div style="font-size:11px;color:#94a3b8">PLAYERS</div></div>
+      <div><div id="bwQueueTime" style="font-size:30px;font-weight:900;color:#f8fafc">0s</div><div style="font-size:11px;color:#94a3b8">WAITING</div></div>
+    </div>
+    <div id="bwQueueHint" style="font-size:12px;color:#94a3b8;margin-bottom:16px">No player in 25s? The bot match starts automatically.</div>
+    <button id="bwQueueBotBtn" style="width:100%;padding:15px;font-size:15px;font-weight:900;border:0;border-radius:10px;background:#b91c1c;color:#fff;cursor:pointer">PLAY VS BOT NOW</button>
+    <button id="bwQueueCancelBtn" style="width:100%;margin-top:10px;padding:14px;font-size:15px;font-weight:900;border:1px solid #475569;border-radius:10px;background:#1f2937;color:#f8fafc;cursor:pointer">CANCEL</button>
+  </div>
+</div>
+
 <!-- v1.7.3 END SCREEN: match end NEVER goes to the webpage/hub overlay.
      REMATCH restarts the same mode, RETURN TO LOBBY goes to Lobby Island. -->
 <div id="bwEndScreen" style="display:none;position:fixed;inset:0;z-index:99995;background:rgba(5,8,16,0.72);align-items:center;justify-content:center;padding:18px;box-sizing:border-box">
@@ -1892,8 +1948,8 @@ function connectWebSocket() {
         showToast('🔄 Rejoining your room ' + myRoomCode + '...');
       } else if (pendingRoomAction) {
         const a = pendingRoomAction; pendingRoomAction = null; clearTimeout(window.__pendingRoomTimer);
-        showToast('🌐 Online! ' + (a === 'create' ? 'Creating your room...' : 'Joining room...'));
-        setTimeout(() => a === 'create' ? createRoom() : joinRoom(), 350);
+        showToast('🌐 Online! ' + (a === 'create' ? 'Creating your room...' : a === 'quick' ? 'Finding a match...' : 'Joining room...'));
+        setTimeout(() => a === 'create' ? createRoom() : a === 'quick' ? quickPlay() : joinRoom(), 350);
       }
     };
     sock.onmessage = (event) => {
@@ -4935,6 +4991,8 @@ document.addEventListener('keydown', e => {
   // focused UI button (which also stole the jump).
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   keys[e.code] = true;
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat &&
+      bwCtrlSettings().crouchMode === 'toggle') player.__crouchToggle = !player.__crouchToggle;
 
   // Double-tap W to sprint
   if (e.code === 'KeyW' && !e.repeat) {
@@ -5025,7 +5083,29 @@ document.addEventListener('keydown', e => {
 // ---------------- MOBILE TOUCH CONTROLS ----------------
 // Joystick drives movement; right-side look pad drives yaw/pitch; buttons
 // mirror the keyboard (jump/sprint/sneak/attack/shop). Only active on touch.
-const mobileInput = { x: 0, z: 0, jump: false, sprint: false, sneak: false, lookX: 0, lookY: 0, flyUp: false, flyDown: false };
+const mobileInput = { x: 0, z: 0, jump: false, sprint: false, sneak: false, sneakToggle: false, place: false, lookX: 0, lookY: 0, flyUp: false, flyDown: false };
+// Control modes live in the QoL settings store (bwQol). Defaults match the
+// old behaviour exactly: hold-to-bunny-hop jump, hold-to-crouch, no assist.
+let _bwCtrlCache = null, _bwCtrlAt = 0;
+function bwCtrlSettings() {
+  const now = performance.now();
+  if (_bwCtrlCache && now - _bwCtrlAt < 250) return _bwCtrlCache;
+  let q = {};
+  try { q = JSON.parse(localStorage.getItem('bwQol') || '{}'); } catch (e) {}
+  _bwCtrlCache = {
+    jumpMode: q.jumpMode === 'tap' ? 'tap' : 'hold',
+    crouchMode: q.crouchMode === 'toggle' ? 'toggle' : 'hold',
+    autoBridge: q.autoBridge === true
+  };
+  _bwCtrlAt = now;
+  return _bwCtrlCache;
+}
+window.bwSyncCrouchBtn = function () {
+  const b = document.getElementById('btnCrouch'); if (!b) return;
+  const on = bwCtrlSettings().crouchMode === 'toggle' ? mobileInput.sneakToggle : mobileInput.sneak;
+  b.classList.toggle('on', !!on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+};
 
 function setupMobileControls() {
   if (!isMobile) return;
@@ -5090,14 +5170,19 @@ function setupMobileControls() {
     el.addEventListener('touchstart', e => { e.preventDefault();
       if (key === 'jump') mobileInput.jump = true;
       else if (key === 'attack') { doMobileAttack(); }
-      else if (key === 'place') { doMobilePlace(); }
+      else if (key === 'place') { mobileInput.place = true; doMobilePlace(); }
+      else if (key === 'sneak') {
+        if (bwCtrlSettings().crouchMode === 'toggle') mobileInput.sneakToggle = !mobileInput.sneakToggle;
+        else mobileInput.sneak = true;
+        window.bwSyncCrouchBtn();
+      }
       else if (key === 'shop') { toggleShop(true); }
       else if (key === 'fly') { window.bwToggleFly(); }
       else if (key === 'flyUp') mobileInput.flyUp = true;
       else if (key === 'flyDown') mobileInput.flyDown = true;
       else mobileInput[key] = true;
     }, { passive: false });
-    const end = () => { if (key === 'flyUp') mobileInput.flyUp = false; else if (key === 'flyDown') mobileInput.flyDown = false; else if (key === 'jump') mobileInput.jump = false; else if (key === 'attack') { window.__atkHeld = false; window.__holdMineChain = false; isMining = false; } else if (hold !== false) mobileInput[key] = false; };
+    const end = () => { if (key === 'flyUp') mobileInput.flyUp = false; else if (key === 'flyDown') mobileInput.flyDown = false; else if (key === 'jump') mobileInput.jump = false; else if (key === 'place') mobileInput.place = false; else if (key === 'sneak') { if (bwCtrlSettings().crouchMode !== 'toggle') mobileInput.sneak = false; window.bwSyncCrouchBtn(); } else if (key === 'attack') { window.__atkHeld = false; window.__holdMineChain = false; isMining = false; } else if (hold !== false) mobileInput[key] = false; };
     el.addEventListener('touchend', e => { e.preventDefault(); end(); }, { passive: false });
     // a cancelled touch never fires touchend; without this a held button sticks on
     el.addEventListener('touchcancel', end);
@@ -5121,7 +5206,9 @@ function doMobilePlace() {
     if (startBowDraw(mSlot.util)) { bowDraw.t = 0.75; releaseBowDraw(); } // tap = 3/4 charge shot
     return;
   }
-  tryPlaceOrInteract();
+  // Auto-bridge assist (mobile, opt-in): holding PLACE scaffolds under the
+  // player instead of raycast-placing, so one hold never places twice.
+  if (!(bwCtrlSettings().autoBridge && mSlot && mSlot.type === 'block')) tryPlaceOrInteract();
   // PC clears this on right-mouse-up; a tap has no up event the game sees.
   if (player.isBlocking) setTimeout(() => { player.isBlocking = false; }, 250);
 }
@@ -5154,6 +5241,8 @@ window.addEventListener('blur', () => {
   window.__atkHeld = false;
   window.__holdMineChain = false;
   isMining = false;
+  mobileInput.place = false; mobileInput.jump = false; mobileInput.sneak = false;
+  if (window.bwSyncCrouchBtn) window.bwSyncCrouchBtn();
   player.isBlocking = false;
   if (typeof cancelBowDraw === 'function') cancelBowDraw();
 });
@@ -5865,6 +5954,56 @@ function updateUtility(dt) {
 }
 window.__bwUtil = { useUtilityItem, updateUtility, projectiles, activeTnts, bowChargePower, startBowDraw, releaseBowDraw, cancelBowDraw, buildTntModel, buildBowModel, buildArrowModel, setBowDraw };
 
+// One placement path for manual + assist: same inventory cost, same
+// collision/bed checks, same PLACE_BLOCK message to the server.
+function placeBlockCell(gx, gy, gz, slot) {
+  if (!slot || slot.type !== 'block' || slot.count <= 0) return false;
+  const pBox = getAABB(player.pos, player.isSneaking);
+  if (gx >= Math.floor(pBox.minX) && gx <= Math.floor(pBox.maxX) &&
+      gy >= Math.floor(pBox.minY) && gy <= Math.floor(pBox.maxY) &&
+      gz >= Math.floor(pBox.minZ) && gz <= Math.floor(pBox.maxZ)) return false;
+  if (isBedOccupiedCell(gx, gy, gz)) return false;
+  if (getBlock(gx, gy, gz) !== BlockType.AIR) return false;
+  setBlock(gx, gy, gz, slot.blockType, false);
+  sfx.playPlace();
+  player.placeTimer = 0.14;
+  player.swingTimer = Math.max(player.swingTimer || 0, 0.2);
+  slot.count--;
+  if (slot.count <= 0) player.inventory[player.selectedSlot] = null;
+  updateInHandItem();
+  updateHUD();
+  if (isMultiplayer && wsConnected) sendGameAction('PLACE_BLOCK', { gx, gy, gz, blockType: slot.blockType });
+  return true;
+}
+
+// Mobile bridging assist. Touch-only by construction: it reads mobileInput,
+// which only touch handlers set, and is gated on isMobile (coarse pointer).
+// Fairness caps: default OFF, opt-in in Settings, only while PLACE is held
+// and the player is actually moving, one block per 220ms (slower than the
+// PC hold-place repeat of 180ms), only into the empty cell ahead-below the
+// feet, and every block is paid from the selected hotbar slot.
+let _bwBridgeCd = 0, _bwPlaceRepeatCd = 0;
+function bwMobilePlaceTick(dt, inputLen, flyActive) {
+  _bwBridgeCd = Math.max(0, _bwBridgeCd - dt);
+  _bwPlaceRepeatCd = Math.max(0, _bwPlaceRepeatCd - dt);
+  if (!isMobile || !mobileInput.place || player.dead || !gameRunning || shopOpen || flyActive) return;
+  const slot = player.inventory[player.selectedSlot];
+  if (!slot || slot.type !== 'block' || slot.count <= 0) return;
+  if (!bwCtrlSettings().autoBridge) {
+    // Assist off: holding PLACE repeats manual placement at the PC rate.
+    if (_bwPlaceRepeatCd <= 0) { _bwPlaceRepeatCd = 0.18; tryPlaceOrInteract(); }
+    return;
+  }
+  if (_bwBridgeCd > 0 || inputLen < 0.3) return;
+  if (!player.onGround && (player.__coyote || 0) <= 0) return;
+  const dir = player.__moveDir;
+  if (!dir || Math.hypot(dir.x, dir.z) < 0.1) return;
+  const gx = Math.floor(player.pos.x + dir.x * 0.9);
+  const gz = Math.floor(player.pos.z + dir.z * 0.9);
+  const gy = Math.floor(player.pos.y - 0.2); // cell the feet stand on
+  if (placeBlockCell(gx, gy, gz, slot)) _bwBridgeCd = 0.22;
+}
+
 function tryPlaceOrInteract() {
   const hit = getRaycastHit();
   if (shopkeeperMesh && hit && entityHit(shopkeeperMesh, hit)) {
@@ -5908,29 +6047,7 @@ function tryPlaceOrInteract() {
       gx = Math.floor(placePos.x); gy = Math.floor(placePos.y); gz = Math.floor(placePos.z);
     }
 
-    // Cannot place inside player bounding box
-    const pBox = getAABB(player.pos, player.isSneaking);
-    if (gx >= Math.floor(pBox.minX) && gx <= Math.floor(pBox.maxX) &&
-        gy >= Math.floor(pBox.minY) && gy <= Math.floor(pBox.maxY) &&
-        gz >= Math.floor(pBox.minZ) && gz <= Math.floor(pBox.maxZ)) {
-      return;
-    }
-
-    if (isBedOccupiedCell(gx, gy, gz)) return; // cannot place inside a bed
-    if (getBlock(gx, gy, gz) === BlockType.AIR) {
-      setBlock(gx, gy, gz, slot.blockType, false);
-      sfx.playPlace();
-      player.placeTimer = 0.14;
-      slot.count--;
-      if (slot.count <= 0) player.inventory[player.selectedSlot] = null;
-      updateInHandItem();
-      updateHUD();
-
-      // Send block placement to server in multiplayer
-      if (isMultiplayer && wsConnected) {
-        sendGameAction('PLACE_BLOCK', { gx, gy, gz, blockType: slot.blockType });
-      }
-    }
+    placeBlockCell(gx, gy, gz, slot);
   }
 }
 
@@ -6186,13 +6303,15 @@ function updatePlayer(dt) {
 
   // Sneak & Sprint flags — resolved once per frame, before the speed is picked.
   // While flying Shift means DOWN, not sneak.
+  const ctrl = bwCtrlSettings();
+  if (player.dead) { mobileInput.sneakToggle = false; player.__crouchToggle = false; }
   if (isMobile) {
-    player.isSneaking = !flyActive && mobileInput.sneak;
+    player.isSneaking = !flyActive && (ctrl.crouchMode === 'toggle' ? mobileInput.sneakToggle : mobileInput.sneak);
     player.isSprinting = mobileInput.sprint && movingForward && !player.isSneaking;
   } else {
     // A long hold on W also sprints, so a missed double-tap can never leave you stuck at walk speed
     wHeldTime = keys['KeyW'] ? (wHeldTime + dt) : 0;
-    player.isSneaking = !flyActive && (keys['ShiftLeft'] || keys['ShiftRight']);
+    player.isSneaking = !flyActive && (ctrl.crouchMode === 'toggle' ? !!player.__crouchToggle : (keys['ShiftLeft'] || keys['ShiftRight']));
     player.isSprinting = (keys['ControlLeft'] || keys['ControlRight'] || sprintTap || wHeldTime > 0.75) &&
       movingForward && !player.isSneaking && !player.isBlocking;
   }
@@ -6242,13 +6361,17 @@ function updatePlayer(dt) {
   // Jump: HOLDING Space bunny-hops — rejump the frame after landing, loop
   // until released. Buffer (0.13s) + coyote (0.11s) kept; coyote is zeroed
   // on jump and only refills while grounded, so holding can never double-jump.
-  const jumpHeld = !!keys['Space'] || (isMobile && mobileInput.jump);
+  const jumpRawHeld = !!keys['Space'] || (isMobile && mobileInput.jump);
+  // Tap mode: only the press edge counts, so holding never bunny-hops.
+  // Hold mode (default): unchanged continuous jump while held.
+  const jumpHeld = ctrl.jumpMode === 'tap' ? (jumpRawHeld && !player.__jumpRawPrev) : jumpRawHeld;
+  player.__jumpRawPrev = jumpRawHeld;
   if (flyActive) {
     // Smooth vertical: Space / UP button rises, Shift / DOWN button sinks,
     // hover otherwise. No gravity, no jump, no fall damage while flying.
-    const flyUp = jumpHeld || (isMobile && mobileInput.flyUp);
+    const flyUp = jumpRawHeld || (isMobile && mobileInput.flyUp);
     const flyDown = keys['ShiftLeft'] || keys['ShiftRight'] ||
-      (isMobile && (mobileInput.flyDown || mobileInput.sneak));
+      (isMobile && (mobileInput.flyDown || mobileInput.sneak || mobileInput.sneakToggle));
     const targetVy = (flyUp ? 8 : 0) - (flyDown ? 8 : 0);
     player.vel.y += (targetVy - player.vel.y) * (1 - Math.exp(-10 * dt));
     player.__jumpBuffer = 0; player.__coyote = 0;
@@ -6277,7 +6400,7 @@ function updatePlayer(dt) {
   // Gravity (heavier fall + jump-cut only when Space released early;
   // while held for bunny-hop every jump is full height)
   if (!flyActive) {
-    const jumpCut = !jumpHeld && player.vel.y > 2.5;
+    const jumpCut = !jumpRawHeld && player.vel.y > 2.5;
     player.vel.y -= GRAVITY * (player.vel.y < 0 ? 1.35 : (jumpCut ? 2.1 : 1)) * dt;
     player.__fallSpeed = player.onGround ? 0 : Math.max(0, -player.vel.y);
     if (!player.onGround && player.vel.y < 0) player.__fallPeakY = Math.max(player.__fallPeakY ?? player.pos.y, player.pos.y);
@@ -6289,6 +6412,7 @@ function updatePlayer(dt) {
   const dy = player.vel.y * dt;
   const dz = player.vel.z * dt;
   moveEntityMinecraft(player, dx, dy, dz, player.isSneaking);
+  bwMobilePlaceTick(dt, inputLen, flyActive);
 
   // Void check
   if (player.pos.y < VOID_Y) {
@@ -6671,6 +6795,42 @@ function respawnPlayer() {
    0.18s later only if still in range, with hit-direction arc for player. */
 const BOT_HOME = { gen: [-8.5, -52.5], shop: [9.5, -56.5], bed: [0.5, -63.5], spawn: [0.5, -58.5] };
 const BOT_TARGET = { bed: [0.5, 63.5], gen: [-8.5, 52.5] };
+/* BOT BRAIN v2 (Aniz 2026-12-28: bots felt slow/dumb). Priority rules,
+   re-decided on a fast tick (difficulty = reaction time), movement stays
+   continuous. Speeds sit between player walk 4.8 and sprint 6.8 — brisk,
+   never superhuman. Pure decision fn is exposed for headless tests. */
+const BOT_DIFFICULTY = {
+  easy:   { react: 0.45, speed: 4.3, dmg: 0.65, swingCd: 1.05, defendR: 12, bridgeRate: 0.34 },
+  normal: { react: 0.22, speed: 5.0, dmg: 0.85, swingCd: 0.82, defendR: 16, bridgeRate: 0.24 },
+  hard:   { react: 0.10, speed: 5.6, dmg: 1.0,  swingCd: 0.66, defendR: 20, bridgeRate: 0.17 }
+};
+function botDifficulty() {
+  try {
+    const s = JSON.parse(localStorage.getItem('bwQol') || '{}');
+    if (BOT_DIFFICULTY[s.botDifficulty]) return s.botDifficulty;
+  } catch (e) {}
+  return 'normal';
+}
+function botDecide(c) {
+  // c: {hp, bedAlive, enemyBedAlive, playerDead, distP, distOwnBed,
+  //     playerNearOwnBed, playerAtBotBase, distEnemyBed, geared,
+  //     needsShop, atBase, fortified, blocks, state}
+  if (c.bedAlive && !c.playerDead && c.playerNearOwnBed && c.hp > 35)
+    return c.distP < 7 ? 'FIGHT' : 'DEFEND';            // 1. intruder at bed
+  if (c.bedAlive && !c.fortified && c.atBase && c.blocks >= 6 && !c.playerAtBotBase)
+    return 'FORTIFY';                                    // 2. wall own bed early
+  if (c.hp <= 64 && c.distP < 12 && c.bedAlive) return 'RETREAT'; // 3. low HP heal
+  if (c.state === 'RETREAT' && c.hp < 150 && c.distP < 16) return 'RETREAT';
+  if (c.enemyBedAlive && c.distEnemyBed < 5.5 &&
+      (c.playerDead || c.distP > 7)) return 'ATTACK_BED'; // 4. exposed bed, no defender
+  if (!c.playerDead && c.distP < 9 &&
+      (c.playerAtBotBase || c.distP < 6.5 || c.state === 'FIGHT' ||
+       c.distEnemyBed < 14)) return 'FIGHT';             // 5. fight with purpose
+  if (c.atBase && c.needsShop) return 'SHOP';            // 6. gear up at base
+  if (c.atBase && !c.geared) return 'GATHER';            // 7. collect resources
+  return 'BRIDGE';                                       // 8. push mid/enemy
+}
+window.__bwBotBrain = { decide: botDecide, difficulty: BOT_DIFFICULTY };
 function botShop() {
   // Buy in priority order, one purchase per shop visit tick.
   const buy = (cond, fn) => { if (cond) { fn(); return true; } return false; };
@@ -6703,13 +6863,15 @@ function updateBot(dt) {
   }
   bot.stateTimer += dt;
   if (bot.attackCooldown > 0) bot.attackCooldown -= dt;
-  const diff = Math.min(3, 1 + gameTime / 100);            // difficulty ramps over time
+  const diff = Math.min(3, 1 + gameTime / 100);            // ramp within chosen difficulty
   bot.__diff = diff;
-  const speed = 3.7 + diff * 0.45;                          // 4.15 -> 5.05
+  const bp = BOT_DIFFICULTY[botDifficulty()];
+  bot.__bp = bp;
+  const speed = bp.speed + Math.min(0.5, gameTime / 600);  // brisk, below player sprint
   const distP = bot.pos.distanceTo(player.pos);
   const distOwnBed = Math.hypot(bot.pos.x - BOT_HOME.bed[0], bot.pos.z - BOT_HOME.bed[1]);
   const playerAtBotBase = !player.dead && player.pos.z < -38;
-  const playerNearBotBed = !player.dead && Math.hypot(player.pos.x - BOT_HOME.bed[0], player.pos.z - BOT_HOME.bed[1]) < 14;
+  const playerNearBotBed = !player.dead && Math.hypot(player.pos.x - BOT_HOME.bed[0], player.pos.z - BOT_HOME.bed[1]) < bp.defendR;
 
   /* ---- pending telegraphed hit lands ---- */
   if (bot.__pendingHit != null) {
@@ -6717,7 +6879,7 @@ function updateBot(dt) {
     if (bot.__pendingHit <= 0) {
       bot.__pendingHit = null;
       if (!player.dead && distP < 2.9) {                    // dodgeable: step out and it whiffs
-        let dmg = Math.round(swordDamage(bot.swordTier, 0) * 0.8); // bot hits at 80% of player sword strength
+        let dmg = Math.round(swordDamage(bot.swordTier, 0) * bp.dmg); // difficulty-scaled
         let finalDmg = Math.max(1, Math.round(dmg * (1 - bwArmourReduction(player)) * (0.9 + diff * 0.07)));
         if (player.isBlocking) finalDmg = Math.max(1, Math.round(finalDmg * 0.6));
         player.hp -= finalDmg; markCombat(); player.hitRecoil = 0.16;
@@ -6746,16 +6908,21 @@ function updateBot(dt) {
     projectiles.push({ kind: 'bot_fireball', mesh: fb, vel: dir.multiplyScalar(20), life: 5 });
     showToast('🔥 Bot threw a fireball — MOVE!');
   }
-  /* ---- choose state ---- */
+  /* ---- choose state: priority brain on a fast reaction tick ---- */
   const geared = bot.swordTier >= 2 && bot.blocksInBag >= 16;
-  if (bot.hp <= 64 && distP < 12 && bot.bedAlive) bot.state = 'RETREAT';
-  else if (playerNearBotBed && bot.bedAlive && distOwnBed > 6) bot.state = 'DEFEND';
-  else if (!player.dead && distP < 9 && (bot.state === 'FIGHT' || distP < 6.5 || playerAtBotBase)) bot.state = 'FIGHT';
-  else if (bot.state === 'RETREAT' && bot.hp < 150) { /* keep retreating/healing */ }
-  else if (botNeedsShop() && bot.pos.z < -38) bot.state = 'SHOP';
-  else if (!geared && bot.stateTimer < 26 && bot.pos.z < -38) bot.state = 'GATHER';
-  else if (Math.hypot(bot.pos.x - BOT_TARGET.bed[0], bot.pos.z - BOT_TARGET.bed[1]) < 5.5 && player.bedAlive) bot.state = 'ATTACK_BED';
-  else bot.state = 'BRIDGE';
+  bot.__decideCd = (bot.__decideCd || 0) - dt;
+  if (bot.__decideCd <= 0) {
+    bot.__decideCd = bp.react;
+    const next = botDecide({
+      hp: bot.hp, bedAlive: bot.bedAlive, enemyBedAlive: player.bedAlive,
+      playerDead: player.dead, distP, distOwnBed,
+      playerNearOwnBed: playerNearBotBed, playerAtBotBase,
+      distEnemyBed: Math.hypot(bot.pos.x - BOT_TARGET.bed[0], bot.pos.z - BOT_TARGET.bed[1]),
+      geared, needsShop: botNeedsShop(), atBase: bot.pos.z < -38,
+      fortified: !!bot.__fortified, blocks: bot.blocksInBag, state: bot.state
+    });
+    if (next !== bot.state) { bot.state = next; bot.stateTimer = 0; }
+  }
 
   let tx = BOT_HOME.gen[0], tz = BOT_HOME.gen[1], moveSpeed = speed, faceTarget = null;
   bot.__heldSlot = { type: 'weapon', name: 'Sword' };
@@ -6765,15 +6932,31 @@ function updateBot(dt) {
     let best = null, bd = 14;
     resourceDrops.forEach(d => { const dd = bot.pos.distanceTo(d.mesh.position); if (dd < bd) { bd = dd; best = d; } });
     if (best) { tx = best.mesh.position.x; tz = best.mesh.position.z; }
-    if (bot.iron >= 24 && bot.blocksInBag < 32) { bot.iron -= 4; bot.blocksInBag += 16; }
+    if (bot.iron >= 8 && bot.blocksInBag < 32) { bot.iron -= 4; bot.blocksInBag += 16; }
   } else if (bot.state === 'SHOP') {
     tx = BOT_HOME.shop[0]; tz = BOT_HOME.shop[1];
     if (Math.hypot(bot.pos.x - tx, bot.pos.z - tz) < 2.2) { botShop(); if (!botNeedsShop()) bot.state = 'BRIDGE'; }
+  } else if (bot.state === 'FORTIFY') {
+    // Early-game bed defence: ring of wool around own bed + cap, one block
+    // per bridge-rate tick so it reads as building, not spawning.
+    tx = BOT_HOME.bed[0]; tz = BOT_HOME.bed[1] + 3.2;
+    bot.__heldSlot = { type: 'block', name: 'Wool', blockType: BlockType.RED_WOOL };
+    const ring = [[-1,1,-65],[0,1,-65],[1,1,-65],[-1,1,-64],[1,1,-64],
+                  [-1,1,-63],[0,1,-63],[1,1,-63],[0,2,-64]];
+    bot.__fortCd = (bot.__fortCd || 0) - dt;
+    if (distOwnBed < 7 && bot.__fortCd <= 0) {
+      bot.__fortCd = bp.bridgeRate;
+      const cell = ring.find(([x, y, z]) => getBlock(x, y, z) === BlockType.AIR);
+      if (!cell || bot.blocksInBag <= 0) bot.__fortified = true;
+      else { setBlock(cell[0], cell[1], cell[2], BlockType.RED_WOOL, false);
+        bot.blocksInBag--; bot.__placeAnim = 0.22; }
+    }
+    if (bot.blocksInBag <= 0) bot.__fortified = true;
   } else if (bot.state === 'DEFEND') {
     tx = player.pos.x; tz = player.pos.z; faceTarget = player.pos;
     // wall off own bed once when threatened
     if (!bot.__bedWalled && bot.blocksInBag >= 6 && distOwnBed < 8) {
-      bot.__bedWalled = true;
+      bot.__bedWalled = true; bot.__fortified = true;
       [[-1, 1], [0, 1], [1, 1], [-1, 0], [1, 0]].forEach(([ox, oz]) => {
         if (getBlock(ox, 1, -64 + oz) === BlockType.AIR) { setBlock(ox, 1, -64 + oz, BlockType.RED_WOOL, false); bot.blocksInBag--; }
       });
@@ -6802,19 +6985,36 @@ function updateBot(dt) {
     else { tx = BOT_TARGET.bed[0]; tz = BOT_TARGET.bed[1]; }
     bot.__heldSlot = { type: 'block', name: 'Wool', blockType: BlockType.RED_WOOL };
     // bridge only the block under/ahead on the lane — never random scatter
-    const aheadZ = bot.pos.z + Math.sign(tz - bot.pos.z || 1) * 0.9;
+    const aheadZ = bot.pos.z + Math.sign(tz - bot.pos.z || 1) * 1.15;
     const gx = Math.floor(0.5), gy = Math.floor(bot.pos.y - 0.2), gz = Math.floor(aheadZ);
-    if (Math.abs(bot.pos.x - 0.5) < 1.6 && getBlock(gx, gy, gz) === BlockType.AIR && bot.blocksInBag > 0) {
+    bot.__bridgeCd = (bot.__bridgeCd || 0) - dt;
+    if (bot.__bridgeCd <= 0 && Math.abs(bot.pos.x - 0.5) < 1.6 &&
+        getBlock(gx, gy, gz) === BlockType.AIR && bot.blocksInBag > 0) {
+      bot.__bridgeCd = bp.bridgeRate; // capped: average-player bridging pace
       setBlock(gx, gy, gz, BlockType.RED_WOOL, false); bot.blocksInBag--;
       bot.__placeAnim = 0.22;
     }
+    moveSpeed = speed * 1.12; // bridging push, still under player sprint
     if (bot.blocksInBag <= 0 && bot.pos.z < 0) bot.state = 'GATHER';
   } else if (bot.state === 'ATTACK_BED') {
     tx = BOT_TARGET.bed[0]; tz = BOT_TARGET.bed[1] - 2.2;
     faceTarget = new THREE.Vector3(BOT_TARGET.bed[0], 1.4, BOT_TARGET.bed[1]);
     bot.__heldSlot = bot.__pick ? { type: 'tool', name: 'Pickaxe', toolType: 'pickaxe', tier: bot.__pick }
                                  : { type: 'weapon', name: 'Sword' };
-    if (player.bedAlive && bot.attackCooldown <= 0 && Math.hypot(bot.pos.x - tx, bot.pos.z - tz) < 2.6) {
+    // Defence first: mine wool/blocks ringing the bed before bed hits,
+    // one block per swing — a walled bed actually buys the player time.
+    const defence = [[-1,1,63],[0,1,63],[1,1,63],[-1,1,64],[1,1,64],
+                     [-1,1,65],[0,1,65],[1,1,65],[0,2,64]]
+      .find(([x, y, z]) => getBlock(x, y, z) !== BlockType.AIR);
+    if (player.bedAlive && defence && bot.attackCooldown <= 0 &&
+        Math.hypot(bot.pos.x - tx, bot.pos.z - tz) < 3.4) {
+      bot.attackCooldown = 0.7; bot.swingTimer = 0.3;
+      setBlock(defence[0], defence[1], defence[2], BlockType.AIR, false);
+      spawnBreakParticles(new THREE.Vector3(defence[0] + 0.5, defence[1] + 0.5, defence[2] + 0.5), 0x3b82f6, 10);
+      sfx.playSwing();
+      if (!bot.__defenceWarned) { bot.__defenceWarned = true;
+        showToast('⚠️ ENEMY IS BREAKING YOUR BED DEFENCE! ⚠️'); }
+    } else if (player.bedAlive && bot.attackCooldown <= 0 && Math.hypot(bot.pos.x - tx, bot.pos.z - tz) < 2.6) {
       bot.attackCooldown = 0.85; bot.swingTimer = 0.3;
       bot.__swingCombo = ((bot.__swingCombo || 0) + 1) % 3;
       sfx.playSwing();
@@ -6854,7 +7054,7 @@ function updateBot(dt) {
     }
     // telegraphed combo swing
     if (!player.dead && d < 2.75 && bot.attackCooldown <= 0 && bot.__pendingHit == null) {
-      bot.attackCooldown = Math.max(0.55, 0.95 - diff * 0.13);
+      bot.attackCooldown = Math.max(0.5, bp.swingCd - diff * 0.05);
       bot.swingTimer = 0.3; bot.__swingCombo = ((bot.__swingCombo || 0) + 1) % 3;
       bot.__pendingHit = 0.18;                              // windup: see it, dodge it
       sfx.playSwing();
@@ -7616,6 +7816,69 @@ function ensureOnlineForRooms(action) {
   setTimeout(connectWebSocket, 250);
   return false;
 }
+/* ---- QUICK PLAY queue (matchmaking + bot fallback) ---- */
+const BW_QUEUE_BOT_AFTER_SEC = 25;
+let bwQueue = { active: false, startedAt: 0, timer: null, matched: false };
+function bwQueueEl(id) { return document.getElementById(id); }
+function bwQueueShow(matched) {
+  bwQueue.active = true; bwQueue.matched = !!matched;
+  if (!bwQueue.startedAt) bwQueue.startedAt = Date.now();
+  const el = bwQueueEl('bwQueue'); if (el) el.style.display = 'flex';
+  bwQueueRender();
+  clearInterval(bwQueue.timer);
+  bwQueue.timer = setInterval(bwQueueRender, 500);
+}
+function bwQueueRender() {
+  if (!bwQueue.active) return;
+  const waited = Math.floor((Date.now() - bwQueue.startedAt) / 1000);
+  const count = bwQueueEl('bwQueueCount'), time = bwQueueEl('bwQueueTime');
+  const title = bwQueueEl('bwQueueTitle'), sub = bwQueueEl('bwQueueSub');
+  if (count) count.textContent = (bwQueue.matched ? 2 : 1) + '/2';
+  if (time) time.textContent = waited + 's';
+  if (bwQueue.matched) {
+    if (title) title.textContent = 'MATCH FOUND!';
+    if (sub) sub.textContent = 'Opponent joined — match starting…';
+    return;
+  }
+  if (waited >= BW_QUEUE_BOT_AFTER_SEC) {
+    showToast('No player found — starting bot match. Quick Play again anytime!');
+    bwQueueBotFallback();
+  }
+}
+function bwQueueHide() {
+  bwQueue.active = false; bwQueue.startedAt = 0; bwQueue.matched = false;
+  clearInterval(bwQueue.timer); bwQueue.timer = null;
+  const el = bwQueueEl('bwQueue'); if (el) el.style.display = 'none';
+}
+function bwQueueLeaveRoom() {
+  if (wsConnected && myRoomCode) { try { sendWS('LEAVE_ROOM', { roomCode: myRoomCode }); } catch (e) {} }
+  myRoomCode = null; myPlayerId = null; myTeam = null; myRejoinToken = null;
+  isHost = false; isMultiplayer = false; lobbyPlayerList = [];
+}
+function bwQueueCancel() {
+  bwQueueHide(); bwQueueLeaveRoom();
+  showToast('Queue cancelled.');
+  if (typeof showMainHub === 'function') showMainHub();
+}
+function bwQueueBotFallback() {
+  bwQueueHide(); bwQueueLeaveRoom();
+  if (typeof window.startLocalGame === 'function') window.startLocalGame();
+  else startLocalGame();
+}
+function quickPlay() {
+  if (!bwRequireAccount()) return;
+  if (bwQueue.active) return;
+  if (myRoomCode && myPlayerId) { showToast('Already in a room — leave it first.'); return; }
+  if (!ensureOnlineForRooms('quick')) { bwQueueShow(false); return; }
+  if (!wsConnected || !ws) { showToast('Waiting for server connection...'); return; }
+  isMultiplayer = true;
+  bwQueueShow(false);
+  sendWS('QUICK_PLAY', { authToken: bwAuthToken() });
+}
+window.quickPlay = quickPlay;
+window.bwQueueCancel = bwQueueCancel;
+window.bwQueueBotFallback = bwQueueBotFallback;
+
 function createRoom() {
   if (!bwRequireAccount()) return;
   if (myRoomCode && myPlayerId) { showLobbyHub({ players: lobbyPlayerList }); return; } // already seated: double-click must not error-kick us to hub
@@ -7691,6 +7954,7 @@ function handleLobbyResponse(data) {
     myRejoinToken = data.rejoinToken || myRejoinToken;
     isHost = true;
     isMultiplayer = true;
+    if (data.public) { bwQueueShow(!!data.matched); return; } // queue UI, not friend lobby
     showLobbyHub(data);
   } else if (data.type === 'ROOM_JOINED') {
     myPlayerId = data.playerId;
@@ -7701,6 +7965,7 @@ function handleLobbyResponse(data) {
     currentMapTheme = data.mapTheme || 'amazon';
     isHost = false;
     isMultiplayer = true;
+    if (data.public) { bwQueueShow(true); showToast('Match found! Starting…'); return; }
     showLobbyHub(data);
   } else if (data.type === 'ROOM_REJOINED') {
     myPlayerId = data.playerId;
@@ -7941,6 +8206,7 @@ function startMultiplayerMatch() {
 
 // Handle GAME_STARTING from server
 function handleGameStarting(data) {
+  bwQueueHide();
   bwHideEndScreen(); // v1.7.3 rematch: guest end screen clears on host start
   if (window.__bwLobby && window.__bwLobby.leaveForMatch) window.__bwLobby.leaveForMatch();
   window.__bwMatchEnded = false;
@@ -8134,7 +8400,7 @@ function startLocalGame() {
   if (bot.marker) bot.marker.visible = true;
   bot.swordTier = 1; bot.armorTier = 0; bot.blocksInBag = 16; bot.iron = 0; bot.gold = 0;
   bot.diamond = 0; bot.emerald = 0; bot.state = 'GATHER'; bot.stateTimer = 0;
-  bot.__bedHits = 0; bot.__bedWalled = false; bot.__apples = 0; bot.__pick = 0; bot.__pendingHit = null;
+  bot.__bedHits = 0; bot.__bedWalled = false; bot.__fortified = false; bot.__decideCd = 0; bot.__apples = 0; bot.__pick = 0; bot.__pendingHit = null;
   if (botModel.equipArmor) botModel.equipArmor(0);
   if (playerModel && playerModel.equipArmor) playerModel.equipArmor(player.armorTier || 0); // match look, no lobby knight
 
@@ -8173,7 +8439,12 @@ function handleWebSocketMessage(data) {
     case 'GAME_STARTED':
       handleGameStarted(data);
       return;
+    case 'QUEUE_MATCHED':
+      if (bwQueue.active) { bwQueue.matched = true; bwQueueRender(); }
+      showToast('Match found! Starting…');
+      return;
     case 'PLAYER_JOINED':
+      if (bwQueue.active) { bwQueue.matched = true; bwQueueRender(); }
       // v1.5.3: do NOT fall through to the core handler — it rebuilt the
       // roster from DOM text and corrupted lobbyPlayerList (undefined names).
       handlePlayerJoinedLobby(data);
@@ -8223,6 +8494,28 @@ function initializeHubUI() {
   };
   if (createLobbyBtn) createLobbyBtn.addEventListener('click', () => openRoomView('createRoomView'));
   if (joinLobbyBtn) joinLobbyBtn.addEventListener('click', () => openRoomView('joinRoomView'));
+  const quickPlayBtn = document.getElementById('quickPlayBtn');
+  if (quickPlayBtn) quickPlayBtn.addEventListener('click', quickPlay);
+  const queueCancelBtn = document.getElementById('bwQueueCancelBtn');
+  if (queueCancelBtn) queueCancelBtn.addEventListener('click', bwQueueCancel);
+  const queueBotBtn = document.getElementById('bwQueueBotBtn');
+  if (queueBotBtn) queueBotBtn.addEventListener('click', bwQueueBotFallback);
+  // Bot difficulty persists with the other control settings (bwQol).
+  const diffSel = document.getElementById('botDifficultySelect');
+  if (diffSel) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('bwQol') || '{}');
+      if (['easy', 'normal', 'hard'].includes(saved.botDifficulty)) diffSel.value = saved.botDifficulty;
+    } catch (e) {}
+    diffSel.addEventListener('change', () => {
+      try {
+        const s = JSON.parse(localStorage.getItem('bwQol') || '{}');
+        s.botDifficulty = diffSel.value;
+        localStorage.setItem('bwQol', JSON.stringify(s));
+      } catch (e) {}
+      showToast('Bot difficulty: ' + diffSel.value.toUpperCase());
+    });
+  }
   if (localPlayBtn) {
     localPlayBtn.onclick = () => {
       console.log('[HUB] Local Play clicked');
@@ -8597,13 +8890,13 @@ bwSetZone('menu');
 updateHUD();
 requestAnimationFrame(animate);
 </script>
-<script src="enhance.js?v=181"></script>
-<script src="overhaul.js?v=181"></script>
-<script src="lobby.js?v=181"></script>
-<script src="account.js?v=181"></script>
-<script src="graphics.js?v=181"></script>
-<script src="animations.js?v=181"></script>
-<script src="qol.js?v=181"></script>
+<script src="enhance.js?v=182"></script>
+<script src="overhaul.js?v=182"></script>
+<script src="lobby.js?v=182"></script>
+<script src="account.js?v=182"></script>
+<script src="graphics.js?v=182"></script>
+<script src="animations.js?v=182"></script>
+<script src="qol.js?v=182"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.

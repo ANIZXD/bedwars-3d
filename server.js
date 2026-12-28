@@ -485,6 +485,7 @@ async function handleCreateRoom(ws, data) {
             timeRemaining: 0
         },
         mapTheme: data.mapTheme || 'amazon',
+        public: false, // friend room: code-only, never matchmade into
         createdAt: Date.now()
     };
 
@@ -605,6 +606,105 @@ async function handleJoinRoom(ws, data) {
     }, playerId);
 
     console.log(`Player joined: ${playerName} (${playerId}) to room ${roomCode} as ${team}`);
+}
+
+/* QUICK PLAY matchmaking (Aniz 2026-12-28): join the oldest open PUBLIC
+   room waiting for a second player; if none, create a public room and
+   wait. Private/friend rooms (CREATE_ROOM) are never matchmade into.
+   When a public room fills, the match auto-starts (no host button) —
+   with few players online the client offers Play vs Bots after a wait,
+   which cancels the queue via LEAVE_ROOM. */
+async function handleQuickPlay(ws, data) {
+    if (ws.playerId) {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
+        return;
+    }
+    const identity = await verifyAccount(data.authToken);
+    if (!identity) { authRefused(ws); return; }
+    if (ws.playerId) { // re-check after the await (double-submit race)
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Already in a room' });
+        return;
+    }
+    const playerName = identity.username;
+    // Oldest waiting public room first (fair queue), host still connected,
+    // and never seat the same account twice.
+    let target = null;
+    for (const room of rooms.values()) {
+        if (!room.public || room.gameState.phase !== 'lobby' || room.players.size !== 1) continue;
+        const host = Array.from(room.players.values())[0];
+        if (!host.ws || host.ws.readyState !== WebSocket.OPEN) continue;
+        if (host.accountUsername &&
+            host.accountUsername.toLowerCase() === playerName.toLowerCase()) continue;
+        if (!target || room.createdAt < target.createdAt) target = room;
+    }
+    const playerId = generatePlayerId();
+    if (target) {
+        const player = createPlayerState(playerId, playerName, 'red');
+        player.ws = ws;
+        player.rejoinToken = generateRejoinToken();
+        player.accountUsername = playerName;
+        player.isAdmin = identity.isAdmin === true;
+        target.players.set(playerId, player);
+        ws.playerId = playerId;
+        ws.roomCode = target.code;
+        sendToPlayer(player, {
+            type: 'ROOM_JOINED', roomCode: target.code, playerId, playerName,
+            team: 'red', rejoinToken: player.rejoinToken,
+            phase: target.gameState.phase, players: rosterOf(target),
+            mapTheme: target.mapTheme, public: true, matched: true
+        });
+        sendBlockSync(player, target);
+        broadcastToRoom(target.code, {
+            type: 'PLAYER_JOINED', playerId, playerName, team: 'red'
+        }, playerId);
+        broadcastToRoom(target.code, {
+            type: 'QUEUE_MATCHED', roomCode: target.code, players: rosterOf(target)
+        });
+        console.log(`QuickPlay matched: ${playerName} joined public room ${target.code}`);
+        // Auto-start shortly so both clients see "matched" first. Host
+        // socket drives handleStartGame's host check; if either side
+        // leaves meanwhile, its own guards stop the start.
+        const host = Array.from(target.players.values())[0];
+        setTimeout(() => {
+            const room = rooms.get(target.code);
+            if (room && room.public && room.gameState.phase === 'lobby' &&
+                room.players.size === 2 && host.ws) {
+                handleStartGame(host.ws, {});
+            }
+        }, 1500);
+        return;
+    }
+    if (rooms.size >= MAX_ROOMS) {
+        sendToPlayer({ ws }, { type: 'ERROR', message: 'Server is full, try again shortly' });
+        return;
+    }
+    const roomCode = generateRoomCode();
+    const room = {
+        code: roomCode,
+        players: new Map(),
+        gameState: {
+            phase: 'lobby', blueBedAlive: true, redBedAlive: true,
+            generators: [], resourceDrops: [], timeRemaining: 0
+        },
+        mapTheme: data.mapTheme || 'amazon',
+        public: true,
+        createdAt: Date.now()
+    };
+    const player = createPlayerState(playerId, playerName, 'blue');
+    player.ws = ws;
+    player.rejoinToken = generateRejoinToken();
+    player.accountUsername = playerName;
+    player.isAdmin = identity.isAdmin === true;
+    room.players.set(playerId, player);
+    rooms.set(roomCode, room);
+    ws.playerId = playerId;
+    ws.roomCode = roomCode;
+    sendToPlayer(player, {
+        type: 'ROOM_CREATED', roomCode, playerId, playerName, team: 'blue',
+        rejoinToken: player.rejoinToken, phase: room.gameState.phase,
+        players: rosterOf(room), public: true, matched: false
+    });
+    console.log(`QuickPlay waiting: ${playerName} created public room ${roomCode}`);
 }
 
 function handlePlayerUpdate(ws, data) {
@@ -1381,6 +1481,9 @@ wss.on('connection', (ws, req) => {
                     break;
                 case 'JOIN_ROOM':
                     handleJoinRoom(ws, data).catch(err => console.error('Error handling message:', err && err.message));
+                    break;
+                case 'QUICK_PLAY':
+                    handleQuickPlay(ws, data).catch(err => console.error('Error handling message:', err && err.message));
                     break;
                 case 'REJOIN_ROOM':
                     handleRejoinRoom(ws, data).catch(err => console.error('Error handling message:', err && err.message));

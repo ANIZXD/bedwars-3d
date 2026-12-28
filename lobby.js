@@ -10,7 +10,8 @@
   if (typeof THREE === 'undefined' || typeof scene === 'undefined') return;
 
   var L = { x: 0, y: 60, z: 500 };           // lobby island centre (voxel top y=60), far from match map
-  var SPAWN = { x: 0.5, y: 61, z: 512.5 };
+  var SPAWN = { x: 0.5, y: 61, z: 516.5 };
+  var ISLAND_R = 24; // v1.8.2 enlarged (was 16.5): skin displays/portals clipped outside
   var lobbyActive = false, countdownActive = false;
 
   /* ---------------- skins (economy is server profile only) ---------------- */
@@ -159,11 +160,11 @@
   }
 
   var PORTALS = [
-    { id: 'practice', x: -13.5, z: L.z - 9.5, color: 0x22c55e, label: 'PRACTICE', sub: 'vs Bot' },
-    { id: 'create', x: -4.5, z: L.z - 12.5, color: 0x2563eb, label: 'CREATE ROOM', sub: 'host a match' },
-    { id: 'join', x: 5.5, z: L.z - 12.5, color: 0xdc2626, label: 'JOIN ROOM', sub: 'enter a code' },
+    { id: 'practice', x: -18, z: L.z - 12.5, color: 0x22c55e, label: 'PRACTICE', sub: 'vs Bot' },
+    { id: 'create', x: -6, z: L.z - 16.5, color: 0x2563eb, label: 'CREATE ROOM', sub: 'host a match' },
+    { id: 'join', x: 7, z: L.z - 16.5, color: 0xdc2626, label: 'JOIN ROOM', sub: 'enter a code' },
     // v1.7.3: gold START portal — host only, starts the game for everyone
-    { id: 'start', x: 13.5, z: L.z - 9.5, color: 0xf5c542, label: 'START MATCH', sub: 'HOST ONLY' }
+    { id: 'start', x: 18, z: L.z - 12.5, color: 0xf5c542, label: 'START MATCH', sub: 'HOST ONLY' }
   ];
   var roomInfo = null; // {code,isHost,players} while waiting in a room
 
@@ -180,18 +181,18 @@
 
     /* voxel floor (collision) — plaza disc + paths + parkour */
     if (typeof setBlock === 'function' && typeof BlockType !== 'undefined') {
-      for (var dx = -17; dx <= 17; dx++) for (var dz = -17; dz <= 17; dz++) {
+      for (var dx = -ISLAND_R; dx <= ISLAND_R; dx++) for (var dz = -ISLAND_R; dz <= ISLAND_R; dz++) {
         var d = Math.sqrt(dx * dx + dz * dz);
-        if (d > 16.5) continue;
-        var type = d > 15.2 ? BlockType.STONE_BRICKS
+        if (d > ISLAND_R) continue;
+        var type = d > ISLAND_R - 1.3 ? BlockType.STONE_BRICKS
           : (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) ? BlockType.PLANKS
           : (dx * dx + dz * dz < 30) ? BlockType.ENDSTONE : BlockType.GRASS;
         setBlock(L.x + dx, L.y, L.z + dz, type, true);
-        if (d < 14) setBlock(L.x + dx, L.y - 1, L.z + dz, BlockType.DIRT, true);
-        if (d < 10) setBlock(L.x + dx, L.y - 2, L.z + dz, BlockType.DIRT, true);
+        if (d < 20) setBlock(L.x + dx, L.y - 1, L.z + dz, BlockType.DIRT, true);
+        if (d < 14) setBlock(L.x + dx, L.y - 2, L.z + dz, BlockType.DIRT, true);
       }
       // parkour steps spiralling up the east side to a reward pad
-      var steps = [[14, 1, 8], [15, 2, 5], [14, 3, 2], [12, 4, -1], [13, 5, -4], [15, 6, -6], [13, 7, -9], [11, 8, -11]];
+      var steps = [[18, 1, 11], [19, 2, 7], [18, 3, 3], [16, 4, -1], [17, 5, -5], [19, 6, -8], [17, 7, -11], [15, 8, -14]];
       steps.forEach(function (s, i) {
         setBlock(L.x + s[0], L.y + s[1], L.z + s[2],
           i === steps.length - 1 ? BlockType.EMERALD_BLOCK : BlockType.PLANKS, true);
@@ -200,11 +201,11 @@
 
     /* tapered underside + rim */
     var pts = [[1, 0], [.96, -.12], [.84, -.3], [.66, -.5], [.46, -.68], [.26, -.84], [.03, -1]]
-      .map(function (p) { return new THREE.Vector2(Math.max(0.03, p[0] * 16.5), p[1] * 15); });
+      .map(function (p) { return new THREE.Vector2(Math.max(0.03, p[0] * ISLAND_R), p[1] * 18); });
     var under = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), P(0x6b4a2f, 5));
     under.material.flatShading = true;
     under.position.set(L.x + 0.5, L.y + 0.4, L.z + 0.5); group.add(under);
-    M(new THREE.CylinderGeometry(16.7, 15.9, 0.8, 36), P(0x8a6a44, 10), L.x + 0.5, L.y - 0.35, L.z + 0.5);
+    M(new THREE.CylinderGeometry(ISLAND_R + 0.2, ISLAND_R - 0.6, 0.8, 44), P(0x8a6a44, 10), L.x + 0.5, L.y - 0.35, L.z + 0.5);
     [[-8, -6, 0x2563eb], [9, 5, 0xdc2626], [2, 11, 0x2ee06e]].forEach(function (s) {
       var spike = M(new THREE.OctahedronGeometry(0.6), P(s[2], 80, s[2], 0.45), L.x + s[0], L.y - 6.5, L.z + s[1]);
       spike.scale.set(0.55, 2.2, 0.55);
@@ -257,11 +258,11 @@
       { text: 'SKIN SHOP', bold: true, size: 50, color: '#fde68a' },
       { text: 'walk up + press E', size: 32, color: '#bfdbfe' }
     ], { w: 6, border: '#f5c542' });
-    shopSign.position.set(L.x - 11.5, L.y + 6.4, L.z + 6.5); group.add(shopSign);
+    shopSign.position.set(L.x - 13, L.y + 6.4, L.z + 8.5); group.add(shopSign);
     SKINS.forEach(function (skin, i) {
       var mid = (SKINS.length - 1) / 2;
-      var px = L.x - 11.5 + (i - mid) * 2.35;
-      var pz = L.z + 7.5 - Math.abs(i - mid) * 0.55;
+      var px = L.x - 13 + (i - mid) * 2.5;   // outermost display ~21.6 from centre, inside R=24
+      var pz = L.z + 9.5 - Math.abs(i - mid) * 0.55;
       var g = new THREE.Group(); g.position.set(px, L.y + 1, pz); g.rotation.y = (i - mid) * 0.14; // face plaza (-Z)
       group.add(g);
       M(new THREE.CylinderGeometry(0.95, 1.15, 0.5, 18), matStoneDark, 0, 0.25, 0, g);
@@ -298,7 +299,7 @@
     });
     // knight armour + sword showcase (east of shop)
     var showcase = new THREE.Group();
-    showcase.position.set(L.x + 12.5, L.y + 1, L.z + 8.5); showcase.rotation.y = -0.5; group.add(showcase);
+    showcase.position.set(L.x + 16.5, L.y + 1, L.z + 10.5); showcase.rotation.y = -0.5; group.add(showcase);
     M(new THREE.CylinderGeometry(1.5, 1.8, 0.55, 20), matStoneDark, 0, 0.28, 0, showcase);
     if (typeof buildSteveMesh === 'function') {
       var knightDisplay = buildSteveMesh(0x2563eb);
@@ -326,12 +327,12 @@
       roof.rotation.x = 0.18;
       return g;
     }
-    board(L.x - 13.5, L.z - 3.5, 0.85, boardTexture('HOW TO PLAY', [
+    board(L.x - 18.5, L.z - 4.5, 0.85, boardTexture('HOW TO PLAY', [
       ['🛏 Protect your bed', ''], ['⛏ Collect iron + gold', ''], ['🛒 Buy gear in shop', 'E / B'],
       ['🌉 Bridge to diamonds', ''], ['💎 Emeralds at mid', ''], ['⚔ Break bed = final kill', ''],
       ['🏃 WASD + Space', ''], ['🖱 Click attack / place', '']
     ], '#2563eb'));
-    board(L.x + 13.5, L.z - 3.5, -0.85, boardTexture('YOUR STATS', [
+    board(L.x + 18.5, L.z - 4.5, -0.85, boardTexture('YOUR STATS', [
       ['🏆 Wins', String(stats.wins)], ['🎮 Games', String(stats.games)],
       ['⚔ Kills / deaths', (stats.kills || 0) + ' / ' + (stats.deaths || 0)],
       ['⭐ Level ' + (stats.level || 1), (stats.xp || 0) + ' XP'], ['🪙 Coins', String(coins)],
@@ -349,8 +350,8 @@
       });
       M(new THREE.SphereGeometry(0.18, 12, 10), matLamp, 1, 2.2, 0.5, g);
     }
-    tree(L.x - 14.5, L.z + 10.5, 1.15); tree(L.x + 15, L.z + 12, 1); tree(L.x - 15, L.z - 9, 0.9);
-    [[-5.5, 13.5], [6.5, 13.5], [-13, -0.5], [14, -0.5]].forEach(function (p) {
+    tree(L.x - 19.5, L.z + 13.5, 1.15); tree(L.x + 20, L.z + 15, 1); tree(L.x - 20, L.z - 11, 0.9);
+    [[-7.5, 17.5], [8.5, 17.5], [-18, -0.5], [19, -0.5]].forEach(function (p) {
       var g = new THREE.Group(); g.position.set(L.x + p[0], L.y + 1, L.z + p[1]); group.add(g);
       M(new THREE.CylinderGeometry(0.09, 0.12, 2.7, 8), matBlack, 0, 1.35, 0, g);
       var lamp = M(new THREE.SphereGeometry(0.27, 14, 12), matLamp, 0, 2.95, 0, g);
@@ -358,7 +359,7 @@
       animated.push({ obj: lamp, kind: 'pulse', phase: p[0] + p[1] });
     });
     [[-4.5, matBlue], [5.5, matRed]].forEach(function (b) {
-      var g = new THREE.Group(); g.position.set(L.x + b[0], L.y + 1, L.z + 15); group.add(g);
+      var g = new THREE.Group(); g.position.set(L.x + b[0], L.y + 1, L.z + 19.5); group.add(g);
       M(new THREE.CylinderGeometry(0.08, 0.1, 5.2, 8), matWoodDark, 0, 2.6, 0, g);
       M(new THREE.SphereGeometry(0.17, 12, 10), matGold, 0, 5.32, 0, g);
       var cloth = M(rbox(1.5, 2.6, 0.07, 0.05), b[1], 0, 3.7, 0, g);
@@ -368,7 +369,7 @@
     // reward pad sign at parkour top
     var pk = textSprite([{ text: 'PARKOUR', bold: true, size: 44, color: '#a7f3d0' },
       { text: 'reach the emerald!', size: 32, color: '#bfdbfe' }], { w: 4, border: '#22c55e' });
-    pk.position.set(L.x + 12.5, L.y + 4.5, L.z + 10.5); group.add(pk);
+    pk.position.set(L.x + 16.5, L.y + 4.5, L.z + 13.5); group.add(pk);
   }
 
   /* ---------------- DOM: enter-lobby button, skin shop, countdown ---------------- */
@@ -382,6 +383,17 @@
     '#bwLobbyHint{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:99990;display:none;' +
     'background:rgba(8,14,26,.85);color:#dbeafe;border:1px solid rgba(96,165,250,.5);border-radius:12px;' +
     'padding:10px 18px;font:600 14px system-ui,sans-serif;text-align:center}' +
+    '#bwGoals{position:fixed;top:10px;left:10px;z-index:99990;display:none;width:min(248px,72vw);' +
+    'background:rgba(5,8,16,.88);color:#fff;border:1px solid #2563eb;border-radius:12px;padding:10px 12px;' +
+    'font:600 12px system-ui,sans-serif;line-height:1.45}' +
+    '#bwGoals h3{margin:0 0 6px;font-size:12px;letter-spacing:1px;color:#93c5fd}' +
+    '#bwGoals .bar{height:8px;background:#1e293b;border-radius:99px;overflow:hidden;margin:3px 0 7px}' +
+    '#bwGoals .bar i{display:block;height:100%;background:#2563eb}' +
+    '#bwGoals .bar.red i{background:#dc2626}' +
+    '#bwGoals button{width:100%;min-height:40px;border:0;border-radius:9px;background:#dc2626;color:#fff;' +
+    'font-weight:800;cursor:pointer;margin:2px 0 7px}' +
+    '#bwGoals button:disabled{background:#1e293b;color:#94a3b8;cursor:default}' +
+    '#bwGoals ol{margin:2px 0 0;padding-left:18px}#bwGoals .me{color:#f5c542;font-weight:800}' +
     '#bwSkinShop{position:fixed;inset:0;z-index:99996;display:none;align-items:center;justify-content:center;background:rgba(2,6,16,.72);font-family:system-ui,sans-serif}' +
     '#bwSkinShop .card{background:#0b1220;color:#e2e8f0;border:1px solid rgba(245,197,66,.55);border-radius:18px;' +
     'max-width:640px;width:94%;max-height:90vh;overflow:auto;padding:22px}' +
@@ -430,8 +442,8 @@
   function leaveForMatch() {
     lobbyActive = false;
     if (window.__bwSetZone) window.__bwSetZone('match');
-    coinsEl.style.display = 'none'; hintEl.style.display = 'none';
-    renderRoomBanner();
+    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; goalsEl.style.display = 'none';
+    goalsEl.style.display = 'none'; renderRoomBanner();
   }
   var hintEl = document.createElement('div'); hintEl.id = 'bwLobbyHint'; document.body.appendChild(hintEl);
   var shopEl = document.createElement('div'); shopEl.id = 'bwSkinShop'; document.body.appendChild(shopEl);
@@ -441,6 +453,71 @@
 
   function refreshCoins() { coinsEl.textContent = '🪙 ' + coins; }
   refreshCoins();
+
+  /* ---- retention: next-skin goal, daily reward, leaderboard ---- */
+  var goalsEl = document.createElement('div'); goalsEl.id = 'bwGoals';
+  document.body.appendChild(goalsEl);
+  var leaderboardRows = null, leaderboardAt = 0;
+  function escHtml(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function renderGoals() {
+    if (!lobbyActive || !accountProfile) { goalsEl.style.display = 'none'; return; }
+    goalsEl.style.display = 'block';
+    var next = SKINS.filter(function (sk) { return owned.indexOf(sk.id) < 0; })
+      .sort(function (a, b) { return a.price - b.price; })[0];
+    var skinHtml = next
+      ? 'Next skin: <b>' + escHtml(next.name) + '</b> — ' + coins + ' / ' + next.price +
+        ' coins (' + Math.max(0, next.price - coins) + ' to go)' +
+        '<div class="bar"><i style="width:' + Math.min(100, coins / next.price * 100) + '%"></i></div>'
+      : 'All skins owned. Nice.<div class="bar"><i style="width:100%"></i></div>';
+    var lvl = stats.level || 1;
+    var xpBase = (lvl - 1) * (lvl - 1) * 100, xpNext = lvl * lvl * 100;
+    var xpHtml = 'Level ' + lvl + ' — ' + Math.max(0, xpNext - (stats.xp || 0)) + ' XP to level ' + (lvl + 1) +
+      '<div class="bar red"><i style="width:' +
+      Math.min(100, Math.max(0, ((stats.xp || 0) - xpBase) / (xpNext - xpBase) * 100)) + '%"></i></div>';
+    var daily = accountProfile.daily;
+    var dailyHtml = !daily ? ''
+      : daily.canClaim
+        ? '<button id="bwDailyBtn">Claim daily +' + daily.nextReward + ' coins' +
+          (daily.streak ? ' (streak ' + daily.streak + ')' : '') + '</button>'
+        : '<button disabled>Daily claimed — streak ' + daily.streak + ', back tomorrow</button>';
+    var lbHtml = '<h3>TOP PLAYERS</h3>' + (leaderboardRows
+      ? (leaderboardRows.length
+          ? '<ol>' + leaderboardRows.map(function (r) {
+              var me = accountProfile && r.username === accountProfile.username;
+              return '<li' + (me ? ' class="me"' : '') + '>' + escHtml(r.username) +
+                ' — ' + r.wins + ' wins · Lv ' + r.level + '</li>';
+            }).join('') + '</ol>'
+          : 'No wins yet — be the first.')
+      : 'Loading…');
+    goalsEl.innerHTML = '<h3>YOUR GOALS</h3>' + skinHtml + xpHtml + dailyHtml +
+      '<button id="bwQuickBtn" style="background:#1d4ed8;margin-top:8px">QUICK PLAY — FIND A MATCH</button>' + lbHtml;
+    var qb = goalsEl.querySelector('#bwQuickBtn');
+    if (qb) qb.onclick = function () { if (window.quickPlay) window.quickPlay(); };
+    var btn = goalsEl.querySelector('#bwDailyBtn');
+    if (btn) btn.onclick = async function () {
+      btn.disabled = true; btn.textContent = 'Claiming…';
+      try {
+        var data = await window.__bwAccount.claimDaily();
+        if (typeof showToast === 'function')
+          showToast('Daily reward +' + data.reward.coins + ' coins — streak ' + data.reward.streak);
+      } catch (e) {
+        if (typeof showToast === 'function') showToast(e.message);
+        renderGoals();
+      }
+    };
+  }
+  function refreshLeaderboard() {
+    if (!window.__bwAccount || !window.__bwAccount.leaderboard) return;
+    if (Date.now() - leaderboardAt < 60000 && leaderboardRows) { renderGoals(); return; }
+    leaderboardAt = Date.now();
+    window.__bwAccount.leaderboard().then(function (rows) {
+      leaderboardRows = rows; renderGoals();
+    }).catch(function () { leaderboardRows = []; renderGoals(); });
+  }
 
   function renderSkinShop() {
     var rows = SKINS.map(function (s) {
@@ -505,6 +582,7 @@
     if (ov) ov.style.display = 'none';
     coinsEl.style.display = 'block';
     hintEl.style.display = 'block';
+    renderGoals(); refreshLeaderboard();
     hintEl.innerHTML = '🏝 <b>Lobby Island</b> — walk into a portal to play · <b>E</b> skin shop · <b>Esc</b> menu';
     if (typeof player !== 'undefined') {
       var spawnX = SPAWN.x + (roomInfo
@@ -519,8 +597,8 @@
   }
   function exitLobbyToMenu() {
     lobbyActive = false;
-    coinsEl.style.display = 'none'; hintEl.style.display = 'none';
-    renderRoomBanner();
+    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; goalsEl.style.display = 'none';
+    goalsEl.style.display = 'none'; renderRoomBanner();
     var ov = document.getElementById('overlay');
     if (ov) ov.style.display = 'flex';
     // In a waiting room, Esc goes back to the waiting hub screen.
@@ -552,7 +630,7 @@
       return;
     }
     lobbyActive = false;
-    coinsEl.style.display = 'none'; hintEl.style.display = 'none';
+    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; goalsEl.style.display = 'none';
     if (id === 'practice') {
       if (typeof startLocalGame === 'function') startLocalGame();
     } else {
@@ -572,7 +650,7 @@
       if (endEl) endEl.style.display = 'none';
       var r = orig.apply(this, arguments);
       lobbyActive = false;
-      coinsEl.style.display = 'none'; hintEl.style.display = 'none';
+      coinsEl.style.display = 'none'; hintEl.style.display = 'none'; goalsEl.style.display = 'none';
       matchDeaths = 0; wasDead = false; matchStartAt = Date.now();
       if (window.__bwAccount && window.__bwAccount.beginMatch) window.__bwAccount.beginMatch();
       if (typeof gameRunning !== 'undefined') gameRunning = false;
@@ -640,6 +718,7 @@
         // local coins are NOT touched, profile refresh overwrites them.
         window.__bwAccount.reportMatch({
           result: isVictory ? 'win' : 'loss', kills: kills,
+          mode: (typeof isMultiplayer !== 'undefined' && isMultiplayer) ? 'multiplayer' : 'practice',
           deaths: matchDeaths, finalKills: finalKills,
           durationSec: Math.max(0, Math.round((Date.now() - matchStartAt) / 1000))
         }).catch(function () {
@@ -708,7 +787,7 @@
     if (inMenu && typeof camera !== 'undefined') {
       // slow orbit around lobby island behind the hub menu
       var ang = t * 0.07;
-      camera.position.set(L.x + Math.sin(ang) * 30, L.y + 13, L.z + Math.cos(ang) * 30);
+      camera.position.set(L.x + Math.sin(ang) * 40, L.y + 16, L.z + Math.cos(ang) * 40);
       camera.up.set(0, 1, 0);
       camera.lookAt(L.x, L.y + 3.5, L.z);
       if (typeof playerModel !== 'undefined' && playerModel.group) {
@@ -785,9 +864,9 @@
     lobbyActive = false;
     if (typeof inHandGroup !== 'undefined') inHandGroup.visible = false;
     var views = {
-      lobby:  { pos: [L.x + 24, L.y + 15, L.z + 30], look: [L.x, L.y + 2, L.z - 2] },
-      shop:   { pos: [L.x - 11.5, L.y + 4.2, L.z - 1.5], look: [L.x - 11.5, L.y + 2.6, L.z + 7.5] },
-      portal: { pos: [L.x + 11, L.y + 7.5, L.z + 7], look: [L.x - 1, L.y + 3, L.z - 12] },
+      lobby:  { pos: [L.x + 32, L.y + 19, L.z + 40], look: [L.x, L.y + 2, L.z - 2] },
+      shop:   { pos: [L.x - 13, L.y + 4.2, L.z + 0.5], look: [L.x - 13, L.y + 2.6, L.z + 9.5] },
+      portal: { pos: [L.x + 15, L.y + 8.5, L.z + 8], look: [L.x - 1, L.y + 3, L.z - 15] },
       map:    { pos: [52, 42, 88], look: [0, 1, 6] },
       base:   { pos: [24, 15, 88], look: [0, 2, 58] },
       mid:    { pos: [26, 17, 30], look: [0, 4, 0] }
@@ -811,13 +890,13 @@
     if (!p) {
       coins = 0; owned = ['classic']; equipped = 'classic';
       stats = { wins: 0, games: 0, finalKills: 0, kills: 0, deaths: 0, xp: 0, level: 1 };
-      refreshCoins(); applyEquippedSkin();
+      refreshCoins(); applyEquippedSkin(); renderGoals();
     }
     if (p) {
       coins = p.coins; owned = p.ownedSkins.slice(); equipped = p.equippedSkin;
       stats = { wins: p.wins, games: p.games, finalKills: p.finalKills,
         kills: p.kills, deaths: p.deaths, xp: p.xp, level: p.level };
-      saveEconomy(); refreshCoins(); applyEquippedSkin(); buildLobby();
+      saveEconomy(); refreshCoins(); applyEquippedSkin(); buildLobby(); renderGoals();
     }
   }
   window.__bwLobby = {

@@ -150,6 +150,15 @@
     applyProfile(data.profile);
     return data.profile;
   }
+  async function claimDaily() {
+    var data = await api('/api/profile/daily-claim', { method: 'POST', body: {} });
+    applyProfile(data.profile);
+    return data;
+  }
+  async function leaderboard() {
+    var data = await api('/api/leaderboard');
+    return data.leaderboard || [];
+  }
   async function equipSkin(skinId) {
     var data = await api('/api/profile/equip-skin',
       { method: 'POST', body: { skinId: skinId } });
@@ -457,6 +466,7 @@
     signup: signup, login: login, logout: logout, refresh: refresh,
     refreshProfile: refreshProfile,
     buySkin: buySkin, equipSkin: equipSkin, reportMatch: reportMatch,
+    claimDaily: claimDaily, leaderboard: leaderboard,
     beginMatch: beginMatch,
     requireAuth: function () { return Boolean(token && profile); },
     redeemPerkKey: redeemPerkKey, perkPacks: PERK_PACKS,

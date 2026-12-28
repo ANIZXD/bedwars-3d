@@ -1,4 +1,4 @@
-/* Bed Wars 3D v1.3.0 — game-feel + QoL layer (additive).
+/* Bed Wars v1.3.0 — game-feel + QoL layer (additive).
    Settings/pause, hitmarkers, damage numbers, kill banner/feed, ghost
    health bar, low-HP vignette, overhead enemy bars, compass + objective
    markers, minimap, team panel, respawn timer, place-preview ghost,
@@ -7,7 +7,8 @@
 (function () {
   'use strict';
   var S = { fov: 70, volume: 1, brightness: 0.95, guide: false, shake: true, bob: true, dmgNums: true,
-            crosshair: 'plus', mobileScale: 1, mobileOpacity: 0.85, minimap: true, attackBar: true };
+            crosshair: 'plus', mobileScale: 1, mobileOpacity: 0.85, minimap: true, attackBar: true,
+            jumpMode: 'hold', crouchMode: 'hold', autoBridge: false };
   try { Object.assign(S, JSON.parse(localStorage.getItem('bwQol') || '{}')); } catch (e) {}
   function save() { try { localStorage.setItem('bwQol', JSON.stringify(S)); } catch (e) {} }
 
@@ -51,7 +52,11 @@
     'body.bwCross-dot #crosshair::before,body.bwCross-dot #crosshair::after{display:none}' +
     'body.bwCross-circle #crosshair{width:22px;height:22px;border:2px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 6px #000}' +
     'body.bwCross-circle #crosshair::before,body.bwCross-circle #crosshair::after{display:none}' +
-    '.bwQuick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.bwQuick button{min-height:36px;border-radius:999px;border:1px solid #475569;background:#111c30;color:#dbeafe;font-weight:700;padding:6px 12px;cursor:pointer}';
+    '.bwQuick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.bwQuick button{min-height:36px;border-radius:999px;border:1px solid #475569;background:#111c30;color:#dbeafe;font-weight:700;padding:6px 12px;cursor:pointer}' +
+    '#bwCustomizeBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;display:none;align-items:center;gap:8px;' +
+    'background:rgba(8,14,26,.94);border:1px solid #60a5fa;border-radius:999px;padding:8px 10px 8px 16px;color:#dbeafe;font:800 13px system-ui;max-width:96vw;box-sizing:border-box}' +
+    '#bwCustomizeBar button{min-height:40px;border-radius:999px;border:1px solid #60a5fa;background:#2563eb;color:#fff;font-weight:800;padding:6px 14px;cursor:pointer}' +
+    '#bwCustomizeBar button.ghost{background:#111c30;border-color:#475569}';
   document.head.appendChild(css);
 
   function el(id, html) { var d = document.createElement('div'); d.id = id; if (html) d.innerHTML = html; document.body.appendChild(d); return d; }
@@ -157,6 +162,13 @@
       row('Crosshair', '<select id="qCross"><option value="plus">Plus +</option><option value="dot">Dot</option><option value="circle">Circle</option></select>') +
       row('Mobile button size', '<input type="range" id="qMobS" min="0.7" max="1.4" step="0.05">') +
       row('Mobile button opacity', '<input type="range" id="qMobO" min="0.3" max="1" step="0.05">') +
+      row('Jump button', '<select id="qJumpMode"><option value="hold">Hold = keep jumping</option><option value="tap">Tap = one jump</option></select>') +
+      row('Crouch button', '<select id="qCrouchMode"><option value="hold">Hold to crouch</option><option value="toggle">Tap to toggle crouch</option></select>') +
+      ((typeof isMobile !== 'undefined' && isMobile)
+        ? row('Auto-bridge assist (mobile only)', '<input type="checkbox" id="qAutoBridge">') +
+          row('Button positions', '<button id="qCustomize">Customize buttons</button>') +
+          row('Button layout', '<button id="qResetLayout" class="ghost">Reset to default</button>')
+        : '') +
       '<button class="wide" id="qClose">Done</button></div>';
     var $ = function (id) { return settingsEl.querySelector('#' + id); };
     $('qSens').value = (typeof lookSensMult !== 'undefined' ? lookSensMult : 1);
@@ -168,6 +180,9 @@
     $('qDmg').checked = S.dmgNums; $('qMap').checked = S.minimap; $('qGuide').checked = !!S.guide;
     $('qCross').value = S.crosshair; $('qAtkBar').checked = S.attackBar !== false;
     $('qMobS').value = S.mobileScale; $('qMobO').value = S.mobileOpacity;
+    $('qJumpMode').value = S.jumpMode === 'tap' ? 'tap' : 'hold';
+    $('qCrouchMode').value = S.crouchMode === 'toggle' ? 'toggle' : 'hold';
+    if ($('qAutoBridge')) $('qAutoBridge').checked = S.autoBridge === true;
     $('qSens').oninput = function () {
       if (typeof lookSensMult !== 'undefined') lookSensMult = parseFloat(this.value);
       try { localStorage.setItem('bwLookSens', this.value); } catch (e) {}
@@ -194,6 +209,21 @@
     $('qAtkBar').onchange = function () { S.attackBar = this.checked; save(); apply(); };
     $('qMobS').oninput = function () { S.mobileScale = +this.value; save(); apply(); };
     $('qMobO').oninput = function () { S.mobileOpacity = +this.value; save(); apply(); };
+    $('qJumpMode').onchange = function () { S.jumpMode = this.value; save(); };
+    $('qCrouchMode').onchange = function () { S.crouchMode = this.value; save();
+      if (window.bwSyncCrouchBtn) window.bwSyncCrouchBtn(); };
+    if ($('qAutoBridge')) $('qAutoBridge').onchange = function () { S.autoBridge = this.checked; save();
+      syncAutoBridgeBtn();
+      if (typeof showToast === 'function') showToast(this.checked
+        ? 'Auto-bridge ON: hold PLACE while moving to bridge'
+        : 'Auto-bridge OFF'); };
+    if ($('qCustomize')) $('qCustomize').onclick = function () {
+      settingsEl.style.display = 'none'; enterCustomize();
+    };
+    if ($('qResetLayout')) $('qResetLayout').onclick = function () {
+      resetLayout();
+      if (typeof showToast === 'function') showToast('Button layout reset to default');
+    };
     $('qClose').onclick = function () { settingsEl.style.display = 'none'; };
   }
   function apply() {
@@ -208,6 +238,172 @@
     });
   }
   apply();
+
+  /* ---------- v1.8.2 auto-bridge button + customizable touch layout ----------
+     Mobile only: every entry point checks isMobile, and the buttons live in
+     #touchControls which is display:none on PC. Layout is stored as
+     viewport fractions (0..1 of the free space) so it survives rotation
+     and different phone sizes. */
+  var BW_BTN_IDS = ['btnShop', 'btnJump', 'btnAtkL', 'btnPlace', 'btnCrouch',
+                    'btnAutoBridge', 'btnFly', 'btnFlyUp', 'btnFlyDown'];
+  // <bw-layout-pure>
+  var BW_LAYOUT_KEY = 'bwBtnLayout';
+  function bwClamp01(v) { v = parseFloat(v); return isFinite(v) ? Math.min(1, Math.max(0, v)) : 0; }
+  function bwLayoutLoad(storage) {
+    try {
+      var raw = JSON.parse((storage || localStorage).getItem(BW_LAYOUT_KEY) || '{}');
+      var out = {};
+      if (raw && typeof raw === 'object') for (var id in raw) {
+        if (raw[id] && isFinite(parseFloat(raw[id].x)) && isFinite(parseFloat(raw[id].y)))
+          out[id] = { x: bwClamp01(raw[id].x), y: bwClamp01(raw[id].y) };
+      }
+      return out;
+    } catch (e) { return {}; }
+  }
+  function bwLayoutSave(layout, storage) {
+    try { (storage || localStorage).setItem(BW_LAYOUT_KEY, JSON.stringify(layout || {})); } catch (e) {}
+  }
+  function bwLayoutReset(storage) {
+    try { (storage || localStorage).removeItem(BW_LAYOUT_KEY); } catch (e) {}
+    return {};
+  }
+  // fraction <-> pixel for a button of size w,h in a W,H viewport; the
+  // result is always fully on-screen (clamped), even for stale fractions.
+  function bwFracToPx(frac, size, view) {
+    var free = Math.max(0, view - size);
+    return Math.round(Math.min(free, Math.max(0, bwClamp01(frac) * free)));
+  }
+  function bwPxToFrac(px, size, view) {
+    var free = Math.max(0, view - size);
+    return free ? bwClamp01(px / free) : 0;
+  }
+  // </bw-layout-pure>
+  var bwLayout = bwLayoutLoad();
+  function bwIsMobile() { return typeof isMobile !== 'undefined' && isMobile; }
+  function placeBtnAt(el, px, py) {
+    // .tbtn may carry a scale() transform (mobile button size setting);
+    // compensate so the *visible* rect lands at px,py.
+    var r = el.getBoundingClientRect();
+    var dx = (el.offsetWidth - r.width) / 2, dy = (el.offsetHeight - r.height) / 2;
+    el.style.position = 'absolute';
+    el.style.left = (px - dx) + 'px'; el.style.top = (py - dy) + 'px';
+    el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.margin = '0';
+  }
+  function applyLayout() {
+    if (!bwIsMobile()) return;
+    BW_BTN_IDS.forEach(function (id) {
+      var el = document.getElementById(id), pos = bwLayout[id];
+      if (!el || !pos) return;
+      var r = el.getBoundingClientRect();
+      var w = r.width || el.offsetWidth || 54, h = r.height || el.offsetHeight || 54;
+      placeBtnAt(el, bwFracToPx(pos.x, w, window.innerWidth),
+                     bwFracToPx(pos.y, h, window.innerHeight));
+    });
+  }
+  function clearLayoutStyles() {
+    BW_BTN_IDS.forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      ['position', 'left', 'top', 'right', 'bottom', 'margin'].forEach(function (p) { el.style[p] = ''; });
+    });
+  }
+  function resetLayout() { bwLayout = bwLayoutReset(); clearLayoutStyles(); }
+
+  /* dedicated AUTO-BRIDGE toggle button, synced with the settings checkbox
+     through the same bwQol store the game tick reads (250ms cache there).
+     Fairness unchanged: tick stays mobile-gated, 220ms cap, blocks paid
+     from inventory via placeBlockCell. */
+  function syncAutoBridgeBtn() {
+    var b = document.getElementById('btnAutoBridge'); if (!b) return;
+    var on = S.autoBridge === true;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  window.bwSyncAutoBridgeBtn = syncAutoBridgeBtn;
+  (function () {
+    var b = document.getElementById('btnAutoBridge'); if (!b) return;
+    syncAutoBridgeBtn();
+    b.addEventListener('pointerdown', function (e) {
+      if (document.body.classList.contains('bw-customizing')) return; // drag, not toggle
+      e.preventDefault(); e.stopPropagation();
+      S.autoBridge = !(S.autoBridge === true); save(); syncAutoBridgeBtn();
+      if (typeof showToast === 'function') showToast(S.autoBridge
+        ? 'Auto-bridge ON: hold PLACE while moving to bridge'
+        : 'Auto-bridge OFF');
+    });
+  })();
+
+  /* customize mode: drag any touch button (touch or mouse), Done saves,
+     Reset restores CSS defaults. Game button handlers are blocked in
+     capture phase so dragging never jumps/attacks/opens the shop. */
+  var customizeBar = el('bwCustomizeBar',
+    '<span>Drag buttons anywhere</span>' +
+    '<button id="bwCustomizeReset" class="ghost">Reset</button>' +
+    '<button id="bwCustomizeDone">Done</button>');
+  var customizing = false, prevTouchDisplay = '';
+  function enterCustomize() {
+    if (!bwIsMobile() || customizing) return;
+    customizing = true;
+    var ui = document.getElementById('touchControls');
+    if (ui) { prevTouchDisplay = ui.style.display; ui.style.display = 'block'; }
+    document.body.classList.add('bw-customizing');
+    customizeBar.style.display = 'flex';
+    applyLayout();
+  }
+  function exitCustomize() {
+    if (!customizing) return;
+    customizing = false;
+    document.body.classList.remove('bw-customizing');
+    customizeBar.style.display = 'none';
+    var ui = document.getElementById('touchControls');
+    if (ui) ui.style.display = prevTouchDisplay || (bwIsMobile() ? 'block' : 'none');
+    bwLayoutSave(bwLayout);
+  }
+  customizeBar.querySelector('#bwCustomizeDone').onclick = exitCustomize;
+  customizeBar.querySelector('#bwCustomizeReset').onclick = function () { resetLayout(); };
+  window.bwEnterCustomize = enterCustomize;
+
+  var drag = null;
+  function dragTarget(e) {
+    if (!customizing) return null;
+    var t = e.target && e.target.closest ? e.target.closest('.tbtn') : null;
+    return (t && BW_BTN_IDS.indexOf(t.id) >= 0) ? t : null;
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var t = dragTarget(e); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    var r = t.getBoundingClientRect();
+    drag = { el: t, id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
+    try { t.setPointerCapture(e.pointerId); } catch (err) {}
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault(); e.stopPropagation();
+    var px = Math.min(window.innerWidth - drag.w, Math.max(0, e.clientX - drag.dx));
+    var py = Math.min(window.innerHeight - drag.h, Math.max(0, e.clientY - drag.dy));
+    placeBtnAt(drag.el, px, py);
+    bwLayout[drag.el.id] = { x: bwPxToFrac(px, drag.w, window.innerWidth),
+                             y: bwPxToFrac(py, drag.h, window.innerHeight) };
+  }, true);
+  function dragEnd(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault(); e.stopPropagation();
+    drag = null; bwLayoutSave(bwLayout);
+  }
+  document.addEventListener('pointerup', dragEnd, true);
+  document.addEventListener('pointercancel', dragEnd, true);
+  // the game's own touch handlers must not fire while dragging
+  ['touchstart', 'touchend', 'click'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      if (dragTarget(e)) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  });
+
+  applyLayout();
+  window.addEventListener('resize', applyLayout);
+  window.addEventListener('orientationchange', function () { setTimeout(applyLayout, 60); });
+  window.__bwLayout = { ids: BW_BTN_IDS, get: function () { return bwLayout; },
+    apply: applyLayout, reset: resetLayout, enterCustomize: enterCustomize,
+    exitCustomize: exitCustomize, isCustomizing: function () { return customizing; } };
 
   var settingsBtn = document.createElement('button');
   settingsBtn.id = 'bwSettingsBtn';
@@ -426,6 +622,7 @@
   window.__qol = {
     settings: S, hit: hit, banner: banner, feed: feed, hurtFrom: hurtFrom,
     openSettings: function () { renderSettings(); settingsEl.style.display = 'flex'; },
+    layout: window.__bwLayout, syncAutoBridgeBtn: syncAutoBridgeBtn,
     cantAfford: function () {
       var modal = document.getElementById('shopModal');
       if (modal) { modal.classList.remove('bwCantAfford'); void modal.offsetWidth; modal.classList.add('bwCantAfford'); }
