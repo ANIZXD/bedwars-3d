@@ -9,7 +9,7 @@
    and only reloads when the player is NOT in a match. */
 'use strict';
 
-var CACHE = 'bedwars-v183-pwa1';
+var CACHE = 'bedwars-v184-pwa1';
 var CORE = [
   '/',
   '/bedwars_3d.html',
@@ -20,15 +20,15 @@ var CORE = [
   '/apple-touch-icon.png',
   '/three.min.js',
   '/GLTFLoader.js',
-  '/enhance.js?v=183',
-  '/overhaul.js?v=183',
-  '/lobby.js?v=183',
-  '/qr.js?v=183',
-  '/account.js?v=183',
-  '/graphics.js?v=183',
+  '/enhance.js?v=184',
+  '/overhaul.js?v=184',
+  '/lobby.js?v=184',
+  '/qr.js?v=184',
+  '/account.js?v=184',
+  '/graphics.js?v=184',
   '/animations.js?v=182',
-  '/qol.js?v=183',
-  '/pwa.js?v=183'
+  '/qol.js?v=184',
+  '/pwa.js?v=184'
 ];
 
 self.addEventListener('install', function (event) {
