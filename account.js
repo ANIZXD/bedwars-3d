@@ -191,6 +191,94 @@
     applyProfile(data.profile);
     return data;
   }
+  /* Perks Buy flow: payee info from backend env (never hardcoded here).
+     QR is generated on-device by qr.js from the upi:// intent. */
+  async function perkPaymentInfo(packId) {
+    return api('/api/perks/payment-info',
+      { method: 'POST', body: { pack: packId } });
+  }
+  var payPanel = null;
+  function closePayPanel() { if (payPanel) payPanel.style.display = 'none'; }
+  function showPayPanel(pack, info) {
+    if (!payPanel) {
+      payPanel = document.createElement('div');
+      payPanel.id = 'bwPayPanel';
+      payPanel.style.cssText = 'position:fixed;inset:0;z-index:99995;display:none;' +
+        'align-items:center;justify-content:center;background:rgba(2,6,16,.78);' +
+        'padding:14px;box-sizing:border-box;font-family:system-ui,sans-serif';
+      document.body.appendChild(payPanel);
+      payPanel.addEventListener('click', function (e) {
+        if (e.target === payPanel) closePayPanel();
+      });
+    }
+    var qrHtml = '';
+    try {
+      qrHtml = window.__bwQr ? window.__bwQr.svg(info.upiIntent, 220) : '';
+    } catch (e) { qrHtml = ''; }
+    payPanel.innerHTML =
+      '<div style="background:#0b1220;color:#e2e8f0;border:1px solid #2563eb;' +
+      'border-radius:16px;max-width:400px;width:100%;max-height:92vh;overflow:auto;' +
+      'padding:20px;text-align:center;box-sizing:border-box">' +
+      '<div style="font-size:19px;font-weight:900">Buy ' + esc(info.packName) + '</div>' +
+      '<div style="font-size:30px;font-weight:900;color:#f5c542;margin:4px 0 10px">₹' +
+      info.amountInr + '</div>' +
+      (qrHtml
+        ? '<div id="bwPayQr" style="display:flex;justify-content:center;margin-bottom:10px">' +
+          qrHtml + '</div>' +
+          '<div style="font-size:12px;color:#94a3b8;margin-bottom:10px">' +
+          'Scan with any UPI app · check the name shows as <b>' +
+          esc(info.payeeName) + '</b></div>'
+        : '') +
+      '<div style="font-size:12px;color:#94a3b8">UPI ID</div>' +
+      '<div id="bwPayUpiId" style="font-weight:800;word-break:break-all;margin-bottom:8px">' +
+      esc(info.upiId) + '</div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:12px">' +
+      '<button id="bwPayCopy" class="btn btn-secondary" style="flex:1;min-height:48px">COPY UPI ID</button>' +
+      '<a id="bwPayOpen" class="btn btn-primary" style="flex:1;min-height:48px;' +
+      'display:flex;align-items:center;justify-content:center;text-decoration:none" href="' +
+      esc(info.upiIntent) + '">OPEN UPI APP</a></div>' +
+      '<div style="font-size:13px;color:#cbd5e1;text-align:left;line-height:1.55;' +
+      'background:#111c30;border-radius:12px;padding:12px;margin-bottom:12px">' +
+      '<b>After paying:</b> send the payment <b>screenshot</b> + your Bed Wars ' +
+      'username (<b>' + esc(profile ? profile.username : '') + '</b>) + pack name (' +
+      esc(info.packName) + ') to <b>Discord @museaniz</b> or ' +
+      '<b>Instagram @aniz_huss</b>. You get a single-use <b>BWPERK</b> key — ' +
+      'redeem it in the Perks Shop below.</div>' +
+      '<button id="bwPayClose" class="btn btn-ghost" style="width:100%;min-height:48px">CLOSE</button>' +
+      '</div>';
+    payPanel.style.display = 'flex';
+    document.getElementById('bwPayClose').onclick = closePayPanel;
+    document.getElementById('bwPayCopy').onclick = async function () {
+      var btn = this;
+      try {
+        await navigator.clipboard.writeText(info.upiId);
+        btn.textContent = 'COPIED ✓';
+      } catch (e) {
+        var ta = document.createElement('textarea');
+        ta.value = info.upiId; document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); btn.textContent = 'COPIED ✓'; }
+        catch (e2) { btn.textContent = 'COPY FAILED'; }
+        ta.remove();
+      }
+      setTimeout(function () { btn.textContent = 'COPY UPI ID'; }, 2000);
+    };
+  }
+  async function buyPack(pack, btn) {
+    if (!profile) { toast('Log in first.'); return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'LOADING…'; }
+    try {
+      var info = await perkPaymentInfo(pack.id);
+      showPayPanel(pack, info);
+    } catch (e) {
+      toast(e.code === 'payments-unavailable' || e.status === 404
+        ? 'UPI buy is not live yet — message Discord @museaniz or Instagram @aniz_huss.'
+        : (e.message || 'Could not load payment info. Try again.'));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'BUY ₹' + pack.priceInr; }
+    }
+  }
+
   /* Server-issued single-use match token: fetched when a match starts,
      required by match-result. No token = no reward (anti-farming). */
   var matchToken = null, matchTokenPromise = null;
@@ -279,9 +367,17 @@
       '<input type="text" id="bwGateUser" class="styled-input" ' +
       'placeholder="Username (3-16, letters/numbers/_)" maxlength="16" ' +
       'autocomplete="username" style="margin-bottom:8px;width:100%">' +
+      '<div style="position:relative;margin-bottom:10px">' +
       '<input type="password" id="bwGatePass" class="styled-input" ' +
       'placeholder="Password (8+ chars)" maxlength="128" ' +
-      'autocomplete="current-password" style="margin-bottom:10px;width:100%">' +
+      'autocomplete="current-password" ' +
+      'style="width:100%;box-sizing:border-box;padding-right:56px">' +
+      '<button type="button" id="bwGatePassEye" aria-label="Show password" ' +
+      'aria-pressed="false" title="Show password" ' +
+      'style="position:absolute;right:6px;top:50%;transform:translateY(-50%);' +
+      'width:44px;height:44px;display:flex;align-items:center;justify-content:center;' +
+      'background:#1f2937;border:1px solid #334155;border-radius:8px;' +
+      'color:#cbd5e1;cursor:pointer;padding:0"></button></div>' +
       '<div class="btn-row" style="gap:8px;display:flex">' +
       '<button id="bwGateLogin" class="btn btn-primary" style="flex:1">' +
       'LOG IN</button>' +
@@ -343,6 +439,35 @@
       if (ev.key === 'Enter') run(login, 'Logging in')();
       ev.stopPropagation();
     });
+    /* Eye toggle (Aniz): see what he typed, fix typos before logging in. */
+    var eyeBtn = document.getElementById('bwGatePassEye');
+    var EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>' +
+      '<circle cx="12" cy="12" r="3"/></svg>';
+    var EYE_OFF = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M9.9 4.24A9.5 9.5 0 0 1 12 4c6.5 0 10 8 10 8a13.2 13.2 0 0 1-1.67 2.68"/>' +
+      '<path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/>' +
+      '<line x1="2" y1="2" x2="22" y2="22"/>' +
+      '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/></svg>';
+    function paintEye() {
+      var shown = pass.type === 'text';
+      eyeBtn.innerHTML = shown ? EYE_OFF : EYE;
+      eyeBtn.setAttribute('aria-label', shown ? 'Hide password' : 'Show password');
+      eyeBtn.setAttribute('aria-pressed', shown ? 'true' : 'false');
+      eyeBtn.title = shown ? 'Hide password' : 'Show password';
+    }
+    paintEye();
+    eyeBtn.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      pass.type = pass.type === 'password' ? 'text' : 'password';
+      paintEye();
+      pass.focus();
+      try { pass.setSelectionRange(pass.value.length, pass.value.length); } catch (e) {}
+    });
     document.getElementById('bwGateUser').addEventListener('keydown',
       function (ev) { ev.stopPropagation(); });
   }
@@ -395,7 +520,9 @@
         (pack.id === 'season' && perks.seasonPass.active);
       var state = owned
         ? '<b style="color:#4ade80">UNLOCKED ✓</b>'
-        : '<b style="color:#f5c542">🔒 ₹' + pack.priceInr + '</b>';
+        : '<button class="btn btn-primary bwBuyBtn" data-pack="' + pack.id +
+          '" style="min-height:44px;padding:9px 14px;font-weight:900">BUY ₹' +
+          pack.priceInr + '</button>';
       var extra = pack.id === 'season' && perks.seasonPass.active &&
           perks.seasonPass.expiresAt
         ? '<div style="font-size:11px;color:#94a3b8">Active until ' +
@@ -413,7 +540,7 @@
       'One-time packs · cosmetics & supporter only · ' +
       '<b>no pay-to-win</b> · not a subscription</div>' + rows +
       '<div style="font-size:12px;color:#cbd5e1;margin:10px 0;text-align:left">' +
-      'How to buy: pay by <b>UPI</b>, then message ' +
+      'How to buy: tap <b>BUY</b>, pay by <b>UPI</b> (QR / UPI app), then message ' +
       '<b>Discord @museaniz</b> or <b>Instagram @aniz_huss</b> with your ' +
       'Bed Wars username (<b>' + esc(profile.username) + '</b>) and the pack ' +
       'name. You get a single-use key — redeem it here.</div>' +
@@ -446,6 +573,14 @@
           : (e.message || 'Could not redeem. Check the key and try again.');
       }
     };
+    perksCard.querySelectorAll('.bwBuyBtn').forEach(function (b) {
+      b.onclick = function () {
+        var pack = PERK_PACKS.filter(function (p) {
+          return p.id === b.getAttribute('data-pack');
+        })[0];
+        if (pack) buyPack(pack, b);
+      };
+    });
   }
   function mount() {
     var hub = document.getElementById('hubView');
@@ -470,6 +605,7 @@
     beginMatch: beginMatch,
     requireAuth: function () { return Boolean(token && profile); },
     redeemPerkKey: redeemPerkKey, perkPacks: PERK_PACKS,
+    perkPaymentInfo: perkPaymentInfo, showPayPanel: showPayPanel,
     get profile() { return profile; },
     get loggedIn() { return Boolean(token && profile); },
     get isAdmin() { return Boolean(profile && profile.isAdmin === true); },

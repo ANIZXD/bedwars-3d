@@ -137,7 +137,8 @@
       x.font = (ln.bold ? 'bold ' : '') + (ln.size || 40) + 'px system-ui,sans-serif';
       x.fillText(ln.text, 256, 44 + i * 64);
     });
-    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+    var tex = new THREE.CanvasTexture(c); tex.anisotropy = 8;
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
     var w = opts.w || 5;
     sp.scale.set(w, w * c.height / 512, 1);
     return sp;
@@ -156,15 +157,46 @@
       x.fillStyle = '#dbeafe'; x.fillText(r[0], 36, 152 + i * 62);
       x.fillStyle = '#f5c542'; x.textAlign = 'right'; x.fillText(r[1], 476, 152 + i * 62); x.textAlign = 'left';
     });
-    var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+    var t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+  }
+
+  /* Aniz 2026-12-28: clean physical board — ONLY level + coins, big.
+     No leaderboard / goals clutter (floating panel removed). */
+  var BOARD_POS = { x: L.x + 10.5, z: L.z + 7 };
+  function levelCoinsTexture() {
+    var c = document.createElement('canvas'); c.width = 512; c.height = 640;
+    var x = c.getContext('2d');
+    x.fillStyle = '#0b1526'; x.fillRect(0, 0, 512, 640);
+    x.fillStyle = '#2563eb'; x.fillRect(0, 0, 512, 92);
+    x.fillStyle = '#fff'; x.font = 'bold 46px system-ui,sans-serif'; x.textAlign = 'center';
+    x.fillText('YOUR BOARD', 256, 62);
+    x.fillStyle = '#93c5fd'; x.font = 'bold 40px system-ui,sans-serif';
+    x.fillText('⭐ LEVEL', 256, 190);
+    x.fillStyle = '#ffffff'; x.font = '900 150px system-ui,sans-serif';
+    x.fillText(String(stats.level || 1), 256, 330);
+    x.fillStyle = '#f5c542'; x.font = 'bold 40px system-ui,sans-serif';
+    x.fillText('🪙 COINS', 256, 440);
+    x.font = '900 110px system-ui,sans-serif';
+    x.fillText(String(coins), 256, 555);
+    var daily = accountProfile && accountProfile.daily;
+    if (daily && daily.canClaim) {
+      x.fillStyle = '#4ade80'; x.font = 'bold 30px system-ui,sans-serif';
+      x.fillText('🎁 Daily +' + daily.nextReward + ' — press C', 256, 612);
+    }
+    var t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
   }
 
   var PORTALS = [
-    { id: 'practice', x: -18, z: L.z - 12.5, color: 0x22c55e, label: 'PRACTICE', sub: 'vs Bot' },
+    // Aniz 2026-12-28: solo/practice was clipping the NW tree (-20,489);
+    // moved in toward spawn/centre, clear of tree + how-to board.
+    { id: 'practice', x: -14, z: L.z - 10.5, color: 0x22c55e, label: 'PRACTICE', sub: 'vs Bot' },
+    // Matchmaking as a portal too (same queue as hub Quick Play button),
+    // centre-north so it is the first portal seen from spawn.
+    { id: 'quick', x: 0.5, z: L.z - 11, color: 0x38bdf8, label: 'QUICK PLAY', sub: 'MATCHMAKING' },
     { id: 'create', x: -6, z: L.z - 16.5, color: 0x2563eb, label: 'CREATE ROOM', sub: 'host a match' },
     { id: 'join', x: 7, z: L.z - 16.5, color: 0xdc2626, label: 'JOIN ROOM', sub: 'enter a code' },
     // v1.7.3: gold START portal — host only, starts the game for everyone
-    { id: 'start', x: 18, z: L.z - 12.5, color: 0xf5c542, label: 'START MATCH', sub: 'HOST ONLY' }
+    { id: 'start', x: 14, z: L.z - 10.5, color: 0xf5c542, label: 'START MATCH', sub: 'HOST ONLY' }
   ];
   var roomInfo = null; // {code,isHost,players} while waiting in a room
 
@@ -313,7 +345,7 @@
     ], { w: 4.2, border: '#22d3ee' });
     kSign.position.set(0, 3.6, 0); showcase.add(kSign);
 
-    /* how-to + leaderboard boards */
+    /* how-to + stats + level/coins boards */
     function board(x, z, rotY, tex) {
       var g = new THREE.Group(); g.position.set(x, L.y + 1, z); g.rotation.y = rotY; group.add(g);
       [-1.9, 1.9].forEach(function (px) {
@@ -339,6 +371,8 @@
       ['👕 Skins owned', owned.length + ' / ' + SKINS.length],
       ['✨ Equipped', skinById(equipped).name], ['', ''], ['Win = +100 coins', '']
     ], '#b45309'));
+    // Level + coins board near spawn (east of plaza, faces spawn).
+    board(BOARD_POS.x, BOARD_POS.z, -0.8, levelCoinsTexture());
 
     /* trees, lanterns, banners, crates */
     function tree(x, z, s) {
@@ -378,22 +412,14 @@
     '#bwLobbyBtn{width:100%;margin-top:10px;padding:14px;border-radius:12px;border:1px solid #1d4ed8;' +
     'background:#1d4ed8;color:#fff;font-weight:800;font-size:15px;cursor:pointer;min-height:52px}' +
     '#bwLobbyBtn:hover{background:#1e40af}' +
-    '#bwCoins{position:fixed;top:10px;right:12px;z-index:99990;background:rgba(8,14,26,.85);color:#f5c542;' +
+    '#bwCoins{pointer-events:none;position:fixed;top:10px;right:12px;z-index:99990;background:rgba(8,14,26,.85);color:#f5c542;' +
     'border:1px solid rgba(245,197,66,.55);border-radius:999px;padding:8px 16px;font:800 15px system-ui,sans-serif;display:none}' +
-    '#bwLobbyHint{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:99990;display:none;' +
+    '#bwLobbyHint{pointer-events:none;position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:99990;display:none;' +
     'background:rgba(8,14,26,.85);color:#dbeafe;border:1px solid rgba(96,165,250,.5);border-radius:12px;' +
     'padding:10px 18px;font:600 14px system-ui,sans-serif;text-align:center}' +
-    '#bwGoals{position:fixed;top:10px;left:10px;z-index:99990;display:none;width:min(248px,72vw);' +
-    'background:rgba(5,8,16,.88);color:#fff;border:1px solid #2563eb;border-radius:12px;padding:10px 12px;' +
-    'font:600 12px system-ui,sans-serif;line-height:1.45}' +
-    '#bwGoals h3{margin:0 0 6px;font-size:12px;letter-spacing:1px;color:#93c5fd}' +
-    '#bwGoals .bar{height:8px;background:#1e293b;border-radius:99px;overflow:hidden;margin:3px 0 7px}' +
-    '#bwGoals .bar i{display:block;height:100%;background:#2563eb}' +
-    '#bwGoals .bar.red i{background:#dc2626}' +
-    '#bwGoals button{width:100%;min-height:40px;border:0;border-radius:9px;background:#dc2626;color:#fff;' +
-    'font-weight:800;cursor:pointer;margin:2px 0 7px}' +
-    '#bwGoals button:disabled{background:#1e293b;color:#94a3b8;cursor:default}' +
-    '#bwGoals ol{margin:2px 0 0;padding-left:18px}#bwGoals .me{color:#f5c542;font-weight:800}' +
+    '#bwBoardClaim{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:99992;display:none;' +
+    'background:#dc2626;color:#fff;border:0;border-radius:12px;padding:14px 22px;min-height:52px;' +
+    'font:800 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.45)}' +
     '#bwSkinShop{position:fixed;inset:0;z-index:99996;display:none;align-items:center;justify-content:center;background:rgba(2,6,16,.72);font-family:system-ui,sans-serif}' +
     '#bwSkinShop .card{background:#0b1220;color:#e2e8f0;border:1px solid rgba(245,197,66,.55);border-radius:18px;' +
     'max-width:640px;width:94%;max-height:90vh;overflow:auto;padding:22px}' +
@@ -407,13 +433,15 @@
     'font-family:system-ui,sans-serif;text-align:center}' +
     '#bwCountdown .num{font-size:min(34vw,220px);font-weight:900;color:#fff;text-shadow:0 0 44px #2563eb,0 8px 0 #1e3a8a;line-height:1}' +
     '#bwCountdown .lbl{font-size:24px;font-weight:800;color:#bfdbfe;letter-spacing:3px}' +
+    '@media (max-height:500px){#bwLobbyHint{bottom:98px;max-width:44vw;font-size:12px;padding:7px 10px}' +
+    '#bwBoardClaim{bottom:154px}}' +
     '@keyframes bwCdPulse{0%{transform:scale(1.65);opacity:.2}35%{transform:scale(1);opacity:1}80%{transform:scale(.94)}100%{transform:scale(.9);opacity:.85}}' +
     '#bwCountdown .num.pulse{animation:bwCdPulse .92s cubic-bezier(.2,1.4,.4,1) both}';
   document.head.appendChild(css);
 
   var coinsEl = document.createElement('div'); coinsEl.id = 'bwCoins'; document.body.appendChild(coinsEl);
   var roomBannerEl = document.createElement('div'); roomBannerEl.id = 'bwRoomBanner';
-  roomBannerEl.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99991;display:none;' +
+  roomBannerEl.style.cssText = 'pointer-events:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99991;display:none;' +
     'background:rgba(8,14,26,.9);color:#fde68a;border:1px solid rgba(245,197,66,.6);border-radius:12px;' +
     'padding:10px 18px;font:800 14px system-ui,sans-serif;text-align:center;max-width:92vw';
   document.body.appendChild(roomBannerEl);
@@ -442,8 +470,7 @@
   function leaveForMatch() {
     lobbyActive = false;
     if (window.__bwSetZone) window.__bwSetZone('match');
-    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; goalsEl.style.display = 'none';
-    goalsEl.style.display = 'none'; renderRoomBanner();
+    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; renderBoardClaim(); renderRoomBanner();
   }
   var hintEl = document.createElement('div'); hintEl.id = 'bwLobbyHint'; document.body.appendChild(hintEl);
   var shopEl = document.createElement('div'); shopEl.id = 'bwSkinShop'; document.body.appendChild(shopEl);
@@ -454,70 +481,33 @@
   function refreshCoins() { coinsEl.textContent = '🪙 ' + coins; }
   refreshCoins();
 
-  /* ---- retention: next-skin goal, daily reward, leaderboard ---- */
-  var goalsEl = document.createElement('div'); goalsEl.id = 'bwGoals';
-  document.body.appendChild(goalsEl);
-  var leaderboardRows = null, leaderboardAt = 0;
-  function escHtml(v) {
-    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+  /* ---- daily reward: small claim at the level/coins board only ----
+     (floating goals panel removed 2026-12-28; hub Quick Play stays) */
+  var boardClaimEl = document.createElement('button');
+  boardClaimEl.id = 'bwBoardClaim';
+  document.body.appendChild(boardClaimEl);
+  var nearBoard = false, claimingDaily = false;
+  function renderBoardClaim() {
+    var daily = accountProfile && accountProfile.daily;
+    var show = lobbyActive && nearBoard && daily && daily.canClaim && !claimingDaily;
+    boardClaimEl.style.display = show ? 'block' : 'none';
+    if (show) boardClaimEl.textContent =
+      '🎁 Claim daily +' + daily.nextReward + ' coins — press C';
   }
-  function renderGoals() {
-    if (!lobbyActive || !accountProfile) { goalsEl.style.display = 'none'; return; }
-    goalsEl.style.display = 'block';
-    var next = SKINS.filter(function (sk) { return owned.indexOf(sk.id) < 0; })
-      .sort(function (a, b) { return a.price - b.price; })[0];
-    var skinHtml = next
-      ? 'Next skin: <b>' + escHtml(next.name) + '</b> — ' + coins + ' / ' + next.price +
-        ' coins (' + Math.max(0, next.price - coins) + ' to go)' +
-        '<div class="bar"><i style="width:' + Math.min(100, coins / next.price * 100) + '%"></i></div>'
-      : 'All skins owned. Nice.<div class="bar"><i style="width:100%"></i></div>';
-    var lvl = stats.level || 1;
-    var xpBase = (lvl - 1) * (lvl - 1) * 100, xpNext = lvl * lvl * 100;
-    var xpHtml = 'Level ' + lvl + ' — ' + Math.max(0, xpNext - (stats.xp || 0)) + ' XP to level ' + (lvl + 1) +
-      '<div class="bar red"><i style="width:' +
-      Math.min(100, Math.max(0, ((stats.xp || 0) - xpBase) / (xpNext - xpBase) * 100)) + '%"></i></div>';
-    var daily = accountProfile.daily;
-    var dailyHtml = !daily ? ''
-      : daily.canClaim
-        ? '<button id="bwDailyBtn">Claim daily +' + daily.nextReward + ' coins' +
-          (daily.streak ? ' (streak ' + daily.streak + ')' : '') + '</button>'
-        : '<button disabled>Daily claimed — streak ' + daily.streak + ', back tomorrow</button>';
-    var lbHtml = '<h3>TOP PLAYERS</h3>' + (leaderboardRows
-      ? (leaderboardRows.length
-          ? '<ol>' + leaderboardRows.map(function (r) {
-              var me = accountProfile && r.username === accountProfile.username;
-              return '<li' + (me ? ' class="me"' : '') + '>' + escHtml(r.username) +
-                ' — ' + r.wins + ' wins · Lv ' + r.level + '</li>';
-            }).join('') + '</ol>'
-          : 'No wins yet — be the first.')
-      : 'Loading…');
-    goalsEl.innerHTML = '<h3>YOUR GOALS</h3>' + skinHtml + xpHtml + dailyHtml +
-      '<button id="bwQuickBtn" style="background:#1d4ed8;margin-top:8px">QUICK PLAY — FIND A MATCH</button>' + lbHtml;
-    var qb = goalsEl.querySelector('#bwQuickBtn');
-    if (qb) qb.onclick = function () { if (window.quickPlay) window.quickPlay(); };
-    var btn = goalsEl.querySelector('#bwDailyBtn');
-    if (btn) btn.onclick = async function () {
-      btn.disabled = true; btn.textContent = 'Claiming…';
-      try {
-        var data = await window.__bwAccount.claimDaily();
-        if (typeof showToast === 'function')
-          showToast('Daily reward +' + data.reward.coins + ' coins — streak ' + data.reward.streak);
-      } catch (e) {
-        if (typeof showToast === 'function') showToast(e.message);
-        renderGoals();
-      }
-    };
+  async function claimDailyAtBoard() {
+    var daily = accountProfile && accountProfile.daily;
+    if (!lobbyActive || !nearBoard || !daily || !daily.canClaim || claimingDaily) return;
+    claimingDaily = true; renderBoardClaim();
+    try {
+      var data = await window.__bwAccount.claimDaily(); // applyProfile rebuilds board
+      if (typeof showToast === 'function')
+        showToast('Daily reward +' + data.reward.coins + ' coins — streak ' + data.reward.streak);
+    } catch (e) {
+      if (typeof showToast === 'function') showToast(e.message);
+    }
+    claimingDaily = false; renderBoardClaim();
   }
-  function refreshLeaderboard() {
-    if (!window.__bwAccount || !window.__bwAccount.leaderboard) return;
-    if (Date.now() - leaderboardAt < 60000 && leaderboardRows) { renderGoals(); return; }
-    leaderboardAt = Date.now();
-    window.__bwAccount.leaderboard().then(function (rows) {
-      leaderboardRows = rows; renderGoals();
-    }).catch(function () { leaderboardRows = []; renderGoals(); });
-  }
+  boardClaimEl.onclick = claimDailyAtBoard;
 
   function renderSkinShop() {
     var rows = SKINS.map(function (s) {
@@ -574,7 +564,7 @@
   /* ---------------- flow: enter lobby / portals / countdown ---------------- */
   function enterLobby() {
     if (!authed()) { if (typeof showToast === 'function') showToast('Log in to play.'); return; }
-    lobbyActive = true;
+    lobbyActive = true; nearBoard = false;
     if (window.__bwSetZone) window.__bwSetZone('lobby');
     var endEl = document.getElementById('bwEndScreen'); // v1.7.3
     if (endEl) endEl.style.display = 'none';
@@ -582,7 +572,7 @@
     if (ov) ov.style.display = 'none';
     coinsEl.style.display = 'block';
     hintEl.style.display = 'block';
-    renderGoals(); refreshLeaderboard();
+    renderBoardClaim();
     hintEl.innerHTML = '🏝 <b>Lobby Island</b> — walk into a portal to play · <b>E</b> skin shop · <b>Esc</b> menu';
     if (typeof player !== 'undefined') {
       var spawnX = SPAWN.x + (roomInfo
@@ -597,8 +587,7 @@
   }
   function exitLobbyToMenu() {
     lobbyActive = false;
-    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; goalsEl.style.display = 'none';
-    goalsEl.style.display = 'none'; renderRoomBanner();
+    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; renderBoardClaim(); renderRoomBanner();
     var ov = document.getElementById('overlay');
     if (ov) ov.style.display = 'flex';
     // In a waiting room, Esc goes back to the waiting hub screen.
@@ -630,8 +619,17 @@
       return;
     }
     lobbyActive = false;
-    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; goalsEl.style.display = 'none';
-    if (id === 'practice') {
+    coinsEl.style.display = 'none'; hintEl.style.display = 'none'; renderBoardClaim();
+    if (id === 'quick') {
+      // Same matchmaking queue as the hub Quick Play button: show hub
+      // behind the queue card so Cancel lands back on the hub, not a
+      // hidden-overlay lobby.
+      var ovQ = document.getElementById('overlay');
+      if (ovQ) ovQ.style.display = 'flex';
+      if (document.exitPointerLock) document.exitPointerLock();
+      if (typeof showMainHub === 'function') showMainHub();
+      if (window.quickPlay) window.quickPlay();
+    } else if (id === 'practice') {
       if (typeof startLocalGame === 'function') startLocalGame();
     } else {
       var ov = document.getElementById('overlay');
@@ -650,7 +648,7 @@
       if (endEl) endEl.style.display = 'none';
       var r = orig.apply(this, arguments);
       lobbyActive = false;
-      coinsEl.style.display = 'none'; hintEl.style.display = 'none'; goalsEl.style.display = 'none';
+      coinsEl.style.display = 'none'; hintEl.style.display = 'none'; renderBoardClaim();
       matchDeaths = 0; wasDead = false; matchStartAt = Date.now();
       if (window.__bwAccount && window.__bwAccount.beginMatch) window.__bwAccount.beginMatch();
       if (typeof gameRunning !== 'undefined') gameRunning = false;
@@ -744,6 +742,7 @@
   document.addEventListener('keydown', function (e) {
     if (!lobbyActive) return;
     if (e.key === 'e' || e.key === 'E') toggleSkinShop();
+    if (e.key === 'c' || e.key === 'C') claimDailyAtBoard();
     if (e.key === 'Escape' && shopEl.style.display === 'flex') toggleSkinShop(false);
   });
   document.addEventListener('pointerlockchange', function () {
@@ -821,12 +820,20 @@
         window.__bwLobbyUpdateAt = now;
         try { sendPlayerUpdate(); } catch (e) {}
       }
+      var bdx = player.pos.x - BOARD_POS.x, bdz = player.pos.z - BOARD_POS.z;
+      var wasNearBoard = nearBoard;
+      nearBoard = bdx * bdx + bdz * bdz < 30;
+      if (nearBoard !== wasNearBoard) renderBoardClaim();
       // near skin displays -> hint
       var nearShop = displays.some(function (d) {
         var dx = player.pos.x - d.x, dz = player.pos.z - d.z;
         return dx * dx + dz * dz < 16;
       });
-      hintEl.innerHTML = nearShop
+      hintEl.innerHTML = nearBoard
+        ? '⭐ <b>Level ' + (stats.level || 1) + '</b> · 🪙 <b>' + coins + ' coins</b>' +
+          ((accountProfile && accountProfile.daily && accountProfile.daily.canClaim)
+            ? ' · <b>C</b> claim daily' : '')
+        : nearShop
         ? '👕 <b>Skin Shop</b> — press <b>E</b> to buy / equip · 🪙 ' + coins
         : roomInfo
           ? (roomInfo.isHost
@@ -866,7 +873,8 @@
     var views = {
       lobby:  { pos: [L.x + 32, L.y + 19, L.z + 40], look: [L.x, L.y + 2, L.z - 2] },
       shop:   { pos: [L.x - 13, L.y + 4.2, L.z + 0.5], look: [L.x - 13, L.y + 2.6, L.z + 9.5] },
-      portal: { pos: [L.x + 15, L.y + 8.5, L.z + 8], look: [L.x - 1, L.y + 3, L.z - 15] },
+      portal: { pos: [L.x + 0.5, L.y + 8, L.z + 26], look: [L.x, L.y + 2, L.z - 12] },
+      board:  { pos: [BOARD_POS.x - 7.5, L.y + 4.6, BOARD_POS.z + 7.5], look: [BOARD_POS.x, L.y + 3.4, BOARD_POS.z] },
       map:    { pos: [52, 42, 88], look: [0, 1, 6] },
       base:   { pos: [24, 15, 88], look: [0, 2, 58] },
       mid:    { pos: [26, 17, 30], look: [0, 4, 0] }
@@ -890,13 +898,13 @@
     if (!p) {
       coins = 0; owned = ['classic']; equipped = 'classic';
       stats = { wins: 0, games: 0, finalKills: 0, kills: 0, deaths: 0, xp: 0, level: 1 };
-      refreshCoins(); applyEquippedSkin(); renderGoals();
+      refreshCoins(); applyEquippedSkin(); renderBoardClaim();
     }
     if (p) {
       coins = p.coins; owned = p.ownedSkins.slice(); equipped = p.equippedSkin;
       stats = { wins: p.wins, games: p.games, finalKills: p.finalKills,
         kills: p.kills, deaths: p.deaths, xp: p.xp, level: p.level };
-      saveEconomy(); refreshCoins(); applyEquippedSkin(); buildLobby(); renderGoals();
+      saveEconomy(); refreshCoins(); applyEquippedSkin(); buildLobby(); renderBoardClaim();
     }
   }
   window.__bwLobby = {
@@ -905,6 +913,8 @@
     clearRoom: clearRoom, leaveForMatch: leaveForMatch,
     get roomInfo() { return roomInfo; },
     get coins() { return coins; }, get equipped() { return equipped; },
-    get active() { return lobbyActive; }
+    get active() { return lobbyActive; },
+    portals: PORTALS, boardPos: BOARD_POS,
+    get nearBoard() { return nearBoard; }
   };
 })();

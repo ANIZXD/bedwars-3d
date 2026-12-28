@@ -4,8 +4,8 @@
    - beforeunload confirmation while a match or Quick Play queue is active
    - back-button guard (confirm instead of silently leaving the match)
    - no pull-to-refresh / overscroll, no double-tap zoom, no long-press menu
-   - installable PWA (manifest + service worker + Install App button,
-     iOS "Add to Home Screen" instructions fallback)
+   - installable PWA (manifest + service worker + small Install App row
+     inside the Profile tab, iOS "Add to Home Screen" fallback)
    - screen wake lock during a match; update toast that never reloads
      mid-match. Fullscreen button already exists in the main script. */
 (function () {
@@ -71,8 +71,7 @@
     'html,body{overscroll-behavior:none!important}' +
     'body{touch-action:manipulation}' +
     '#gameCanvas,#touchControls,#bwQueue,#bwEndScreen{touch-action:none}' +
-    'img,canvas{-webkit-touch-callout:none}' +
-    '@media (max-height:500px){#bwInstallNote{display:none!important}}';
+    'img,canvas{-webkit-touch-callout:none}';
   document.head.appendChild(css);
 
   document.addEventListener('contextmenu', function (e) {
@@ -142,17 +141,23 @@
   function installButton() { return document.getElementById('bwInstallBtn'); }
   function refreshInstallButton() {
     var btn = installButton(); if (!btn) return;
+    var row = document.getElementById('bwInstallRow');
     var note = document.getElementById('bwInstallNote');
-    if (isStandalone) { btn.style.display = 'none'; if (note) note.style.display = 'none'; return; }
-    if (deferredInstall) {
-      btn.style.display = 'flex';
-      if (note) { note.style.display = 'block'; note.textContent = 'Install Bed Wars like an app — full screen, no browser buttons, no accidental reset.'; }
-    } else if (isIOS) {
-      btn.style.display = 'flex';
-      if (note) { note.style.display = 'block'; note.textContent = 'iPhone/iPad: tap Share, then "Add to Home Screen" to install Bed Wars like an app.'; }
-    } else {
+    // Whole row hidden when already installed, or when this browser
+    // offers no install path (desktop without a prompt event).
+    if (isStandalone || (!deferredInstall && !isIOS)) {
+      if (row) row.style.display = 'none';
       btn.style.display = 'none';
       if (note) note.style.display = 'none';
+      return;
+    }
+    if (row) row.style.display = 'flex';
+    btn.style.display = 'flex';
+    if (note) {
+      note.style.display = 'block';
+      note.textContent = deferredInstall
+        ? 'Full screen, no browser buttons, no accidental reset.'
+        : 'iPhone/iPad: tap Share, then "Add to Home Screen".';
     }
   }
   window.addEventListener('beforeinstallprompt', function (e) {
@@ -182,26 +187,33 @@
     }
   }
 
-  function buildInstallCard() {
-    var hub = document.getElementById('hubView');
-    if (!hub || document.getElementById('bwInstallCard')) return;
-    var card = document.createElement('div');
-    card.className = 'home-card';
-    card.id = 'bwInstallCard';
-    card.innerHTML =
-      '<div class="section-title">APP</div>' +
-      '<button id="bwInstallBtn" class="btn btn-primary" style="width:100%;display:none;">' +
-      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>' +
-      'INSTALL APP</button>' +
-      '<div id="bwInstallNote" style="display:none;margin-top:10px;font-size:11px;color:#64748b;text-align:center;"></div>';
-    var solo = document.getElementById('soloCard');
-    if (solo && solo.parentNode === hub) hub.insertBefore(card, solo.nextSibling);
-    else hub.appendChild(card);
+  /* Small install row inside the Profile tab (Aniz: the big Install App
+     card looked bad in the hub main area). Never a hub card. */
+  function buildInstallRow() {
+    if (document.getElementById('bwInstallRow')) { refreshInstallButton(); return; }
+    var profile = document.querySelector('[data-bw-section="profile"]');
+    if (!profile) { setTimeout(buildInstallRow, 300); return; }
+    var row = document.createElement('div');
+    row.id = 'bwInstallRow';
+    row.style.cssText = 'display:none;grid-column:1/-1;align-items:center;gap:12px;' +
+      'background:#111827;border:1px solid #334155;border-radius:12px;' +
+      'padding:10px 12px;text-align:left;min-width:0;box-sizing:border-box';
+    row.innerHTML =
+      '<div style="flex:1;min-width:0">' +
+      '<div style="font-size:13px;font-weight:900;color:#f8fafc">📱 Install App</div>' +
+      '<div id="bwInstallNote" style="display:none;margin-top:2px;font-size:11px;color:#94a3b8;line-height:1.45"></div>' +
+      '</div>' +
+      '<button type="button" id="bwInstallBtn" class="btn btn-primary" ' +
+      'style="display:none;align-items:center;gap:7px;min-height:44px;' +
+      'padding:9px 14px;font-weight:900;white-space:nowrap;flex:0 0 auto">' +
+      '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>' +
+      'INSTALL</button>';
+    profile.appendChild(row);
     document.getElementById('bwInstallBtn').addEventListener('click', onInstallClick);
     refreshInstallButton();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildInstallCard);
-  else buildInstallCard();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildInstallRow);
+  else buildInstallRow();
 
   /* ---------- service worker + safe update ---------- */
   var updateReady = false;
@@ -239,6 +251,7 @@
     isStandalone: function () { return isStandalone; },
     hasInstallPrompt: function () { return !!deferredInstall; },
     refreshInstallButton: refreshInstallButton,
+    buildInstallRow: buildInstallRow,
     wakeLockHeld: function () { return !!wakeLock; }
   };
 })();

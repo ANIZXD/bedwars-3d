@@ -1244,7 +1244,6 @@ html.is-mobile .bwRow input[type=range]{width:min(150px,42dvw)}
 }
 html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:none!important}
 /* lobby goals panel: never taller than the (short) landscape screen */
-html.is-mobile #bwGoals{max-height:calc(100dvh - 20px);overflow-y:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch}
 </style>
 </head>
 <body>
@@ -3213,8 +3212,8 @@ const canvas = document.getElementById('gameCanvas');
 
 function createSafeWebGLRenderer(targetCanvas) {
   const attempts = [
-    { canvas: targetCanvas, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' },
-    { canvas: targetCanvas, antialias: false, preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false },
+    { canvas: targetCanvas, antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' },
+    { canvas: targetCanvas, antialias: true, preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false },
     { canvas: targetCanvas, antialias: false, alpha: false, failIfMajorPerformanceCaveat: false }
   ];
   for (const opts of attempts) {
@@ -3237,11 +3236,6 @@ function createSafeWebGLRenderer(targetCanvas) {
   throw new Error('WebGL context could not be initialized');
 }
 
-const renderer = createSafeWebGLRenderer(canvas);
-renderer.setSize(window.innerWidth, window.innerHeight);
-
-// Adaptive quality: mobile GPUs get lower pixel ratio + shorter render distance
-// so the game stays smooth on phones instead of chugging.
 // Mobile = touch is the PRIMARY input. A touchscreen laptop with a mouse/trackpad
 // reports maxTouchPoints > 0 but pointer:fine, and must stay on the PC HUD.
 // #mobile or #pc on the URL forces a mode. Hash, not query: the server matches
@@ -3250,16 +3244,35 @@ const uiParam = ({ '#mobile': 'mobile', '#pc': 'pc' })[location.hash] || null;
 const isMobile = uiParam ? uiParam === 'mobile' :
                  (/Android|iPhone|iPad|iPod|Mobile|webOS/i.test(navigator.userAgent) ||
                   (navigator.maxTouchPoints > 1 && window.matchMedia('(pointer: coarse)').matches));
+// Sharpness (Aniz phone playtest 2026-12-28: "everything blurry"): phones
+// were forced to 0.75 pixel ratio on a DPR 2-3 screen = ~3x upscale blur.
+// Quality now sets a real render scale, capped at DPR 2; adaptive scaling
+// still drops it briefly if FPS sags. Default Balanced.
+function bwQualityIndex() {
+  try {
+    var v = localStorage.getItem('bwQuality');
+    if (v === null) return 1;
+    return Math.min(2, Math.max(0, parseInt(v, 10) || 0));
+  } catch (e) { return 1; }
+}
+function bwBasePixelRatio(q) {
+  var idx = (q === undefined) ? bwQualityIndex() : Math.min(2, Math.max(0, q | 0));
+  var cap = isMobile ? [1.5, 1.75, 2][idx] : [1, 1.35, 2][idx];
+  return Math.min(window.devicePixelRatio || 1, cap);
+}
+window.bwBasePixelRatio = bwBasePixelRatio;
+window.bwQualityIndex = bwQualityIndex;
+
+const renderer = createSafeWebGLRenderer(canvas);
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+// Render scale from quality (see bwBasePixelRatio above).
 if (isMobile) {
-  renderer.setPixelRatio(1);
+  renderer.setPixelRatio(bwBasePixelRatio());
   renderDistIndex = 0; // Low fog density = farther clear, but we lower pixel ratio to compensate
   document.documentElement.classList.add('is-mobile');
 } else {
-  // v1.7.2 light perf pass: start at the saved quality's pixel ratio
-  // (LOW 0.85 default) instead of 1.0 then dropping after 2s of sag.
-  let _q0 = 0;
-  try { _q0 = Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0)); } catch (e) {}
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [0.85, 1.1, 1.35][_q0]));
+  renderer.setPixelRatio(bwBasePixelRatio());
 }
 renderer.shadowMap.enabled = false; // DISABLED shadows - causes lag
 
@@ -8756,13 +8769,13 @@ function animate(now) {
     if (now - _adaptLast > 1200 && _fpsFrames > 15) {
       const fps = _fpsFrames / _fpsAcc;
       window.__bwPerf.fps = Math.round(fps);
-      const base = isMobile ? 0.75 : Math.min(window.devicePixelRatio || 1, [0.85, 1.1, 1.35][parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0]);
+      const base = bwBasePixelRatio();
       // Adaptive target follows the display (up to the 120 cap), never
       // assumes 60: drop when well under refresh, restore near refresh.
       _refreshEst = Math.min(BW_FPS_CAP, Math.max(60, _refreshEst * 0.995, fps));
       window.__bwPerf.target = Math.round(_refreshEst);
-      if (fps < Math.max(45, _refreshEst * 0.7) && _pixelScale > 0.45)
-        _pixelScale = Math.max(0.45, _pixelScale - (isMobile ? 0.25 : 0.2));
+      if (fps < Math.max(45, _refreshEst * 0.7) && _pixelScale > 0.65)
+        _pixelScale = Math.max(0.65, _pixelScale - (isMobile ? 0.15 : 0.2));
       else if (fps > _refreshEst * 0.95 && _pixelScale < 1)
         _pixelScale = Math.min(1, _pixelScale + 0.1);
       else _pixelScale = _pixelScale;
@@ -8898,14 +8911,15 @@ bwSetZone('menu');
 updateHUD();
 requestAnimationFrame(animate);
 </script>
-<script src="enhance.js?v=182"></script>
-<script src="overhaul.js?v=182"></script>
-<script src="lobby.js?v=182"></script>
-<script src="account.js?v=182"></script>
-<script src="graphics.js?v=182"></script>
+<script src="enhance.js?v=183"></script>
+<script src="overhaul.js?v=183"></script>
+<script src="lobby.js?v=183"></script>
+<script src="qr.js?v=183"></script>
+<script src="account.js?v=183"></script>
+<script src="graphics.js?v=183"></script>
 <script src="animations.js?v=182"></script>
-<script src="qol.js?v=182"></script>
-<script src="pwa.js?v=182"></script>
+<script src="qol.js?v=183"></script>
+<script src="pwa.js?v=183"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.
@@ -8993,7 +9007,7 @@ document.addEventListener('click', function (e) {
 (function(){
   var hub=document.getElementById('hubView'); if(!hub||document.getElementById('bwHubTabs')) return;
   var TABS=[
-    {id:'profile',label:'👤 PROFILE',cards:['nameCard','bwAccountCard']},
+    {id:'profile',label:'👤 PROFILE',cards:['nameCard','bwAccountCard','bwInstallRow']},
     {id:'perks',label:'🛒 PERKS',cards:['bwPerksCard']},
     {id:'skins',label:'👕 SKINS',cards:[]},
     {id:'settings',label:'⚙ SETTINGS',cards:['cameraCard']},

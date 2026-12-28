@@ -66,7 +66,7 @@
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(glyph, 64, 88);
     x.fillStyle = 'rgba(0,0,0,.18)';
     for (var i = 0; i < 5; i++) x.fillRect(12 + i * 26, 0, 7, 192); // cloth folds
-    var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+    var t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
   }
 
   function build(themeName) {

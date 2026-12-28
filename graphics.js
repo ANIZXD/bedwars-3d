@@ -17,8 +17,9 @@
     // v1.8.1: mobile always Low — no shadow map, bloom passes or fog
     // layers on a phone GPU, whatever quality was saved on PC.
     if (document.documentElement.classList.contains('is-mobile')) return 0;
-    try { return Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0)); }
-    catch (e) { return 0; }
+    try { var v = localStorage.getItem('bwQuality');
+      return v === null ? 1 : Math.min(2, Math.max(0, parseInt(v, 10) || 0)); }
+    catch (e) { return 1; }
   }
   var Q = quality();
 
@@ -72,7 +73,7 @@
       }
       x.putImageData(img, 0, 0);
       var t = new THREE.CanvasTexture(c);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
       return t;
     }
     var at = function (i, j) { return H[((j + S) % S) * S + ((i + S) % S)]; };

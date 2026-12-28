@@ -175,7 +175,7 @@
     $('qFov').value = S.fov; $('qVol').value = S.volume;
     try { var bv = parseFloat(localStorage.getItem('bwBrightness')); if (bv >= 0.6 && bv <= 1.3) S.brightness = bv; else S.brightness = 0.85; } catch (e) {}
     $('qBright').value = S.brightness;
-    $('qQual').value = localStorage.getItem('bwQuality') || '1';
+    $('qQual').value = String(window.bwQualityIndex ? window.bwQualityIndex() : 1);
     $('qShake').checked = S.shake; $('qBob').checked = S.bob;
     $('qDmg').checked = S.dmgNums; $('qMap').checked = S.minimap; $('qGuide').checked = !!S.guide;
     $('qCross').value = S.crosshair; $('qAtkBar').checked = S.attackBar !== false;
@@ -197,7 +197,8 @@
       var bl = document.getElementById('brightValue'); if (bl) bl.textContent = Math.round(S.brightness * 100) + '%'; };
     $('qQual').onchange = function () {
       try { localStorage.setItem('bwQuality', this.value); } catch (e) {}
-      if (window.__bwGraphics && window.__bwGraphics.setQuality) window.__bwGraphics.setQuality(parseInt(this.value, 10) || 0);
+      if (window.__bwSetQuality) window.__bwSetQuality(parseInt(this.value, 10) || 0);
+      else if (window.__bwGraphics && window.__bwGraphics.setQuality) window.__bwGraphics.setQuality(parseInt(this.value, 10) || 0);
       if (typeof showToast === 'function') showToast('Quality applied');
     };
     $('qShake').onchange = function () { S.shake = this.checked; save(); };

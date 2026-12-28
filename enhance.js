@@ -106,12 +106,11 @@
 
   /* ---------- quality: persisted pixel-ratio cycle ---------- */
   var QUALITIES = [
-    { name: 'LOW', ratio: 0.85 },
-    { name: 'BALANCED', ratio: 1.1 },
-    { name: 'HIGH', ratio: 1.35 }
+    { name: 'LOW' }, { name: 'BALANCED' }, { name: 'HIGH' }
   ];
-  var qIdx = 0; // v1.4 low-spec default
-  try { qIdx = Math.min(2, Math.max(0, parseInt(localStorage.getItem('bwQuality') || '0', 10) || 0)); } catch (e) {}
+  // Default Balanced; render scale via bwBasePixelRatio (mobile
+  // 1.5/1.75/2 capped by DPR — was a blurry forced 0.75 on phones).
+  var qIdx = (window.bwQualityIndex ? window.bwQualityIndex() : 1);
   function applyQuality() {
     var q = QUALITIES[qIdx];
     document.getElementById('bwQualityBtn').textContent = 'QUALITY: ' + q.name;
@@ -120,11 +119,15 @@
     // v1.8.1: mobile never gets shadows/bloom/fog layers (graphics Q>=1)
     if (window.__bwGraphics && window.__bwGraphics.setQuality) window.__bwGraphics.setQuality(mob ? 0 : qIdx);
     if (typeof renderer !== 'undefined' && renderer.setPixelRatio) {
-      renderer.setPixelRatio(mob ? 0.75 : Math.min(window.devicePixelRatio || 1, q.ratio));
+      renderer.setPixelRatio(window.bwBasePixelRatio ? window.bwBasePixelRatio(qIdx) : Math.min(window.devicePixelRatio || 1, 1.75));
       renderer.setSize(window.innerWidth, window.innerHeight);
     }
   }
   document.getElementById('bwQualityBtn').onclick = function () { qIdx = (qIdx + 1) % 3; applyQuality(); };
+  window.__bwApplyQuality = applyQuality;
+  window.__bwSetQuality = function (idx) {
+    qIdx = Math.min(2, Math.max(0, idx | 0)); applyQuality();
+  };
 
   /* ---------- hitmarker on attack click ---------- */
   document.addEventListener('mousedown', function (e) {
