@@ -50,7 +50,8 @@ const PRIVILEGE_KEYS = ['admin', 'isadmin', 'is_admin', 'role', 'roles', 'perm',
     'superuser', 'staff', 'mod', 'moderator', 'privileged'];
 
 const PUBLIC_EXT = new Set(['.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.gif',
-    '.svg', '.ico', '.glb', '.gltf', '.bin', '.wasm', '.woff2', '.mp3', '.ogg', '.wav']);
+    '.svg', '.ico', '.glb', '.gltf', '.bin', '.wasm', '.woff2', '.mp3', '.ogg', '.wav',
+    '.json']); // .json = PWA manifest.json only in practice; package.json stays DENY_NAMES
 
 // `.js` has to be servable for three.min.js / GLTFLoader.js, so the server's
 // own source and metadata are blocked by name.
@@ -74,7 +75,8 @@ const CONTENT_TYPES = {
     '.woff2': 'font/woff2',
     '.mp3': 'audio/mpeg',
     '.ogg': 'audio/ogg',
-    '.wav': 'audio/wav'
+    '.wav': 'audio/wav',
+    '.json': 'application/json; charset=utf-8'
 };
 
 // Resolve a request path to a file inside this folder, or null. Blocks `../`
@@ -105,10 +107,20 @@ function sendFile(res, filePath) {
             res.end('File not found');
             return;
         }
-        res.writeHead(200, {
-            'Content-Type': CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+        const base = path.basename(filePath).toLowerCase();
+        const headers = {
+            'Content-Type': base === 'manifest.json'
+                ? 'application/manifest+json; charset=utf-8'
+                : (CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream'),
             'X-Content-Type-Options': 'nosniff'
-        });
+        };
+        // PWA shell files must revalidate every load, or players can be
+        // pinned to an old build by the service worker / HTTP cache.
+        if (base === 'sw.js' || base === 'manifest.json' || base.endsWith('.html')) {
+            headers['Cache-Control'] = 'no-cache';
+        }
+        if (base === 'sw.js') headers['Service-Worker-Allowed'] = '/';
+        res.writeHead(200, headers);
         res.end(data);
     });
 }
