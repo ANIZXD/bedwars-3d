@@ -264,91 +264,114 @@
     pointer-events: none;
   }
 
-  /* SHOP MODAL */
+  /* SHOP MODAL — v1.8.5 refined (flat blue/red/black/white, no gradients) */
   #shopModal {
-    position: absolute; top: 50%; left: 50%; background:#111827; border:1px solid #334155; border-radius:18px;
+    position: absolute; top: 50%; left: 50%;
     transform: translate(-50%, -50%);
-    width: 720px; max-width: 94vw; max-height: 88vh;
-    background: var(--panel);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
+    width: 780px; max-width: 96vw; max-height: 92dvh;
+    background: #0b1220;
+    border: 1px solid #26334d;
+    border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.65);
     z-index: 100;
     display: none;
     flex-direction: column;
-    padding: 16px;
-    overflow-y: auto;
+    padding: 14px 16px 16px;
+    overflow: hidden;
+    font-family: system-ui, 'Segoe UI', sans-serif;
   }
-  #shopHeader {
-    display: flex; justify-content: space-between; align-items: center;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 12px; margin-bottom: 12px;
-  }
-  #shopHeader h2 { font-size: 15px; letter-spacing: 1px; color: var(--text); font-weight: 800; }
+  #shopModal.shop-anim { animation: shopIn .16s ease-out; }
+  body:has(#shopModal[style*="flex"]) #bwSettingsBtn { display: none !important; }
+  @keyframes shopIn { from { opacity: 0; transform: translate(-50%,-48%) scale(.98); } to { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
+  #shopHeader { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; }
+  #shopHeader h2 { font-size: 18px; letter-spacing: .5px; color: #fff; font-weight: 800; white-space: nowrap; }
+  #shopBalance { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .shop-bal { display: flex; align-items: center; gap: 6px; background: #16233a; border-radius: 8px;
+    padding: 6px 10px; font-size: 14px; font-weight: 800; color: #fff; min-height: 34px; }
+  .shop-bal .cost-icon { width: 12px; height: 12px; }
   #closeShopBtn {
-    background: transparent; border: 1px solid var(--border-strong); color: var(--text-muted);
-    padding: 5px 12px; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 11px;
-    font-family: inherit; transition: all 0.15s;
+    background: #dc2626; border: none; color: #fff; flex: 0 0 auto;
+    width: 44px; height: 44px; border-radius: 10px; cursor: pointer;
+    font-weight: 800; font-size: 18px; font-family: inherit; line-height: 1;
   }
-  #closeShopBtn:hover { color: var(--text); border-color: var(--text-dim); background: var(--panel-2); }
-  /* 25px tall is below a comfortable finger target */
-  html.is-mobile #closeShopBtn { padding: 10px 14px; font-size: 12px; }
-  #shopTabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  #closeShopBtn:active { background: #b91c1c; }
+  #shopTabs { display: flex; gap: 6px; padding-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
+  #shopTabs::-webkit-scrollbar { display: none; }
   .shop-tab {
-    background: var(--panel-2); border: 1px solid var(--border);
-    padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
-    color: var(--text-muted); transition: all 0.15s; font-family: inherit;
+    display: flex; align-items: center; gap: 7px; flex: 1 0 auto; justify-content: center;
+    background: #16233a; border: none;
+    padding: 10px 14px; min-height: 46px; border-radius: 10px; cursor: pointer;
+    font-size: 13px; font-weight: 700; color: #cbd5e1; font-family: inherit;
   }
-  .shop-tab:hover { color: var(--text); border-color: var(--border-strong); }
-  .shop-tab.active { background: var(--accent); border-color: var(--accent); color: #14110b; font-weight: 700; }
-  /* Live 3D reference preview */
+  .shop-tab svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+  .shop-tab.active { background: #2563eb; color: #fff; }
+  /* Selected item detail row (3D preview kept for armour/weapons tabs) */
   #shopPreview {
-    display: flex; gap: 14px; align-items: center;
-    background: var(--panel-2); border: 1px solid var(--border);
-    border-radius: 8px; padding: 12px; margin-bottom: 14px;
+    display: flex; gap: 12px; align-items: center;
+    background: #111a2b; border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 10px; min-height: 76px;
   }
-  #shopPreviewCanvas { width: 150px; height: 150px; flex-shrink: 0; border-radius: 6px; background: #0b0e13; }
-  #shopPreviewLabel { font-size: 11px; color: var(--text-muted); line-height: 1.6; }
-  #shopPreviewLabel b { color: var(--text); display: block; font-size: 13px; margin-bottom: 4px; }
+  #shopPreviewCanvas { width: 64px; height: 64px; flex-shrink: 0; border-radius: 8px; background: #0b0e13; display: none; }
+  #shopPreview.showing-3d #shopPreviewCanvas { display: block; }
+  #shopDetailIcon { width: 52px; height: 52px; flex-shrink: 0; image-rendering: pixelated; border-radius: 8px; background: rgba(0,0,0,0.35); }
+  #shopPreview.showing-3d #shopDetailIcon { display: none; }
+  #shopPreviewLabel { font-size: 12px; color: #94a3b8; line-height: 1.45; flex: 1; min-width: 0; }
+  #shopPreviewLabel b { color: #fff; display: block; font-size: 15px; margin-bottom: 2px; }
+  #shopDetailState { font-size: 12px; font-weight: 800; margin-top: 3px; }
+  #shopBuyBtn {
+    flex: 0 0 auto; background: #2563eb; border: none; color: #fff; cursor: pointer;
+    min-height: 52px; padding: 10px 20px; border-radius: 10px;
+    font-size: 15px; font-weight: 800; font-family: inherit; text-align: center;
+  }
+  #shopBuyBtn small { display: block; font-size: 11px; font-weight: 700; opacity: .9; }
+  #shopBuyBtn:active { background: #1d4ed8; }
+  #shopBuyBtn.cant { background: #334155; color: #fca5a5; }
+  #shopBuyBtn.owned { background: #16233a; color: #93c5fd; }
   #shopGrid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: 10px; max-height: 380px; overflow-y: auto; padding-right: 4px;
+    display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 10px; overflow-y: auto; padding: 2px; min-height: 0;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   }
   .shop-item {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 8px; padding: 10px;
+    background: #16233a; border: 2px solid transparent;
+    border-radius: 12px; padding: 12px 10px 10px;
     display: flex; flex-direction: column; align-items: center;
-    cursor: pointer; transition: all 0.15s; position: relative; overflow: hidden;
+    cursor: pointer; position: relative; min-height: 148px;
   }
-  .shop-item::before {
-    content: ''; position: absolute; inset: 0;
-    background:transparent;
-    opacity: 0; transition: opacity 0.15s;
+  .shop-item:active { background: #1c2c47; }
+  .shop-item.selected { border-color: #2563eb; background: #1a2a47; }
+  .shop-item.too-expensive .shop-icon { filter: grayscale(0.75); opacity: .65; }
+  .shop-item.too-expensive .shop-item-cost { color: #f87171; }
+  .shop-owned-badge {
+    position: absolute; top: 8px; right: 8px; background: #2563eb; color: #fff;
+    font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px; letter-spacing: .4px;
   }
-  .shop-item:hover { border-color: var(--accent-2); transform: translateY(-2px); box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
-  .shop-item:hover::before { opacity: 1; }
-  .shop-item.owned { border-color: var(--success); }
-  .shop-item.too-expensive { opacity: 0.88; } .shop-item.too-expensive .shop-icon{filter:grayscale(0.7)} .shop-item.too-expensive .shop-item-cost{color:#fca5a5;border:1px solid rgba(248,113,113,.55)}
-  .shop-item.owned::after { content: '✓ OWNED'; position: absolute; top: 6px; right: 6px; font-size: 8px; color: var(--success); font-weight: 700; letter-spacing: 0.5px; }
   .shop-icon {
-    width: 48px; height: 48px; margin-bottom: 6px;
-    image-rendering: pixelated; border-radius: 6px;
-    background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+    width: 52px; height: 52px; margin-bottom: 7px;
+    image-rendering: pixelated; border-radius: 8px;
+    background: rgba(0,0,0,0.35);
   }
-  .shop-item-title { font-weight: 700; font-size: 13px; color: var(--text); text-align: center; line-height: 1.3; margin-bottom: 2px; }
-  .shop-item-desc { font-size: 10px; color: var(--text-muted); text-align: center; margin-bottom: 6px; min-height: 24px; line-height: 1.3; }
+  .shop-item-title { font-weight: 700; font-size: 13px; color: #fff; text-align: center; line-height: 1.25; }
+  .shop-item-desc { font-size: 11px; color: #94a3b8; text-align: center; margin: 3px 0 8px; line-height: 1.35;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .shop-item-cost {
-    display: flex; justify-content: center; align-items: center; gap: 5px;
-    font-size: 13px; font-weight: 800; letter-spacing:.3px;
-    background: rgba(0,0,0,0.55); padding: 6px 8px; border-radius: 6px; width: 100%; margin-top:auto;
-    color: var(--text-muted);
+    display: flex; justify-content: center; align-items: center; gap: 6px;
+    font-size: 14px; font-weight: 800; width: 100%; margin-top: auto; flex-wrap: wrap; row-gap: 2px;
+    background: rgba(0,0,0,0.45); padding: 8px 6px; border-radius: 8px; color: #fff;
   }
-  .cost-icon { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-  .cost-iron { background: #b8c0cc; }
-  .cost-gold { background: #d8b45a; }
-  .cost-diamond { background: #5ea7c4; }
-  .cost-emerald { background: #5ba37e; }
+  .shop-item-cost .need { font-size: 10px; font-weight: 700; flex-basis: 100%; text-align: center; }
+  .cost-icon { width: 11px; height: 11px; border-radius: 2px; display: inline-block; flex: 0 0 auto; }
+  .cost-iron { background: #d7dee8; }
+  .cost-gold { background: #f5c542; }
+  .cost-diamond { background: #38bdf8; }
+  .cost-emerald { background: #22c55e; }
+  @media (max-width: 560px) {
+    #shopHeader { flex-wrap: wrap; }
+    #shopBalance { order: 3; margin-left: 0; justify-content: flex-start; width: 100%; }
+    #closeShopBtn { margin-left: auto; }
+    #shopGrid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    #shopBuyBtn { padding: 8px 12px; }
+  }
 
   /* START / GAMEOVER OVERLAY */
   #overlay {
@@ -1180,11 +1203,16 @@ html.is-mobile #bwGate{padding:12px;box-sizing:border-box}
 html.is-mobile #bwGateCard{width:min(420px,calc(100dvw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box}
 html.is-mobile .bw-gate-title{font-size:clamp(24px,8dvw,38px);white-space:normal}
 html.is-mobile input,html.is-mobile select{font-size:16px!important}
-html.is-mobile #shopModal{width:calc(100dvw - 16px);max-width:calc(100dvw - 16px);max-height:calc(100dvh - 16px);padding:12px;box-sizing:border-box}
-html.is-mobile #shopTabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
-html.is-mobile .shop-tab{flex:0 0 auto;min-height:44px}
-html.is-mobile #shopPreviewCanvas{width:76px;height:76px}
-html.is-mobile #shopGrid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}
+html.is-mobile #shopModal{width:calc(100dvw - 12px);max-width:calc(100dvw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);padding:10px 12px 12px;box-sizing:border-box}
+html.is-mobile #shopHeader h2{font-size:16px}
+html.is-mobile .shop-bal{padding:5px 8px;font-size:13px;min-height:32px}
+html.is-mobile .shop-tab{flex:0 0 auto;min-height:48px;padding:10px 13px}
+html.is-mobile #shopPreview{min-height:68px;padding:8px 10px}
+html.is-mobile #shopPreviewCanvas{width:56px;height:56px}
+html.is-mobile #shopDetailIcon{width:46px;height:46px}
+html.is-mobile #shopBuyBtn{min-height:52px;padding:8px 14px}
+html.is-mobile #shopGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html.is-mobile .shop-item{min-height:142px;padding:10px 8px 8px}
 html.is-mobile #bwEndScreen{padding:12px!important;box-sizing:border-box}
 html.is-mobile #bwEndTitle{font-size:clamp(28px,9dvw,42px)!important}
 html.is-mobile #bwRematchBtn,html.is-mobile #bwReturnLobbyBtn{min-height:52px}
@@ -1238,7 +1266,10 @@ html.is-mobile #armorBarBg{width:56px}
   html.is-mobile #matchChatMsgs{max-height:20dvh}
   html.is-mobile #bwHubTabs{grid-template-columns:repeat(6,1fr)}
   html.is-mobile #overlayTitle{font-size:clamp(24px,7dvh,36px)}
-  html.is-mobile #shopGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html.is-mobile #shopGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  html.is-mobile #shopPreview{min-height:60px;margin-bottom:8px}
+  html.is-mobile #shopTabs{padding-bottom:8px}
+  html.is-mobile .shop-item{min-height:132px}
 }
 /* very small phones */
 @media (max-width:380px) and (orientation:portrait){
@@ -1378,21 +1409,29 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
 <!-- ITEM SHOP MODAL -->
 <div id="shopModal">
   <div id="shopHeader">
-    <h2>ITEM SHOP & TEAM UPGRADES</h2>
-    <button id="closeShopBtn">ESC / CLOSE</button>
+    <h2>ITEM SHOP</h2>
+    <div id="shopBalance" aria-label="Your resources">
+      <span class="shop-bal" title="Iron"><span class="cost-icon cost-iron"></span><span id="shopBalIron">0</span></span>
+      <span class="shop-bal" title="Gold"><span class="cost-icon cost-gold"></span><span id="shopBalGold">0</span></span>
+      <span class="shop-bal" title="Diamond"><span class="cost-icon cost-diamond"></span><span id="shopBalDiamond">0</span></span>
+      <span class="shop-bal" title="Emerald"><span class="cost-icon cost-emerald"></span><span id="shopBalEmerald">0</span></span>
+    </div>
+    <button id="closeShopBtn" aria-label="Close shop" title="Close (Esc)">✕</button>
   </div>
   <div id="shopTabs">
-    <button class="shop-tab active" data-tab="blocks">Blocks</button>
-    <button class="shop-tab" data-tab="weapons">Weapons</button>
-    <button class="shop-tab" data-tab="armor">Armor</button>
-    <button class="shop-tab" data-tab="tools">Tools</button>
-    <button class="shop-tab" data-tab="utility">Utility</button>
-    <button class="shop-tab" data-tab="upgrades" style="border-color:#38bdf8;color:#7dd3fc">💎 Team Upgrades</button>
+    <button class="shop-tab active" data-tab="blocks"><svg viewBox="0 0 24 24"><path d="M12 3 21 8v8l-9 5-9-5V8l9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Blocks</button>
+    <button class="shop-tab" data-tab="weapons"><svg viewBox="0 0 24 24"><path d="M5 19 17 7l2-4-4 2L5 17l-1 3 1-1Z"/><path d="m14 6 4 4M4 14l6 6"/></svg>Weapons</button>
+    <button class="shop-tab" data-tab="armor"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z"/></svg>Armour</button>
+    <button class="shop-tab" data-tab="tools"><svg viewBox="0 0 24 24"><path d="M4 20 14 10"/><path d="M11 5c3-2 7-2 10 1-3 0-5 1-7 3l-3-4Z"/><path d="m13 7 4 4"/></svg>Tools</button>
+    <button class="shop-tab" data-tab="utility"><svg viewBox="0 0 24 24"><path d="M10 3h4M11 3v5l-5 9a2.4 2.4 0 0 0 2 4h8a2.4 2.4 0 0 0 2-4l-5-9V3"/><path d="M8 15h8"/></svg>Potions</button>
+    <button class="shop-tab" data-tab="upgrades"><svg viewBox="0 0 24 24"><path d="M7 4h10l4 5-9 11L3 9l4-5Z"/><path d="M3 9h18M12 20 8.5 9l2-5M12 20l3.5-11-2-5"/></svg>Upgrades</button>
   </div>
-  <!-- Live 3D reference preview (armor / weapons) -->
+  <!-- Selected item detail + live 3D preview (armour / weapons) -->
   <div id="shopPreview">
     <canvas id="shopPreviewCanvas"></canvas>
+    <img id="shopDetailIcon" alt="">
     <div id="shopPreviewLabel"></div>
+    <button id="shopBuyBtn">BUY</button>
   </div>
   <div id="shopGrid"></div>
 </div>
@@ -1426,7 +1465,7 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.8.4 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.8.5 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1514,8 +1553,9 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.8.4</div>
+        <div class="section-title">📰 NEWS — V1.8.5</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
+          <li>🛒 <b>Shop refined:</b> balance always on top, icon categories, big tap cards, red price when you can't afford it, selected item detail with a big BUY button.</li>
           <li>📱 <b>Clean mobile hub:</b> opening Profile / Perks / Skins / Settings / Server / News now shows only that tab — no Quick Play card stacked behind it. BACK returns to the hub.</li>
           <li>⚡ <b>Quick Play:</b> one tap finds a match — no player in 25s and a bot match starts automatically.</li>
           <li>🤖 <b>Smarter bots:</b> they defend their bed, build walls, bridge and attack — Easy / Normal / Hard.</li>
@@ -2150,6 +2190,7 @@ function handleCoreWebSocketMessage(data) {
         if (data.armorTier !== undefined) player.armorTier = data.armorTier;
         updateInHandItem();
         updateHUD();
+        if (shopOpen) renderShop();
         showToast('Purchase confirmed!');
       }
       break;
@@ -2167,6 +2208,7 @@ function handleCoreWebSocketMessage(data) {
         else if (data.upgradeType === 'haste') player.hasteLevel = data.newLevel;
         else if (data.upgradeType === 'heal_pool') player.healPool = data.newLevel;
         updateHUD();
+        if (shopOpen) renderShop();
         showToast(`${data.upgradeType.toUpperCase()} upgraded to level ${data.newLevel}!`);
       }
       break;
@@ -7251,49 +7293,94 @@ const shopCatalog = {
 
 let currentTab = 'blocks';
 
+let shopSelectedId = null;
+
+function shopItemOwned(it) {
+  if (it.type === 'upgrade') return player[it.prop] > 0;
+  if (it.type === 'armor') return it.tier <= player.armorTier;
+  if (it.type === 'weapon') return it.tier <= player.swordTier;
+  if (it.type === 'tool') return player.inventory.some(sl => sl && sl.type === 'tool' &&
+    sl.toolType === it.toolType && (sl.tier || 1) >= (it.tier || 1));
+  return false;
+}
+function shopIconHtml(it) {
+  const iconSrc = getItemIcon(it.id) || (it.id === 'chain_armor' ? getItemIcon('chainmail_armor') : null);
+  if (iconSrc) return `<img class="shop-icon" src="${iconSrc}" alt="${it.name}">`;
+  const emoji = ({tnt:'🧨',fireball:'🔥',pearl:'🟣',jump_potion:'🧪',speed_potion:'⚡',bridge_egg:'🥚',water_bucket:'🪣',sponge:'🧽',popup_tower:'🗼',bow:'🏹',arrows:'➶',crossbow:'🎯',spear:'🔱',kb_stick:'🥢',glass:'🪟',ladder:'🪜',dia_pick:'⛏️',dia_axe:'🪓',heal_pool:'💚',dragon_buff:'🐉'})[it.id] || '📦';
+  return `<div class="shop-icon" style="display:flex;align-items:center;justify-content:center;font-size:30px">${emoji}</div>`;
+}
+function updateShopBalance() {
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('shopBalIron', player.iron); set('shopBalGold', player.gold);
+  set('shopBalDiamond', player.diamond); set('shopBalEmerald', player.emerald);
+}
+function selectShopItem(it, buy) {
+  shopSelectedId = it.id;
+  document.querySelectorAll('.shop-item').forEach(c =>
+    c.classList.toggle('selected', c.dataset.itemId === it.id));
+  updateShopDetail(it);
+  if (buy) buyShopItem(it);
+}
+function updateShopDetail(it) {
+  const labelEl = document.getElementById('shopPreviewLabel');
+  const buyBtn = document.getElementById('shopBuyBtn');
+  const iconEl = document.getElementById('shopDetailIcon');
+  if (!labelEl || !buyBtn) return;
+  if (!it) { labelEl.innerHTML = '<b>Tap an item to buy it</b>Balance is at the top. Red price = not enough yet.'; buyBtn.style.display = 'none'; if (iconEl) iconEl.style.display = 'none'; return; }
+  const canAfford = player[it.res] >= it.cost;
+  const owned = shopItemOwned(it);
+  let state = '', stateColor = '#93c5fd';
+  if (it.type === 'upgrade') { const lv = player[it.prop] || 0, mx = it.maxTier || 3;
+    state = '●'.repeat(lv) + '○'.repeat(Math.max(0, mx - lv)) + ' Tier ' + lv + '/' + mx; }
+  else if (owned) state = '✓ Equipped';
+  else if (!canAfford) { state = 'Need ' + (it.cost - player[it.res]) + ' more ' + it.res; stateColor = '#f87171'; }
+  labelEl.innerHTML = `<b>${it.name}</b>${it.desc}` +
+    (state ? `<div id="shopDetailState" style="color:${stateColor}">${state}</div>` : '');
+  const iconSrc = getItemIcon(it.id) || (it.id === 'chain_armor' ? getItemIcon('chainmail_armor') : null);
+  if (iconEl) { if (iconSrc) { iconEl.src = iconSrc; iconEl.style.display = ''; } else iconEl.style.display = 'none'; }
+  buyBtn.style.display = '';
+  buyBtn.className = owned && it.type !== 'upgrade' ? 'owned' : (!canAfford ? 'cant' : '');
+  buyBtn.innerHTML = (owned && it.type !== 'upgrade' ? 'EQUIPPED' : 'BUY') +
+    `<small>${it.cost === 0 ? 'FREE · STARTER' : it.cost + ' ' + it.res.toUpperCase()}</small>`;
+  buyBtn.onclick = () => buyShopItem(it);
+}
+
 function renderShop() {
+  updateShopBalance();
   const grid = document.getElementById('shopGrid');
   grid.innerHTML = '';
   const items = shopCatalog[currentTab] || [];
+  if (!items.some(it => it.id === shopSelectedId)) shopSelectedId = items.length ? items[0].id : null;
 
   items.forEach(it => {
     const card = document.createElement('div');
     card.className = 'shop-item';
-
+    card.dataset.itemId = it.id;
     const canAfford = player[it.res] >= it.cost;
+    const owned = shopItemOwned(it);
     if (!canAfford) card.classList.add('too-expensive');
-
-    let owned = false;
-    if (it.type === 'upgrade') owned = player[it.prop] > 0;
-    else if (it.type === 'armor') owned = it.tier <= player.armorTier;
-    else if (it.type === 'weapon') owned = it.tier <= player.swordTier;
-    else if (it.type === 'tool') owned = player.inventory.some(sl => sl && sl.type === 'tool' &&
-      sl.toolType === it.toolType && (sl.tier || 1) >= (it.tier || 1));
-
     if (owned) card.classList.add('owned');
-
-    const iconSrc = getItemIcon(it.id) || (it.id === 'chain_armor' ? getItemIcon('chainmail_armor') : null);
-    const costColorClass = it.res === 'iron' ? 'cost-iron' : it.res === 'gold' ? 'cost-gold' : it.res === 'diamond' ? 'cost-diamond' : 'cost-emerald';
-
+    if (it.id === shopSelectedId) card.classList.add('selected');
+    const costColorClass = 'cost-' + it.res;
     let tierLabel = '';
     if (it.type === 'upgrade') { const lv = player[it.prop] || 0, mx = it.maxTier || 3;
-      tierLabel = '●'.repeat(lv) + '○'.repeat(Math.max(0, mx - lv)) + ' Tier ' + lv + '/' + mx; }
-    const ownedLabel = owned && it.type !== 'upgrade' ? '✓ Equipped' : (!canAfford ? 'Need ' + (it.cost - player[it.res]) + ' more' : '');
-
+      tierLabel = ' <span class="need" style="color:#93c5fd">' + '●'.repeat(lv) + '○'.repeat(Math.max(0, mx - lv)) + '</span>'; }
+    const needLabel = !canAfford ? ` <span class="need">need ${it.cost - player[it.res]} more</span>` : '';
     card.innerHTML = `
-      ${iconSrc ? `<img class="shop-icon" src="${iconSrc}" alt="${it.name}">` : `<div class="shop-icon" style="display:flex;align-items:center;justify-content:center;font-size:30px">${({tnt:'🧨',fireball:'🔥',pearl:'🟣',jump_potion:'🧪',speed_potion:'⚡',bridge_egg:'🥚',water_bucket:'🪣',sponge:'🧽',popup_tower:'🗼',bow:'🏹',arrows:'➶',crossbow:'🎯',spear:'🔱',kb_stick:'🥢',glass:'🪟',ladder:'🪜',dia_pick:'⛏️',dia_axe:'🪓',heal_pool:'💚',dragon_buff:'🐉'})[it.id] || '📦'}</div>`}
+      ${owned && it.type !== 'upgrade' ? '<span class="shop-owned-badge">✓ EQUIPPED</span>' : ''}
+      ${shopIconHtml(it)}
       <div class="shop-item-title">${it.name}</div>
       <div class="shop-item-desc">${it.desc}</div>
       <div class="shop-item-cost">
         <span class="cost-icon ${costColorClass}"></span>
-        <span style="color:#facc15">${it.cost === 0 ? 'FREE · STARTER' : it.cost + ' ' + it.res.toUpperCase()}</span>
-        ${tierLabel ? `<span style="color:#7dd3fc;margin-left:4px;">${tierLabel}</span>` : ''}${ownedLabel ? `<span style="color:${canAfford ? '#4ade80' : '#f87171'};margin-left:4px;">${ownedLabel}</span>` : ''}
+        <span>${it.cost === 0 ? 'FREE' : it.cost + ' ' + it.res.toUpperCase()}</span>${tierLabel}${needLabel}
       </div>
     `;
-
-    card.onclick = () => buyShopItem(it); // always clickable: greyed items explain cost
+    card.onclick = () => selectShopItem(it, true); // tap = quick-buy (as before); detail row shows it
+    card.onmouseenter = () => selectShopItem(it, false);
     grid.appendChild(card);
   });
+  updateShopDetail(items.find(it => it.id === shopSelectedId) || null);
 }
 
 function buyShopItem(it) {
@@ -7389,6 +7476,7 @@ function buyShopItem(it) {
 
   updateInHandItem();
   updateHUD();
+  if (shopOpen) renderShop();
 }
 
 function toggleShop(forceState = null) {
@@ -7397,6 +7485,7 @@ function toggleShop(forceState = null) {
   if (shopOpen) {
     document.exitPointerLock();
     modal.style.display = 'flex';
+    modal.classList.remove('shop-anim'); void modal.offsetWidth; modal.classList.add('shop-anim');
     renderShop();
     ensureShopPreview();
     updateShopPreview();
@@ -7416,7 +7505,7 @@ function ensureShopPreview() {
   const c = document.getElementById('shopPreviewCanvas');
   if (!c) return;
   const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true });
-  renderer.setSize(150, 150);
+  renderer.setSize(150, 150, false); // CSS owns display size (mobile 56px)
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   cam.position.set(0, 1.1, 3.2);
@@ -7474,13 +7563,16 @@ function updateShopPreview() {
     }
   }
 
-  el.style.display = show ? 'flex' : 'none';
-  if (labelEl) labelEl.innerHTML = show ? `<b>${title}</b>${desc}` : '';
+  el.style.display = 'flex';
+  el.classList.toggle('showing-3d', show);
+  // detail row always shows the selected item; 3D canvas sits beside it
+  const items = shopCatalog[currentTab] || [];
+  updateShopDetail(items.find(it => it.id === shopSelectedId) || items[0] || null);
 }
 
 function hideShopPreview() {
   const el = document.getElementById('shopPreview');
-  if (el) el.style.display = 'none';
+  if (el) el.classList.remove('showing-3d');
 }
 
 document.querySelectorAll('.shop-tab').forEach(tab => {
@@ -8937,15 +9029,15 @@ bwSetZone('menu');
 updateHUD();
 requestAnimationFrame(animate);
 </script>
-<script src="enhance.js?v=184"></script>
-<script src="overhaul.js?v=184"></script>
-<script src="lobby.js?v=184"></script>
-<script src="qr.js?v=184"></script>
-<script src="account.js?v=184"></script>
-<script src="graphics.js?v=184"></script>
+<script src="enhance.js?v=185"></script>
+<script src="overhaul.js?v=185"></script>
+<script src="lobby.js?v=185"></script>
+<script src="qr.js?v=185"></script>
+<script src="account.js?v=185"></script>
+<script src="graphics.js?v=185"></script>
 <script src="animations.js?v=182"></script>
-<script src="qol.js?v=184"></script>
-<script src="pwa.js?v=184"></script>
+<script src="qol.js?v=185"></script>
+<script src="pwa.js?v=185"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.
