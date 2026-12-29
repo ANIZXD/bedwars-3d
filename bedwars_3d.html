@@ -1465,7 +1465,7 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
       <div class="hub-header">
         <h1 id="overlayTitle">BED WARS</h1>
         <div id="overlaySub">Bridge. Loot. Break their bed. Protect yours.</div>
-        <div id="versionBadge">V1.8.5 • Bots + Multiplayer • by Aniz</div>
+        <div id="versionBadge">V1.8.6 • Bots + Multiplayer • by Aniz</div>
       </div>
 
       <!-- Player Name Card -->
@@ -1553,7 +1553,7 @@ html.is-mobile body:has(#overlay:not([style*="none"])) #bwSettingsBtn{display:no
 
       <!-- NEWS / announcements (v1.7.3) -->
       <div class="home-card" id="bwNews" style="grid-column:1/-1">
-        <div class="section-title">📰 NEWS — V1.8.5</div>
+        <div class="section-title">📰 NEWS — V1.8.6</div>
         <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#cbd5e1;text-align:left">
           <li>🛒 <b>Shop refined:</b> balance always on top, icon categories, big tap cards, red price when you can't afford it, selected item detail with a big BUY button.</li>
           <li>📱 <b>Clean mobile hub:</b> opening Profile / Perks / Skins / Settings / Server / News now shows only that tab — no Quick Play card stacked behind it. BACK returns to the hub.</li>
@@ -5477,8 +5477,7 @@ canvas.addEventListener('mouseup', e => {
   if (e.button === 0) {
     window.__atkHeld = false;
     window.__holdMineChain = false;
-    isMining = false;
-    miningProgress = 0;
+    isMining = false; // v1.8.6: keep miningProgress so re-clicking same bed/block resumes
     document.getElementById('breakProgress').style.display = 'none';
   } else if (e.button === 2) {
     player.isBlocking = false;
@@ -5664,6 +5663,9 @@ function tryAttackOrStartMine(opts) {
   const eBed = bedMeshFor(eTeam);
   if (bot.bedAlive && eBed && entityHit(eBed, hit)) {
     miningTarget = { isBed: true, team: eTeam, isRed: eTeam === 'red' };
+    // v1.8.6: re-clicking the same bed keeps progress (blocks already did;
+    // bed reset to 0 on every click, so click/tap-spam could never break it)
+    if (_prevTarget && _prevTarget.isBed && _prevTarget.team === eTeam) miningProgress = _prevProg;
     return;
   }
 
@@ -8928,7 +8930,7 @@ function animate(now) {
   updateUtility(dt);
       updateGenTimersHUD();
       detectSilentCrash(now);
-      processMining(dt);
+      processMining(realDt); // v1.8.6 real-time mining: capped dt made beds unbreakable at low FPS
 
       // Break-particle physics
       updateBreakParticles(dt);
@@ -9029,15 +9031,15 @@ bwSetZone('menu');
 updateHUD();
 requestAnimationFrame(animate);
 </script>
-<script src="enhance.js?v=185"></script>
-<script src="overhaul.js?v=185"></script>
-<script src="lobby.js?v=185"></script>
-<script src="qr.js?v=185"></script>
-<script src="account.js?v=185"></script>
-<script src="graphics.js?v=185"></script>
+<script src="enhance.js?v=186"></script>
+<script src="overhaul.js?v=186"></script>
+<script src="lobby.js?v=186"></script>
+<script src="qr.js?v=186"></script>
+<script src="account.js?v=186"></script>
+<script src="graphics.js?v=186"></script>
 <script src="animations.js?v=182"></script>
-<script src="qol.js?v=185"></script>
-<script src="pwa.js?v=185"></script>
+<script src="qol.js?v=186"></script>
+<script src="pwa.js?v=186"></script>
 
 <script>
 /* v1.5.1 inventory (` or Tab, NOT E=shop): 9 hotbar + 18 backpack.
